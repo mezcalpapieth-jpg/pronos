@@ -62,7 +62,7 @@ function AdminTaskBadge({ count }) {
   );
 }
 
-export default function Nav({ onOpenLogin }) {
+export default function Nav({ onOpenLogin, className = '', showFunding = true }) {
   const navigate = useNavigate();
   const t = useT();
   const lang = useLang();
@@ -90,14 +90,14 @@ export default function Nav({ onOpenLogin }) {
   const [onchainBalance, setOnchainBalance] = useState(null);
 
   useEffect(() => {
-    if (!authenticated) { setOnchainBalance(null); return; }
+    if (!authenticated || !showFunding) { setOnchainBalance(null); return; }
     let alive = true;
     fetchOnchainBalance().then(d => {
       if (!alive) return;
       setOnchainBalance(typeof d?.balance === 'number' ? d.balance : 0);
     });
     return () => { alive = false; };
-  }, [authenticated, user?.walletAddress]);
+  }, [authenticated, showFunding, user?.walletAddress]);
 
   const balance = onchainBalance;
 
@@ -190,7 +190,7 @@ export default function Nav({ onOpenLogin }) {
 
   return (
     <>
-      <nav id="nav" className={scrolled ? 'scrolled' : ''}>
+      <nav id="nav" className={`${scrolled ? 'scrolled ' : ''}${className}`.trim()}>
         <a href={isPublicMarkets ? 'https://pronos.io' : '/mvp'} className="nav-logo">
           PRONOS<span className="green-dot" />
         </a>
@@ -265,7 +265,7 @@ export default function Nav({ onOpenLogin }) {
           )}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div className="nav-actions">
           {/* Language toggle */}
           <button
             className="nav-lang-toggle"
@@ -285,7 +285,8 @@ export default function Nav({ onOpenLogin }) {
               fontWeight: 600,
             }}
           >
-            {lang === 'es' ? 'ES · EN' : 'EN · ES'}
+            <span className="nav-language-pair">{lang === 'es' ? 'ES · EN' : 'EN · ES'}</span>
+            <span className="nav-language-short">{lang === 'es' ? 'EN' : 'ES'}</span>
           </button>
 
           {/* Mobile search icon */}
@@ -303,7 +304,7 @@ export default function Nav({ onOpenLogin }) {
             title={t('nav.theme')}
           />
 
-          <div style={{ position: 'relative' }} ref={dropdownRef}>
+          <div className="nav-account" style={{ position: 'relative' }} ref={dropdownRef}>
             {loading ? (
               <button className="btn-nav-cta" disabled style={{ opacity: 0.5 }}>…</button>
             ) : authenticated ? (
@@ -313,12 +314,12 @@ export default function Nav({ onOpenLogin }) {
                     ${balance.toFixed(2)} <span className="nav-balance-label">MXNB</span>
                   </span>
                 )}
-                <Link to="/funding" className="nav-deposit-link">
-                  {t('nav.deposit')}
-                </Link>
+                {showFunding && (
+                  <Link to="/funding" className="nav-deposit-link">{t('nav.deposit')}</Link>
+                )}
                 <button className="nav-user-pill" onClick={() => setDropdownOpen(o => !o)}>
                   <span className="user-dot" />
-                  {userLabel}
+                  <span className="nav-user-label" title={userLabel}>{userLabel}</span>
                   <span style={{ marginLeft: 4, opacity: 0.5 }}>▾</span>
                 </button>
                 {dropdownOpen && (

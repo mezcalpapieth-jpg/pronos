@@ -537,7 +537,7 @@ export default function WormPreviewPage({ onOpenLogin }) {
 
   return (
     <>
-      <Nav onOpenLogin={onOpenLogin} />
+      <Nav onOpenLogin={onOpenLogin} className="worm-nav" showFunding={false} />
       <main className="worm-preview">
         <header className="worm-page-heading">
           <p className="worm-eyebrow">Worm · USDC en Solana</p>

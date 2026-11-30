@@ -74,6 +74,23 @@
 .worm-funding-disclosure { margin-top: 16px !important; }
 .worm-preview-note { margin-top: 28px !important; }
 
+@media (max-width: 768px) {
+  .worm-nav .nav-actions, .worm-nav .nav-user-label { min-width: 0; }
+  .worm-nav .nav-account { min-width: 48px; }
+  .worm-nav .nav-actions > button, .worm-nav .nav-user-pill > :not(.nav-user-label) { flex-shrink: 0; }
+  .worm-nav .nav-user-pill { max-width: 100%; }
+  .worm-nav .nav-user-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+
+@media (max-width: 360px) {
+  #nav.worm-nav { padding-inline: 10px; }
+  .worm-nav .nav-logo { font-size: 22px; }
+  .worm-nav .nav-actions { gap: 4px; }
+  .worm-nav .nav-language-pair { display: none; }
+  .worm-nav .nav-language-short { display: inline; }
+  .worm-nav .btn-nav-cta { padding-inline: 8px; }
+}
+
 @media (max-width: 760px) {
   .worm-wallet { align-items: start; flex-direction: column; gap: 12px; }
   .worm-market-layout { grid-template-columns: minmax(0, 1fr); }

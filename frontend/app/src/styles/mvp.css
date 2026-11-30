@@ -16,6 +16,14 @@
 }
 
 /* ── Nav: authenticated user pill ───────────────────────────── */
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nav-language-short { display: none; }
+
 .nav-user-pill {
   display: flex;
   align-items: center;
