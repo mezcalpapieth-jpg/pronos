@@ -35,6 +35,9 @@ const PolymarketPilotPage = import.meta.env.VITE_POLYMARKET_PILOT_ENABLED === 't
 const MxnCheckoutPage = import.meta.env.VITE_MXN_CHECKOUT_ENABLED === 'true'
   ? lazy(() => import('./pages/MxnCheckoutPage.jsx'))
   : null;
+const WormPreviewPage = import.meta.env.VITE_WORM_PREVIEW_ENABLED === 'true'
+  ? lazy(() => import('./pages/WormPreviewPage.jsx'))
+  : null;
 const MvpUserProfile = lazy(() => import('./pages/MvpUserProfile.jsx'));
 const Admin = lazy(() => import('./pages/Admin.jsx'));
 const WorldCupPage = lazy(() => import('./pages/WorldCupPage.jsx'));
@@ -92,6 +95,7 @@ export default function App() {
   const isHip4Path = Hip4PilotPage && typeof window !== 'undefined' && /^\/mvp\/hip4\/?$/.test(window.location.pathname);
   const isPolymarketPath = PolymarketPilotPage && typeof window !== 'undefined' && /^\/mvp\/polymarket\/?$/.test(window.location.pathname);
   const isMxnCheckoutPath = MxnCheckoutPage && typeof window !== 'undefined' && /^\/mvp\/mxn-checkout\/?$/.test(window.location.pathname);
+  const isWormPath = WormPreviewPage && typeof window !== 'undefined' && /^\/mvp\/worm\/?$/.test(window.location.pathname);
 
   return (
     <BrowserRouter basename="/mvp">
@@ -100,7 +104,7 @@ export default function App() {
           open={showLogin}
           onClose={() => setLoginOpen(false)}
           initialStep={authenticated && needsUsername ? 'username' : 'email'}
-          enableDelegationStep={!isHip4Path && !isPolymarketPath && !isMxnCheckoutPath}
+          enableDelegationStep={!isHip4Path && !isPolymarketPath && !isMxnCheckoutPath && !isWormPath}
         />
       )}
 
@@ -163,6 +167,9 @@ export default function App() {
           )}
           {MxnCheckoutPage && (
             <Route path="/mxn-checkout" element={<MxnCheckoutPage onOpenLogin={() => setLoginOpen(true)} />} />
+          )}
+          {WormPreviewPage && (
+            <Route path="/worm" element={<WormPreviewPage onOpenLogin={() => setLoginOpen(true)} />} />
           )}
           <Route
             path="/u/:username"

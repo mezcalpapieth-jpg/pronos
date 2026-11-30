@@ -1,0 +1,254 @@
+// Public Worm data only. No wallet, key, draft, order or execution endpoints.
+import { publicJson } from './mxn-checkout-data.js';
+import { readWormOddsHistory } from './worm-odds-history.js';
+
+const BASE = 'https://api.worm.wtf';
+const SCALE = 1_000_000_000_000n;
+const EXTERNAL_BACKENDS = new Set(['polymarket', 'hyperliquid', 'kalshi', 'betdex']);
+const CONFIG_FIELDS = [
+  'kind', 'min_price', 'max_price', 'min_amount', 'max_amount', 'min_funds', 'max_funds',
+  'price_precision', 'amount_precision', 'funds_precision', 'maker_fee_rate', 'taker_fee_rate',
+  'default_slippage_rate', 'max_leverage_yes', 'max_leverage_no', 'max_side_leverage',
+  'is_leverage_available', 'opening_fee', 'closing_fee', 'annual_fee_rate', 'order_min_size',
+  'price_decimals', 'shares_decimals', 'supports_tp_sl',
+];
+const ESTIMATE_FIELDS = [
+  'average_price', 'total_shares', 'total_cost', 'best_ask', 'worst_fill_price',
+  'is_fully_filled', 'fee_amount', 'user_funds_needed', 'liquidation_price',
+];
+
+function fail(code) {
+  throw Object.assign(new Error(code), { code });
+}
+
+function object(value) {
+  return value != null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function text(value, max = 32_000) {
+  if (value == null) return null;
+  if (typeof value !== 'string' || value.length > max) fail('worm_invalid_data');
+  return value;
+}
+
+function id(value) {
+  if (typeof value !== 'string' || !/^[1-9A-HJ-NP-Za-km-z]{32,64}$/.test(value)) fail('invalid_query');
+  return value;
+}
+
+function outcomeName(value) {
+  if (!['yes', 'no'].includes(value)) fail('invalid_query');
+  return value;
+}
+
+function fixed(value, { zero = false, max = SCALE * 1_000_000_000_000n } = {}) {
+  if (typeof value === 'number' && Number.isFinite(value)) value = String(value);
+  if (typeof value !== 'string' || !/^(?:0|[1-9]\d{0,12})(?:\.\d{1,12})?$/.test(value)) fail('worm_invalid_data');
+  const [whole, fraction = ''] = value.split('.');
+  const result = BigInt(whole) * SCALE + BigInt(fraction.padEnd(12, '0'));
+  if (result > max || (!zero && result === 0n)) fail('worm_invalid_data');
+  return result;
+}
+
+function wire(value) {
+  const fraction = (value % SCALE).toString().padStart(12, '0').replace(/0+$/, '');
+  return String(value / SCALE) + (fraction ? '.' + fraction : '');
+}
+
+function scalarFields(value, fields) {
+  if (value == null) return null;
+  if (!object(value)) fail('worm_invalid_data');
+  const result = {};
+  for (const field of fields) {
+    const item = value[field];
+    if (item === undefined) continue;
+    if (item !== null && !['string', 'number', 'boolean'].includes(typeof item)) fail('worm_invalid_data');
+    if (typeof item === 'string' && item.length > 128) fail('worm_invalid_data');
+    if (typeof item === 'number' && !Number.isFinite(item)) fail('worm_invalid_data');
+    result[field] = item;
+  }
+  return result;
+}
+
+function rules(value, depth = 0) {
+  if (value == null) return null;
+  if (typeof value === 'string') return text(value);
+  if (typeof value === 'number' || typeof value === 'boolean') return value;
+  if (depth >= 5 || typeof value !== 'object') fail('worm_invalid_data');
+  if (Array.isArray(value)) {
+    if (value.length > 100) fail('worm_invalid_data');
+    return value.map(item => rules(item, depth + 1));
+  }
+  const entries = Object.entries(value);
+  if (entries.length > 100) fail('worm_invalid_data');
+  return Object.fromEntries(entries.map(([key, item]) => [text(key, 128), rules(item, depth + 1)]));
+}
+
+function feeFields(config, original) {
+  const spot = config?.kind === 'orderbook';
+  const result = {
+    // Deprecated top-level spot rates never stand in for external venue fees.
+    makerRate: spot ? config.maker_fee_rate ?? original.maker_fee ?? null : null,
+    takerRate: spot ? config.taker_fee_rate ?? original.taker_fee ?? null : null,
+    opening: config?.opening_fee ?? null,
+    closing: config?.closing_fee ?? null,
+    annual: config?.annual_fee_rate ?? null,
+    source: config ? 'worm_market_config' : 'not_provided',
+  };
+  for (const field of ['makerRate', 'takerRate', 'opening', 'closing', 'annual']) {
+    if (result[field] != null) fixed(result[field], { zero: true, max: SCALE });
+  }
+  return result;
+}
+
+function normalizedMarket(row) {
+  if (!object(row)) fail('worm_invalid_data');
+  const config = scalarFields(row.config, CONFIG_FIELDS);
+  if (!Array.isArray(row.outcomes) || row.outcomes.length !== 2
+    || !row.outcomes.some(o => o?.is_yes === true) || !row.outcomes.some(o => o?.is_yes === false)) fail('worm_invalid_data');
+  const resolution = row.resolution_date;
+  if (resolution != null && (!Number.isSafeInteger(resolution) || resolution <= 0
+    || resolution > 253_402_300_799)) fail('worm_invalid_data');
+  const venues = row.venues ?? [];
+  if (!Array.isArray(venues) || venues.length > 20) fail('worm_invalid_data');
+  return {
+    id: id(row.condition_id), title: text(row.title, 1000), eventTitle: text(row.event?.title, 1000),
+    description: text(row.description), rules: rules(row.rules), state: text(row.state, 64),
+    category: text(row.category, 128), logo: text(row.logo, 2000), lastTradePrice: text(row.last_trade_price, 64),
+    outcomes: row.outcomes.map(o => ({ is_yes: o.is_yes, text: text(o.text, 1000) })),
+    provider: config?.kind ?? null, providerRole: 'default_backend',
+    resolutionAt: resolution == null ? null : new Date(resolution * 1000).toISOString(),
+    // Resolution date is preserved, never presented as kickoff or a guaranteed withdrawal time.
+    resolutionTimestamp: resolution ?? null,
+    marginEnabled: row.margin_enabled === true, config, fees: feeFields(config, row),
+    venues: venues.map(v => {
+      if (!object(v)) fail('worm_invalid_data');
+      return { venue: text(v.venue, 64), marketKey: text(v.market_key, 256),
+        fees: scalarFields(v.fees, ['opening', 'closing', 'annual']),
+        marginEnabled: v.margin_enabled === true, maxLeverage: text(v.max_leverage, 64),
+        settlement: scalarFields(v.settlement, ['state', 'outcome', 'price']), rules: rules(v.settlement_rules) };
+    }),
+    source: 'worm', readOnly: true, observedAt: new Date().toISOString(),
+  };
+}
+
+async function get(path, query, fetchImpl) {
+  if (typeof fetchImpl !== 'function') fail('worm_data_unavailable');
+  const url = new URL(path, BASE);
+  for (const [key, value] of Object.entries(query ?? {})) url.searchParams.set(key, String(value));
+  const envelope = await publicJson(fetchImpl, url.toString());
+  if (!object(envelope) || envelope.error != null || !Object.hasOwn(envelope, 'data')) fail('worm_upstream_error');
+  return { data: envelope.data, meta: envelope.meta ?? {} };
+}
+
+export async function getWormMarkets({ fetchImpl = globalThis.fetch, limit = 12 } = {}) {
+  if (!Number.isInteger(limit) || limit < 1 || limit > 20) fail('invalid_query');
+  const { data, meta } = await get('/markets/', { state: 'open', sort: 'trending', limit }, fetchImpl);
+  if (!Array.isArray(data) || data.length > 20) fail('worm_invalid_data');
+  return { source: 'worm', readOnly: true, observedAt: new Date().toISOString(),
+    markets: data.slice(0, limit).map(normalizedMarket), nextCursor: text(meta.next_cursor, 2000),
+    detailRequired: true };
+}
+
+export async function getWormMarket({ marketId, fetchImpl = globalThis.fetch } = {}) {
+  const key = id(marketId);
+  const { data } = await get(`/markets/${key}/`, null, fetchImpl);
+  if (data?.condition_id !== key) fail('worm_invalid_data');
+  return normalizedMarket(data);
+}
+
+export async function getWormHistory({ marketId, fetchImpl = globalThis.fetch, now = Date.now }) {
+  return readWormOddsHistory({ conditionId: id(marketId), now,
+    getJson: async path => (await get(path, null, fetchImpl)).data });
+}
+
+function levels(rows, buy) {
+  if (!Array.isArray(rows) || rows.length > 100) fail('worm_invalid_data');
+  const parsed = rows.map(row => ({ price: fixed(row?.price, { max: SCALE - 1n }), shares: fixed(row?.total_amount) }));
+  parsed.sort((a, b) => a.price === b.price ? 0 : (a.price < b.price ? -1 : 1) * (buy ? 1 : -1));
+  if (parsed.some((row, i) => i > 0 && row.price === parsed[i - 1].price)) fail('worm_invalid_data');
+  return parsed.map(row => ({ price: wire(row.price), shares: wire(row.shares) }));
+}
+
+export async function getWormBook({ marketId, outcome = 'yes', fetchImpl = globalThis.fetch } = {}) {
+  const key = id(marketId);
+  const selected = outcomeName(outcome);
+  const { data } = await get(`/markets/${key}/book/`, { depth: 100, is_yes: selected === 'yes' }, fetchImpl);
+  if (data?.market !== key || data.is_yes !== (selected === 'yes')) fail('worm_invalid_data');
+  const bids = levels(data.bid, false);
+  const asks = levels(data.ask, true);
+  if (bids.length && asks.length && fixed(bids[0].price) >= fixed(asks[0].price)) fail('worm_invalid_data');
+  return { source: 'worm', readOnly: true, marketId: key, outcome: selected,
+    bids, asks, bestBid: bids[0]?.price ?? null, bestAsk: asks[0]?.price ?? null,
+    observedAt: new Date().toISOString(), upstreamTimestamp: null, expiresAt: null,
+    freshness: 'receipt_time_only', depthLimit: 100 };
+}
+
+function sweepCash(rows, target) {
+  let remaining = target;
+  let shares = 0n;
+  let gross = 0n;
+  for (const row of rows) {
+    const price = fixed(row.price);
+    const available = fixed(row.shares);
+    const taken = available < remaining * SCALE / price ? available : remaining * SCALE / price;
+    const cash = taken * price / SCALE;
+    shares += taken;
+    gross += cash;
+    remaining -= cash;
+    if (remaining <= 1n) break;
+  }
+  return { shares: wire(shares), gross: wire(gross), average: shares ? wire(gross * SCALE / shares) : null,
+    full: remaining <= 1n };
+}
+
+export async function getWormTradeEstimate({ marketId, outcome = 'yes', side = 'buy', usdcAmount,
+  fetchImpl = globalThis.fetch } = {}) {
+  const key = id(marketId);
+  const selected = outcomeName(outcome);
+  if (!['buy', 'sell'].includes(side)) fail('invalid_query');
+  let funds;
+  try { funds = fixed(usdcAmount, { max: SCALE * 100_000n }); } catch { fail('invalid_query'); }
+  const market = await getWormMarket({ marketId: key, fetchImpl });
+  const external = EXTERNAL_BACKENDS.has(market.provider);
+  const open = market.state === 'open' && (external || market.provider === 'orderbook');
+  const usesProviderEstimate = open && side === 'buy' && external;
+  const book = open && !usesProviderEstimate ? await getWormBook({ marketId: key, outcome: selected, fetchImpl }) : null;
+  const fees = { ...market.fees, providerFeeAmount: null, providerFundsNeeded: null };
+  const warnings = [
+    'Read-only preview. Displayed liquidity and provider estimates can change before execution.',
+    'Worm exposes no upstream timestamp or guaranteed expiry for this public book snapshot.',
+    'Pronos builder revenue, net proceeds, FX costs and all-in fee totals are unverified.',
+    'Default backend metadata and listed venues do not prove which venue would execute a trade.',
+  ];
+  const base = { source: 'worm', readOnly: true, executable: false, marketId: key, outcome: selected,
+    side, leverage: 1, usdcAmount: wire(funds), observedAt: new Date().toISOString(), expiresAt: null,
+    market, book, fees, warnings, providerEstimate: null, executionVenue: null,
+    amountBasis: side === 'buy' ? 'input_funds' : 'target_gross_proceeds' };
+  if (!open) return { ...base, status: 'unavailable', kind: 'unsupported',
+    shares: null, averagePrice: null, estimatedGrossUSDC: null,
+    warnings: [...warnings, 'Market is not open or has no supported trading backend.'] };
+
+  if (usesProviderEstimate) {
+    // The public estimate endpoint models an opening position. It is not a sell quote.
+    const { data } = await get('/margin/positions/estimate/', { market_condition_id: key,
+      funds: wire(funds), leverage: '1', is_yes: selected === 'yes', venue: market.provider }, fetchImpl);
+    const estimate = scalarFields(data, ESTIMATE_FIELDS);
+    if (!estimate || typeof estimate.is_fully_filled !== 'boolean') fail('worm_invalid_data');
+    for (const field of ['average_price', 'total_shares', 'total_cost', 'fee_amount', 'user_funds_needed']) {
+      fixed(estimate[field], { zero: true });
+    }
+    return { ...base, kind: 'provider_estimate', status: estimate.is_fully_filled ? 'estimated' : 'partial',
+      shares: estimate.total_shares, averagePrice: estimate.average_price, estimatedGrossUSDC: estimate.total_cost,
+      providerEstimate: estimate, fees: { ...fees, providerFeeAmount: estimate.fee_amount,
+        providerFundsNeeded: estimate.user_funds_needed },
+      warnings: [...warnings, 'Provider fee_amount, total_cost and user_funds_needed are separate reported fields. Their all-in accounting is unverified.'] };
+  }
+
+  const quote = sweepCash(side === 'buy' ? book.asks : book.bids, funds);
+  return { ...base, kind: 'visible_book_simulation', status: quote.full ? 'estimated' : 'partial',
+    shares: quote.shares, averagePrice: quote.average, estimatedGrossUSDC: quote.gross,
+    warnings: [...warnings, side === 'sell'
+      ? 'Sell preview sweeps visible bids toward the requested gross proceeds. Fees are excluded and owned shares are unverified.'
+      : 'Buy preview sweeps visible asks with the input funds before fees. No provider execution quote was obtained.'] };
+}

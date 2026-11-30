@@ -1,0 +1,208 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { getWormBook, getWormMarket, getWormMarkets, getWormTradeEstimate } from '../api/_lib/worm-public.js';
+
+const ID = '11111111111111111111111111111111';
+const OTHER = '22222222222222222222222222222222';
+const market = (extra = {}) => ({ condition_id: ID, title: 'Example outcome', description: 'Original source description',
+  state: 'open', category: 'sports', event: { title: 'Example fixture' }, logo: null, last_trade_price: '0.5',
+  outcomes: [{ is_yes: true, text: 'Home wins' }, { is_yes: false, text: 'Home does not win' }],
+  rules: ['Official score including overtime', 'Canceled events follow upstream rules'], resolution_date: 1_800_000_000,
+  maker_fee: '0.02', taker_fee: '0.04', margin_enabled: true,
+  config: { kind: 'polymarket', opening_fee: '0.01', closing_fee: '0.01', annual_fee_rate: '0', ignored: 'not public' },
+  venues: [{ venue: 'polymarket', market_key: '0xabc', fees: { opening: '0.01', closing: '0.01', annual: '0' },
+    margin_enabled: true, max_leverage: '5', settlement: { state: 'open', outcome: null, price: null },
+    settlement_rules: ['Original venue rules'] }], ...extra });
+const book = (extra = {}) => ({ market: ID, is_yes: true,
+  bid: [{ price: '0.49', total_amount: '100' }, { price: '0.48', total_amount: '50' }],
+  ask: [{ price: '0.51', total_amount: '100' }, { price: '0.52', total_amount: '50' }], ...extra });
+const estimate = (extra = {}) => ({ average_price: '0.51', total_shares: '19.60', total_cost: '9.996',
+  best_ask: '0.51', worst_fill_price: '0.51', is_fully_filled: true, fee_amount: '0.1', user_funds_needed: '10',
+  liquidation_price: null, ...extra });
+
+function fake({ detail = market(), depth = book(), preview = estimate(), listing = [market()], error = null } = {}) {
+  const calls = [];
+  const fetchImpl = async (input, options) => {
+    const url = new URL(input);
+    calls.push({ url, options });
+    let data;
+    if (url.pathname === '/markets/') data = listing;
+    else if (url.pathname === `/markets/${ID}/`) data = detail;
+    else if (url.pathname === `/markets/${ID}/book/`) data = depth;
+    else if (url.pathname === '/margin/positions/estimate/') data = preview;
+    else assert.fail(`Unexpected public endpoint ${url.pathname}`);
+    assert.equal(url.origin, 'https://api.worm.wtf');
+    assert.ok(!options.method || options.method === 'GET');
+    assert.equal(options.credentials, 'omit');
+    assert.equal(options.redirect, 'error');
+    assert.equal(options.body, undefined);
+    assert.equal(options.headers, undefined);
+    return new Response(JSON.stringify({ data, meta: { next_cursor: 'next-page' }, error }));
+  };
+  return { fetchImpl, calls };
+}
+
+test('bounded catalog requests only open market summaries', async () => {
+  const { fetchImpl, calls } = fake();
+  const result = await getWormMarkets({ fetchImpl, limit: 5 });
+  assert.equal(result.markets[0].id, ID);
+  assert.equal(result.nextCursor, 'next-page');
+  assert.equal(calls[0].url.searchParams.get('state'), 'open');
+  assert.equal(calls[0].url.searchParams.get('limit'), '5');
+  assert.equal(result.readOnly, true);
+  await assert.rejects(getWormMarkets({ fetchImpl, limit: 21 }), { code: 'invalid_query' });
+});
+
+test('market keeps provider, complete rules, resolution date and per-venue rules', async () => {
+  const { fetchImpl } = fake();
+  const result = await getWormMarket({ marketId: ID, fetchImpl });
+  assert.equal(result.provider, 'polymarket');
+  assert.equal(result.providerRole, 'default_backend');
+  assert.deepEqual(result.rules, market().rules);
+  assert.equal(result.resolutionTimestamp, 1_800_000_000);
+  assert.equal(result.resolutionAt, new Date(1_800_000_000_000).toISOString());
+  assert.deepEqual(result.venues[0].rules, ['Original venue rules']);
+  assert.equal(result.config.ignored, undefined);
+  assert.equal(result.raw, undefined);
+  assert.equal(result.fees.takerRate, null);
+  assert.equal(result.fees.opening, '0.01');
+});
+
+test('native spot rates prefer config over deprecated fields', async () => {
+  const { fetchImpl } = fake({ detail: market({ config: { kind: 'orderbook', maker_fee_rate: '0.001', taker_fee_rate: '0.002' } }) });
+  const result = await getWormMarket({ marketId: ID, fetchImpl });
+  assert.equal(result.fees.makerRate, '0.001');
+  assert.equal(result.fees.takerRate, '0.002');
+});
+
+test('invalid fee rates fail closed instead of becoming a misleading zero', async () => {
+  for (const rate of ['Infinity', '-0.01', '1.0001', 'unknown']) {
+    const { fetchImpl } = fake({ detail: market({ config: { kind: 'polymarket', opening_fee: rate } }) });
+    await assert.rejects(getWormMarket({ marketId: ID, fetchImpl }), { code: 'worm_invalid_data' });
+  }
+});
+
+test('unexpected market identity fails closed', async () => {
+  const { fetchImpl } = fake({ detail: market({ condition_id: OTHER }) });
+  await assert.rejects(getWormMarket({ marketId: ID, fetchImpl }), { code: 'worm_invalid_data' });
+});
+
+test('input validation rejects URL injection before requests', async () => {
+  const { fetchImpl, calls } = fake();
+  await assert.rejects(getWormMarket({ marketId: `${ID}/../orders`, fetchImpl }), { code: 'invalid_query' });
+  await assert.rejects(getWormBook({ marketId: ID, outcome: 'maybe', fetchImpl }), { code: 'invalid_query' });
+  assert.equal(calls.length, 0);
+});
+
+test('NO uses server-selected NO snapshot instead of relabeling YES', async () => {
+  const { fetchImpl, calls } = fake({ depth: book({ is_yes: false }) });
+  const result = await getWormBook({ marketId: ID, outcome: 'no', fetchImpl });
+  assert.equal(calls[0].url.searchParams.get('is_yes'), 'false');
+  assert.equal(result.outcome, 'no');
+  assert.equal(result.upstreamTimestamp, null);
+  assert.equal(result.freshness, 'receipt_time_only');
+  assert.equal(result.expiresAt, null);
+});
+
+test('outcome mismatch, crossed books and malformed levels are rejected', async () => {
+  for (const depth of [book({ is_yes: false }), book({ bid: [{ price: '0.6', total_amount: '1' }] }),
+    book({ ask: [{ price: 'NaN', total_amount: '1' }] }), book({ ask: [{ price: '0.51', total_amount: '-1' }] })]) {
+    const { fetchImpl } = fake({ depth });
+    await assert.rejects(getWormBook({ marketId: ID, fetchImpl }), { code: 'worm_invalid_data' });
+  }
+});
+
+test('book sorting preserves quantities and does not invent missing liquidity', async () => {
+  const { fetchImpl } = fake({ depth: book({ bid: [], ask: book().ask.toReversed() }) });
+  const result = await getWormBook({ marketId: ID, fetchImpl });
+  assert.equal(result.bestBid, null);
+  assert.equal(result.bestAsk, '0.51');
+  assert.deepEqual(result.asks[0], { price: '0.51', shares: '100' });
+});
+
+test('external buy requests public estimate at exactly 1x and preserves fee fields independently', async () => {
+  const { fetchImpl, calls } = fake();
+  const result = await getWormTradeEstimate({ marketId: ID, usdcAmount: '10', fetchImpl });
+  const request = calls.find(call => call.url.pathname === '/margin/positions/estimate/');
+  assert.equal(request.url.searchParams.get('leverage'), '1');
+  assert.equal(request.url.searchParams.get('funds'), '10');
+  assert.equal(request.url.searchParams.get('venue'), 'polymarket');
+  assert.equal(calls.some(call => call.url.pathname.endsWith('/book/')), false);
+  assert.equal(result.leverage, 1);
+  assert.equal(result.executable, false);
+  assert.equal(result.kind, 'provider_estimate');
+  assert.equal(result.executionVenue, null);
+  assert.equal(result.status, 'estimated');
+  assert.equal(result.shares, '19.60');
+  assert.equal(result.estimatedGrossUSDC, '9.996');
+  assert.equal(result.fees.providerFeeAmount, '0.1');
+  assert.equal(result.fees.providerFundsNeeded, '10');
+  assert.match(result.warnings.join(' '), /all-in accounting is unverified/);
+});
+
+test('external partial buy estimate remains partial', async () => {
+  const { fetchImpl } = fake({ preview: estimate({ is_fully_filled: false }) });
+  const result = await getWormTradeEstimate({ marketId: ID, usdcAmount: '10', fetchImpl });
+  assert.equal(result.status, 'partial');
+});
+
+test('sell sweeps bids toward gross proceeds without calling margin estimate or claiming fees', async () => {
+  const { fetchImpl, calls } = fake();
+  const result = await getWormTradeEstimate({ marketId: ID, side: 'sell', usdcAmount: '49', fetchImpl });
+  assert.equal(result.kind, 'visible_book_simulation');
+  assert.equal(result.status, 'estimated');
+  assert.equal(result.amountBasis, 'target_gross_proceeds');
+  assert.equal(result.shares, '100');
+  assert.equal(result.estimatedGrossUSDC, '49');
+  assert.equal(result.averagePrice, '0.49');
+  assert.equal(result.fees.providerFeeAmount, null);
+  assert.equal(result.providerEstimate, null);
+  assert.equal(calls.length, 2);
+  assert.match(result.warnings.join(' '), /owned shares are unverified/);
+});
+
+test('insufficient sell depth stays partial with actual visible proceeds', async () => {
+  const { fetchImpl } = fake();
+  const result = await getWormTradeEstimate({ marketId: ID, side: 'sell', usdcAmount: '100', fetchImpl });
+  assert.equal(result.status, 'partial');
+  assert.equal(result.shares, '150');
+  assert.equal(result.estimatedGrossUSDC, '73');
+});
+
+test('native buy uses asks and no margin quote', async () => {
+  const { fetchImpl, calls } = fake({ detail: market({ config: { kind: 'orderbook', taker_fee_rate: '0.002' } }) });
+  const result = await getWormTradeEstimate({ marketId: ID, usdcAmount: '51', fetchImpl });
+  assert.equal(result.kind, 'visible_book_simulation');
+  assert.equal(result.shares, '100');
+  assert.equal(result.estimatedGrossUSDC, '51');
+  assert.equal(result.fees.takerRate, '0.002');
+  assert.equal(result.fees.providerFeeAmount, null);
+  assert.equal(calls.length, 2);
+});
+
+test('closed or unsupported market cannot be given an actionable estimate', async () => {
+  for (const extra of [{ state: 'resolved' }, { config: null }]) {
+    const { fetchImpl, calls } = fake({ detail: market(extra) });
+    const result = await getWormTradeEstimate({ marketId: ID, usdcAmount: '10', fetchImpl });
+    assert.equal(result.status, 'unavailable');
+    assert.equal(result.shares, null);
+    assert.equal(calls.length, 1);
+  }
+});
+
+test('malformed estimate and upstream envelope error fail closed', async () => {
+  for (const fixture of [{ preview: estimate({ total_cost: '-1' }) }, { error: { slug: 'throttled' } }]) {
+    const { fetchImpl } = fake(fixture);
+    await assert.rejects(getWormTradeEstimate({ marketId: ID, usdcAmount: '10', fetchImpl }),
+      error => ['worm_invalid_data', 'worm_upstream_error'].includes(error.code));
+  }
+});
+
+test('zero, huge, nonfinite, exponent and unknown-side inputs are rejected before public calls', async () => {
+  const { fetchImpl, calls } = fake();
+  for (const usdcAmount of ['0', '100001', 'Infinity', '1e2', '-1']) {
+    await assert.rejects(getWormTradeEstimate({ marketId: ID, usdcAmount, fetchImpl }), { code: 'invalid_query' });
+  }
+  await assert.rejects(getWormTradeEstimate({ marketId: ID, usdcAmount: '10', side: 'short', fetchImpl }), { code: 'invalid_query' });
+  assert.equal(calls.length, 0);
+});

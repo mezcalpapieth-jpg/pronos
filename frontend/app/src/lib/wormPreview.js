@@ -1,0 +1,129 @@
+const ENDPOINT = '/api/worm-preview';
+export const WORM_TICKETS_MXN = [100, 300, 1000];
+
+const ERRORS = {
+  worm_preview_disabled: 'La vista previa de Worm está deshabilitada en este entorno.',
+  invalid_query: 'Revisa el mercado y el monto seleccionado.',
+  market_not_found: 'El mercado ya no está disponible. Actualiza la lista.',
+  market_not_trading: 'El mercado ya no acepta operaciones.',
+  invalid_market_id: 'Selecciona un mercado de la lista.',
+  upstream_unavailable: 'El proveedor no respondió. Intenta nuevamente.',
+  stale_quote: 'La cotización caducó. Solicita una nueva.',
+  stale_book: 'El libro está desactualizado. Vuelve a consultar.',
+  funding_unavailable: 'Las rutas de fondeo no respondieron. Intenta nuevamente.',
+  stale_fx: 'El tipo de cambio de referencia caducó. Vuelve a consultar.',
+  invalid_fx: 'No se pudo verificar el tipo de cambio de referencia.',
+};
+
+const marketId = value => typeof value === 'string' && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(value);
+const validMarket = value => value && marketId(value.id) && typeof value.title === 'string'
+  && Array.isArray(value.outcomes) && value.outcomes.length === 2
+  && value.outcomes.every(outcome => typeof outcome?.is_yes === 'boolean' && typeof outcome.text === 'string')
+  && new Set(value.outcomes.map(outcome => outcome.is_yes)).size === 2;
+
+export function wormQuoteExpired(expiresAt, now = Date.now()) {
+  return !Number.isFinite(Date.parse(expiresAt)) || Date.parse(expiresAt) <= now;
+}
+
+export function createWormPreviewClient({ fetchImpl = globalThis.fetch, timeoutMs = 15_000 } = {}) {
+  async function request(parameters, signal) {
+    const controller = new AbortController();
+    if (signal?.aborted) throw new DOMException('La consulta fue reemplazada.', 'AbortError');
+    const abort = () => controller.abort();
+    signal?.addEventListener('abort', abort, { once: true });
+    const timeout = setTimeout(abort, timeoutMs);
+    const publicRead = ['markets', 'market', 'history'].includes(parameters.view);
+    try {
+      const response = await fetchImpl(`${ENDPOINT}?${new URLSearchParams(parameters)}`, {
+        method: 'GET', credentials: parameters.view === 'funding' ? 'same-origin' : 'omit',
+        cache: publicRead ? 'default' : 'no-store', redirect: 'error',
+        headers: { Accept: 'application/json' }, signal: controller.signal,
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok || body?.ok !== true || !body.data || typeof body.data !== 'object') {
+        const code = typeof body?.error === 'string' ? body.error : body?.error?.code;
+        throw new Error(ERRORS[code] || 'No se pudo completar la consulta. Intenta nuevamente.');
+      }
+      return body.data;
+    } catch (error) {
+      if (controller.signal.aborted && !signal?.aborted) {
+        throw new Error('La consulta tardó demasiado. Intenta nuevamente.');
+      }
+      throw error;
+    } finally {
+      clearTimeout(timeout);
+      signal?.removeEventListener('abort', abort);
+    }
+  }
+
+  function selected(input) {
+    if (!marketId(input.marketId) || !['yes', 'no'].includes(input.outcome)) {
+      throw new Error('Selecciona un mercado y un resultado.');
+    }
+    return { marketId: input.marketId, outcome: input.outcome };
+  }
+
+  return {
+    async markets({ signal } = {}) {
+      const result = await request({ view: 'markets' }, signal);
+      if (!Array.isArray(result.markets) || !result.markets.every(validMarket)
+        || new Set(result.markets.map(market => market.id)).size !== result.markets.length) {
+        throw new Error('La lista de mercados está incompleta. Actualiza la consulta.');
+      }
+      return result;
+    },
+    async market(id, { signal } = {}) {
+      if (!marketId(id)) throw new Error('Selecciona un mercado de la lista.');
+      const result = await request({ view: 'market', marketId: id }, signal);
+      const market = result.market || result;
+      if (!validMarket(market) || market.id !== id) throw new Error('El mercado recibido cambió. Actualiza la lista.');
+      return market;
+    },
+    async history(id, { signal } = {}) {
+      if (!marketId(id)) throw new Error('Selecciona un mercado de la lista.');
+      const result = await request({ view: 'history', marketId: id }, signal);
+      if (result.marketId !== id || !Array.isArray(result.series) || result.series.length !== 2
+        || !result.series.every((series, index) => series?.key === ['yes', 'no'][index] && Array.isArray(series.data)
+          && series.data.every(point => Number.isSafeInteger(point?.t) && Number.isFinite(point.p) && point.p >= 0 && point.p <= 100))) {
+        throw new Error('No se pudo verificar el historial recibido.');
+      }
+      return result.series;
+    },
+    async book(input, { signal } = {}) {
+      const result = await request({ view: 'book', ...selected(input) }, signal);
+      if (result.marketId !== input.marketId || result.outcome !== input.outcome
+        || !Array.isArray(result.bids) || !Array.isArray(result.asks)) {
+        throw new Error('El libro recibido no corresponde al resultado seleccionado.');
+      }
+      return result;
+    },
+    async trade(input, { signal } = {}) {
+      if (!['buy', 'sell'].includes(input.side) || !WORM_TICKETS_MXN.includes(input.mxnAmount)) {
+        throw new Error('Selecciona una operación y un monto válido.');
+      }
+      const result = await request({
+        view: 'trade', ...selected(input), side: input.side, mxnAmount: input.mxnAmount,
+      }, signal);
+      if (result.marketId !== input.marketId || result.outcome !== input.outcome
+        || result.side !== input.side || Number(result.mxnAmount) !== input.mxnAmount || result.executable !== false) {
+        throw new Error('La simulación recibida no corresponde a esta operación.');
+      }
+      return result;
+    },
+    async funding({ direction, mxnAmount, usdcAmount }, { signal } = {}) {
+      if (!['deposit', 'cashout'].includes(direction) || !WORM_TICKETS_MXN.includes(mxnAmount)
+        || (usdcAmount != null && (direction !== 'cashout' || !/^(?:0|[1-9]\d{0,3})(?:\.\d{1,6})?$/.test(usdcAmount) || Number(usdcAmount) <= 0))) {
+        throw new Error('Selecciona un movimiento y un monto válido.');
+      }
+      const result = await request({ view: 'funding', direction, mxnAmount, ...(usdcAmount ? { usdcAmount } : {}) }, signal);
+      if (result.direction !== direction || Number(result.mxnAmount) !== mxnAmount
+        || result.network !== 'solana' || !Array.isArray(result.options) || result.executable !== false
+        || !result.options.every(option => option && typeof option.id === 'string' && option.executable === false)
+        || new Set(result.options.map(option => option.id)).size !== result.options.length
+        || result.pronosSubsidyMxn !== '0') {
+        throw new Error('No se pudieron verificar las rutas de fondeo.');
+      }
+      return result;
+    },
+  };
+}

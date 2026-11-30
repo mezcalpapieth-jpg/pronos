@@ -62,6 +62,7 @@
     { "source": "/mvp/hip4",      "destination": "/mvp/" },
     { "source": "/mvp/polymarket", "destination": "/mvp/" },
     { "source": "/mvp/mxn-checkout", "destination": "/mvp/" },
+    { "source": "/mvp/worm",      "destination": "/mvp/" },
     { "source": "/mvp/admin",     "destination": "/mvp/" },
     { "source": "/mvp/teams",     "destination": "/mvp/" },
     { "source": "/mvp/teams/:sport/:teamSlug", "destination": "/mvp/" },

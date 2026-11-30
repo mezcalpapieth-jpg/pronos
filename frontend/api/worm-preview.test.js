@@ -1,0 +1,126 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createWormPreviewHandler } from './worm-preview.js';
+
+const NOW = Date.UTC(2026, 10, 25);
+const PATH = '/api/worm-preview';
+const ID = '5N5PfUTFJJGT1YXJ6p5meUrcXFkRQaBdP1MoT7k36wx6';
+const ENABLED = { WORM_PREVIEW_ENABLED: 'true' };
+
+async function request(handler, query, method = 'GET') {
+  const res = {
+    headers: {},
+    setHeader(key, value) { this.headers[key] = value; },
+    status(code) { this.code = code; return this; },
+    json(body) { this.body = body; return this; },
+  };
+  await handler({ url: PATH + '?' + query, method, headers: {} }, res);
+  return res;
+}
+
+test('Worm has an independent read-only gate and validates before reading providers', async () => {
+  const never = () => assert.fail('Unexpected provider lookup');
+  const deps = { markets: never, book: never, trade: never, funding: never };
+  const disabled = createWormPreviewHandler({ ...deps, env: { MXN_CHECKOUT_ENABLED: 'true' } });
+  assert.equal((await request(disabled, 'view=markets')).body.error, 'worm_preview_disabled');
+  const handler = createWormPreviewHandler({ ...deps, env: ENABLED });
+  assert.equal((await request(handler, 'view=markets', 'POST')).code, 405);
+  for (const invalid of [
+    'view=markets&view=markets', 'view=markets&limit=1000',
+    'view=book&marketId=bad&outcome=yes',
+    'view=funding&direction=deposit&mxnAmount=300&walletAddress=bogus',
+    'view=funding&direction=deposit&mxnAmount=300&usdcAmount=5',
+    'view=funding&direction=cashout&mxnAmount=300&usdcAmount=1e2',
+    'view=funding&direction=sell&mxnAmount=300', 'view=funding&direction=cashout&mxnAmount=500',
+    `view=trade&marketId=${ID}&outcome=no&side=buy&mxnAmount=100&leverage=2`,
+  ]) {
+    assert.equal((await request(handler, invalid)).code, 400);
+  }
+});
+
+test('trade quotes use the directional MXN rate and fail closed on stale FX', async () => {
+  const submitted = [];
+  const handler = createWormPreviewHandler({
+    env: ENABLED, now: () => NOW,
+    fx: async () => ({ bid: '20', ask: '25', timeMs: NOW - 1_000 }),
+    trade: async ({ marketId, side, outcome, usdcAmount }) => {
+      submitted.push({ marketId, side, outcome, usdcAmount });
+      return { side, executable: true, feeCapStatus: 'verified' };
+    },
+  });
+  for (const side of ['buy', 'sell']) {
+    for (const mxnAmount of [100, 300, 1000]) {
+      const { code, body, headers } = await request(handler, `view=trade&marketId=${ID}&outcome=no&side=${side}&mxnAmount=${mxnAmount}`);
+      assert.equal(code, 200);
+      assert.equal(headers['Cache-Control'], 'no-store');
+      const rate = side === 'buy' ? 25 : 20;
+      assert.deepEqual(submitted.at(-1), { marketId: ID, outcome: 'no', side, usdcAmount: (mxnAmount / rate).toFixed(6) });
+      assert.equal(body.data.mxnAmount, mxnAmount);
+      assert.equal(body.data.feeCapBps, 500);
+      assert.equal(body.data.feeCapStatus, 'unverified');
+      assert.equal(body.data.matchingBuilderRevenueMxn, '0');
+      assert.equal(body.data.executable, false);
+      assert.equal(body.policy.leverage, 1);
+      assert.equal(body.policy.subsidizesVenueFees, false);
+    }
+  }
+  const staleHandler = createWormPreviewHandler({
+    env: ENABLED, now: () => NOW,
+    fx: async () => ({ bid: '20', ask: '25', timeMs: NOW - 120_000 }),
+    trade: () => assert.fail('Unexpected Worm lookup'),
+  });
+  assert.equal((await request(staleHandler, `view=trade&marketId=${ID}&outcome=yes&side=buy&mxnAmount=100`)).body.error, 'stale_fx');
+});
+
+test('anonymous funding comparisons receive the direction and ticket with zero subsidy', async () => {
+  const handler = createWormPreviewHandler({
+    env: ENABLED,
+    funding: async ({ direction, mxnAmount, ...context }) => {
+      assert.equal(context.allowMeldQuote, false);
+      assert.equal(context.usdcAmount, undefined);
+      return { direction, mxnAmount };
+    },
+  });
+  for (const direction of ['deposit', 'cashout']) {
+    for (const mxnAmount of [100, 300, 1000]) {
+      const { code, body } = await request(handler, `view=funding&direction=${direction}&mxnAmount=${mxnAmount}`);
+      assert.equal(code, 200);
+      assert.deepEqual(body.data, { direction, mxnAmount });
+      assert.equal(body.policy.fundingEnabled, false);
+      assert.equal(body.policy.subsidizesFunding, false);
+    }
+  }
+});
+
+
+test('funding only enables credentialed Meld reads for a signed-in preview session', async () => {
+  const body = 'view=funding&direction=cashout&mxnAmount=300&usdcAmount=15.000001';
+  for (const [enabled, signedIn, expected] of [['false', true, false], ['true', false, false], ['true', true, true]]) {
+    const handler = createWormPreviewHandler({
+      env: { ...ENABLED, WORM_MELD_ENABLED: enabled },
+      session: () => signedIn ? { sub: 'test-suborg' } : null,
+      funding: async ({ allowMeldQuote, usdcAmount }) => ({ allowMeldQuote, usdcAmount }),
+    });
+    const result = await request(handler, body);
+    assert.equal(result.code, 200);
+    assert.equal(result.headers['Cache-Control'], 'no-store');
+    assert.equal(result.headers['Vercel-CDN-Cache-Control'], undefined);
+    assert.deepEqual(result.body.data, { allowMeldQuote: expected, usdcAmount: '15.000001' });
+  }
+});
+
+test('successful public catalog/detail/history reads are cacheable and failures are not', async () => {
+  const sample = async () => ({ source: 'worm' });
+  const handler = createWormPreviewHandler({ env: ENABLED, markets: sample, market: sample, history: sample, book: sample });
+  for (const view of ['markets', 'market', 'history']) {
+    const query = view === 'markets' ? 'view=markets' : `view=${view}&marketId=${ID}`;
+    const result = await request(handler, query);
+    assert.equal(result.code, 200);
+    assert.match(result.headers['Vercel-CDN-Cache-Control'], /s-maxage=\d+/);
+  }
+  const book = await request(handler, `view=book&marketId=${ID}&outcome=yes`);
+  assert.equal(book.headers['Cache-Control'], 'no-store');
+  const bad = await request(handler, 'view=history&marketId=bad');
+  assert.equal(bad.code, 400);
+  assert.equal(bad.headers['Vercel-CDN-Cache-Control'], undefined);
+});

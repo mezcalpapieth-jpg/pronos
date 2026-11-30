@@ -1,0 +1,90 @@
+.worm-preview { max-width: 1220px; margin: 0 auto; padding: 38px clamp(16px, 4vw, 48px) 64px; }
+.worm-preview h1 { margin: 8px 0 14px; font-size: clamp(30px, 4.5vw, 44px); line-height: 1.12; }
+.worm-preview h2 { margin: 0; font-size: 21px; line-height: 1.3; }
+.worm-preview h3 { margin: 0; font-size: 17px; line-height: 1.4; }
+.worm-preview p { margin: 0; color: var(--text-secondary); line-height: 1.6; }
+.worm-preview button { font: inherit; }
+.worm-preview [role='alert'] { color: var(--red); }
+.worm-preview .worm-eyebrow { color: var(--orange); font: 12px var(--font-mono); }
+.worm-page-heading > p:last-child { max-width: 680px; }
+.worm-wallet { display: flex; justify-content: space-between; align-items: center; gap: 20px; margin: 24px 0; padding: 16px 20px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface1); }
+.worm-wallet strong { display: block; margin-bottom: 4px; font-size: 14px; }
+.worm-wallet p { font-size: 13px; }
+.worm-wallet code { color: var(--text-primary); overflow-wrap: anywhere; }
+.worm-wallet button { flex-shrink: 0; }
+.worm-market-layout { display: grid; grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr); gap: 22px; align-items: start; margin-top: 28px; }
+.worm-catalog { min-width: 0; }
+.worm-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 16px; }
+.worm-section-heading p { font-size: 14px; }
+.worm-market-list { display: grid; gap: 10px; }
+.worm-market-item { display: grid; gap: 7px; width: 100%; padding: 17px 18px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface1); color: var(--text-primary); text-align: left; cursor: pointer; }
+.worm-market-item strong { font-size: 15px; line-height: 1.45; font-weight: 600; }
+.worm-market-item > span:last-child { color: var(--text-muted); font-size: 12px; }
+.worm-market-item.selected { border-color: var(--orange); box-shadow: inset 3px 0 0 var(--orange); }
+.worm-market-item:hover { background: var(--surface2); }
+.worm-market-source { color: var(--text-secondary); font: 11px var(--font-mono); overflow-wrap: anywhere; }
+.worm-card { min-width: 0; padding: clamp(18px, 3vw, 26px); border: 1px solid var(--border); border-radius: 12px; background: var(--surface1); }
+.worm-selected > .worm-market-source { margin-bottom: 8px; }
+.worm-selected > .worm-event-title { margin-top: 8px; font-size: 14px; }
+.worm-trade-form { display: grid; gap: 18px; margin-top: 22px; }
+.worm-trade-form > button { justify-self: start; }
+.worm-choices { min-width: 0; margin: 0; padding: 0; border: 0; }
+.worm-choices legend { margin-bottom: 8px; padding: 0; font-size: 13px; color: var(--text-secondary); }
+.worm-choices > div { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.worm-choices label { position: relative; display: grid; min-width: 0; }
+.worm-choices input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.worm-choices span { display: grid; place-items: center; min-height: 42px; padding: 8px; border: 1px solid var(--border); border-radius: 7px; color: var(--text-primary); text-align: center; background: var(--surface2); font-size: 14px; overflow-wrap: anywhere; }
+.worm-choices input:checked + span { color: var(--orange); border-color: var(--orange); }
+.worm-choices input:focus-visible + span, .worm-preview button:focus-visible, .worm-preview summary:focus-visible { outline: 2px solid var(--orange); outline-offset: 3px; }
+.worm-preview button:disabled { cursor: not-allowed; opacity: .6; }
+.worm-book { padding: 15px 16px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface2); }
+.worm-book dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0 0 8px; }
+.worm-book dt { font-size: 12px; color: var(--text-secondary); }
+.worm-book dd { margin: 4px 0 0; font-size: 24px; font-variant-numeric: tabular-nums; }
+.worm-book p { font-size: 11px; }
+.worm-rules { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--border); }
+.worm-rules summary { cursor: pointer; font-size: 14px; }
+.worm-rules > p { margin: 14px 0; white-space: pre-wrap; font-size: 13px; overflow-wrap: anywhere; }
+.worm-rules a { font-size: 13px; }
+.worm-facts { display: grid; gap: 10px; margin: 16px 0; }
+.worm-facts > div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+.worm-facts dt { color: var(--text-secondary); font-size: 12px; }
+.worm-facts dd { margin: 0; color: var(--text-primary); text-align: end; font-size: 13px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.worm-trade-result { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--border); }
+.worm-trade-result > p, .worm-trade-result li { color: var(--text-secondary); font-size: 12px; line-height: 1.6; }
+.worm-trade-result li { margin-top: 5px; }
+.worm-trade-result ul { padding-left: 18px; }
+.worm-result-heading { display: flex; justify-content: space-between; align-items: start; gap: 10px; flex-wrap: wrap; }
+.worm-status { padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; color: var(--text-secondary); font-size: 11px; }
+.worm-status-alert { color: var(--red); }
+.worm-funding { margin-top: 40px; padding-top: 30px; border-top: 1px solid var(--border); }
+.worm-funding > .worm-section-heading { display: block; }
+.worm-funding > .worm-section-heading p { margin-top: 8px; }
+.worm-funding-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 20px; align-items: end; margin: 22px 0; }
+.worm-funding-form button { min-height: 42px; }
+.worm-exact-cashout { display: grid; gap: 6px; font-size: 13px; grid-column: 1 / -1; width: min(100%, 320px); }
+.worm-exact-cashout input { width: 100%; padding: 10px 12px; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; }
+.worm-funding-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 16px; }
+.worm-funding-option { min-width: 0; padding: 20px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface1); }
+.worm-funding-option.worm-funding-best { border-color: var(--orange); }
+.worm-funding-option > p { font-size: 12px; }
+.worm-funding-option .worm-route-rank { margin-top: 8px; color: var(--orange); font-size: 12px; }
+.worm-route-path { margin-top: 12px !important; overflow-wrap: anywhere; }
+.worm-funding-context, .worm-funding-disclosure, .worm-preview-note { font-size: 12px; }
+.worm-funding-disclosure { margin-top: 16px !important; }
+.worm-preview-note { margin-top: 28px !important; }
+
+@media (max-width: 760px) {
+  .worm-wallet { align-items: start; flex-direction: column; gap: 12px; }
+  .worm-market-layout { grid-template-columns: minmax(0, 1fr); }
+  .worm-market-list { display: flex; overflow-x: auto; gap: 10px; padding-bottom: 5px; scroll-snap-type: x proximity; }
+  .worm-market-item { min-width: min(80vw, 300px); scroll-snap-align: start; }
+  .worm-funding-form { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .worm-funding-form button { justify-self: start; }
+  .worm-funding-options { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 400px) {
+  .worm-facts > div { flex-wrap: wrap; gap: 3px 12px; }
+  .worm-facts dd { text-align: start; }
+}

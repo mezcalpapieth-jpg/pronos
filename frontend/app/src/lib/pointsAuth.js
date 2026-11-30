@@ -15,6 +15,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { Turnkey, TurnkeyIndexedDbClient } from '@turnkey/sdk-browser';
 import { createDelegationClient, delegationOwnerClient } from './delegationClient.js';
+import { getPointsSolanaAccount } from './pointsSolanaWallet.js';
 
 // ─── Turnkey browser SDK singleton ──────────────────────────────────────────
 // The browser client keeps its session + ephemeral keypair in IndexedDB
@@ -197,6 +198,29 @@ const delegationClient = createDelegationClient({
 });
 export const authorizeDelegation = () => delegationClient.authorize();
 export const revokeDelegation = () => delegationClient.revoke();
+
+async function pointsSolanaWallet({ suborgId, ethereumAddress }, enable = false) {
+  const client = await delegationOwnerClient({
+    browser: getBrowser(), client: await getIdbClient(), organizationId: suborgId,
+  });
+  const lookup = () => getPointsSolanaAccount({ client, organizationId: suborgId, ethereumAddress, enable });
+  if (enable && globalThis.navigator?.locks) {
+    return globalThis.navigator.locks.request(`pronos-solana-wallet:${suborgId}`, lookup);
+  }
+  return lookup();
+}
+
+export function findPointsSolanaWallet(user) {
+  return pointsSolanaWallet(user);
+}
+
+export function enablePointsSolanaWallet(user) {
+  if (import.meta.env.VITE_WORM_PREVIEW_ENABLED !== 'true'
+    || import.meta.env.VITE_WORM_SOLANA_WALLET_ENABLED !== 'true') {
+    throw new Error('worm_solana_wallet_disabled');
+  }
+  return pointsSolanaWallet(user, true);
+}
 
 export async function signPointsWalletTypedData({ address, suborgId, payload }) {
   const client = await delegationOwnerClient({

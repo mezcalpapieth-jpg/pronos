@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createWormPreviewClient, wormQuoteExpired } from './wormPreview.js';
+
+const marketId = '2Vaqaxp8hUuP8Y8eoAf7pPBUnMTtutSQge7GFLkoTbBE';
+const market = { id: marketId, title: 'Example market', outcomes: [
+  { is_yes: true, text: 'Sí' }, { is_yes: false, text: 'No' },
+] };
+const response = data => ({ ok: true, json: async () => ({ ok: true, data }) });
+const funding = { direction: 'deposit', mxnAmount: '300', network: 'solana', executable: false,
+  pronosSubsidyMxn: '0', options: [{ id: 'etherfuse', status: 'setup_required', executable: false }] };
+
+test('funding preview sends the movement and ticket without wallet or email fields', async () => {
+  let observed;
+  const client = createWormPreviewClient({ fetchImpl: async (url, options) => {
+    observed = { url: new URL(url, 'https://pronos.example'), options };
+    return response(funding);
+  } });
+  await client.funding({ direction: 'deposit', mxnAmount: 300, walletAddress: 'private-session-address', email: 'private' });
+  assert.deepEqual(Object.fromEntries(observed.url.searchParams), { view: 'funding', direction: 'deposit', mxnAmount: '300' });
+  assert.equal(observed.options.method, 'GET');
+  assert.equal(observed.options.body, undefined);
+  assert.equal(observed.options.cache, 'no-store');
+});
+
+test('a mismatched network, ticket, executable route, or subsidy cannot render as funding preview', async () => {
+  for (const changed of [
+    { network: 'polygon' }, { mxnAmount: 100 }, { executable: true }, { pronosSubsidyMxn: '1' },
+    { options: [{ id: 'etherfuse', executable: true }] },
+  ]) {
+    const client = createWormPreviewClient({ fetchImpl: async () => response({ ...funding, ...changed }) });
+    await assert.rejects(client.funding({ direction: 'deposit', mxnAmount: 300 }), /verificar las rutas/);
+  }
+});
+
+test('market catalog rejects ambiguous binary outcomes and duplicate market IDs', async () => {
+  for (const markets of [
+    [market, market],
+    [{ ...market, outcomes: [{ is_yes: true, text: 'A' }, { is_yes: true, text: 'B' }] }],
+  ]) {
+    const client = createWormPreviewClient({ fetchImpl: async () => response({ markets }) });
+    await assert.rejects(client.markets(), /lista de mercados está incompleta/);
+  }
+});
+
+test('the selected outcome and requested ticket must match the trade response', async () => {
+  const input = { marketId, outcome: 'yes', side: 'buy', mxnAmount: 100 };
+  for (const changed of [{ outcome: 'no' }, { side: 'sell' }, { mxnAmount: 300 }, { executable: true }]) {
+    const client = createWormPreviewClient({ fetchImpl: async () => response({ ...input, executable: false, ...changed }) });
+    await assert.rejects(client.trade(input), /no corresponde a esta operación/);
+  }
+});
+
+test('unsupported tickets and arbitrary market IDs are rejected before fetching', async () => {
+  let fetched = false;
+  const client = createWormPreviewClient({ fetchImpl: async () => { fetched = true; return response({}); } });
+  await assert.rejects(client.trade({ marketId, outcome: 'yes', side: 'buy', mxnAmount: 200 }), /monto válido/);
+  await assert.rejects(client.book({ marketId: '../wallet', outcome: 'yes' }), /Selecciona un mercado/);
+  assert.equal(fetched, false);
+});
+
+test('a book for another outcome is rejected', async () => {
+  const client = createWormPreviewClient({ fetchImpl: async () => response({ marketId, outcome: 'no', bids: [], asks: [] }) });
+  await assert.rejects(client.book({ marketId, outcome: 'yes' }), /no corresponde al resultado/);
+});
+
+test('server errors are rendered using a safe local message', async () => {
+  const client = createWormPreviewClient({ fetchImpl: async () => ({ ok: false,
+    json: async () => ({ ok: false, error: 'private_upstream_diagnostic' }),
+  }) });
+  await assert.rejects(client.markets(), { message: 'No se pudo completar la consulta. Intenta nuevamente.' });
+});
+
+test('request cancellation reaches the outstanding fetch', async () => {
+  const controller = new AbortController();
+  const client = createWormPreviewClient({ fetchImpl: (_url, { signal }) => new Promise((_resolve, reject) => {
+    signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+  }) });
+  const pending = client.markets({ signal: controller.signal });
+  controller.abort();
+  await assert.rejects(pending, { name: 'AbortError' });
+});
+
+test('expiry never treats missing or invalid timestamps as a valid quote', () => {
+  const now = Date.parse('2026-11-25T12:00:00Z');
+  assert.equal(wormQuoteExpired(null, now), true);
+  assert.equal(wormQuoteExpired('unknown', now), true);
+  assert.equal(wormQuoteExpired('2026-11-25T12:00:00Z', now), true);
+  assert.equal(wormQuoteExpired('2026-11-25T12:00:01Z', now), false);
+});
+
+
+test('odds history rejects out-of-range values and uses a public cacheable request', async () => {
+  const series = [{ key: 'yes', data: [{ t: 1700000000, p: 32 }] }, { key: 'no', data: [{ t: 1700000000, p: 68 }] }];
+  const client = createWormPreviewClient({ fetchImpl: async (target, options) => {
+    assert.match(target, /view=history/);
+    assert.equal(options.credentials, 'omit');
+    assert.equal(options.cache, 'default');
+    return response({ marketId, series });
+  } });
+  assert.deepEqual(await client.history(marketId), series);
+  series[0].data[0].p = 102;
+  await assert.rejects(client.history(marketId), /historial recibido/);
+});
