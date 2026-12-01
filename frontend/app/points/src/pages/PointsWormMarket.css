@@ -1,0 +1,13 @@
+.worm-catalog-detail { max-width: 860px; }
+.worm-catalog-readouts { margin-top: 24px; }
+.worm-book-outcomes { margin: 14px 0; }
+.worm-last-trade {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 14px 0 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+.worm-last-trade strong { color: var(--text-primary); font-variant-numeric: tabular-nums; }

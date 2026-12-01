@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { WORM_CATEGORIES, classifyWormMarket, resolveWormMarketLocation, toWormPronosCard } from './wormDiscovery.js';
+import { WORM_CATEGORIES, classifyWormMarket, interleaveWormMarkets, resolveWormMarketLocation, toWormPronosCard } from './wormDiscovery.js';
 import { extractMarketLocations } from '../../../src/lib/newsGeo.js';
 import { marketInCategory, marketInGeo, marketInTopic } from './pointsCategoryFilters.js';
 
@@ -211,4 +211,36 @@ test('retains provider identity and context without inventing odds, trades, sche
   const unverified = toWormPronosCard({ ...market, last_trade_price: '0.5', probabilityYes: null });
   assert.equal(unverified.probabilityYes, null);
   assert.equal(toWormPronosCard({ title: 'Missing ID' }), null);
+});
+
+test('native feed cards keep source titles, localize outcomes, and use only available side prices', () => {
+  const original = {
+    ...WEATHER[0],
+    id: 'example',
+    category: 'weather',
+    title: '25°C or higher',
+    state: 'open',
+    probabilityNo: 0.75,
+    outcomes: [{ is_yes: true, text: 'Yes' }, { is_yes: false, text: 'No' }],
+    translations: { es: {
+      title: '25°C o más',
+      eventTitle: 'Temperatura máxima en Ciudad de México',
+      outcomes: [{ is_yes: true, text: 'Sí' }],
+    } },
+  };
+  const card = toWormPronosCard(original);
+  assert.equal(card.title, original.title);
+  assert.equal(card.displayTitle, 'Temperatura máxima en Ciudad de México · 25°C o más');
+  assert.deepEqual(card.outcomes, ['Sí', 'No']);
+  assert.deepEqual(card.prices, [null, 0.75]);
+  assert.equal(card.status, 'active');
+  assert.equal(card.executionReady, false);
+  assert.ok(card.categoryTags.includes('mexico'));
+  assert.ok(toWormPronosCard(original, { lang: 'en' }).displayTitle.endsWith(original.title));
+});
+
+test('native browse keeps each source ordered while including external rows before the end', () => {
+  assert.deepEqual(interleaveWormMarkets([1, 2, 3, 4, 5], ['a', 'b', 'c', 'd']), [1, 2, 'a', 3, 4, 'b', 5, 'c', 'd']);
+  assert.deepEqual(interleaveWormMarkets([], ['a', 'b']), ['a', 'b']);
+  assert.deepEqual(interleaveWormMarkets([1, 2, 3], []), [1, 2, 3]);
 });

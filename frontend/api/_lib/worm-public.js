@@ -85,6 +85,7 @@ function rules(value, depth = 0) {
 }
 
 const CATALOG_CATEGORIES = new Set(['politics', 'sports', 'crypto', 'wtf', 'tech', 'finance', 'weather']);
+const CATALOG_SPORT_SLUG = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 
 function cursorToken(value, code = 'invalid_query') {
   if (value == null) return null;
@@ -93,13 +94,16 @@ function cursorToken(value, code = 'invalid_query') {
   return value;
 }
 
-export function wormCatalogParameters({ limit = 20, cursor = null, category = null, q = null, sort = null } = {}) {
+export function wormCatalogParameters({ limit = 20, cursor = null, category = null, q = null, sort = null,
+  sport = null, league = null } = {}) {
   if (!Number.isInteger(limit) || limit < 1 || limit > 100
       || (category != null && !CATALOG_CATEGORIES.has(category))
-      || (sort != null && sort !== 'trending') || (q != null && typeof q !== 'string')) fail('invalid_query');
+      || (sort != null && sort !== 'trending') || (q != null && typeof q !== 'string')
+      || (sport != null && (category !== 'sports' || typeof sport !== 'string' || !CATALOG_SPORT_SLUG.test(sport)))
+      || (league != null && (sport == null || typeof league !== 'string' || !CATALOG_SPORT_SLUG.test(league)))) fail('invalid_query');
   const phrase = q == null ? null : q.replace(/\s+/gu, ' ').trim() || null;
   if (phrase != null && (phrase.length < 2 || phrase.length > 200 || /[\x00-\x1f\x7f]/.test(phrase))) fail('invalid_query');
-  return { limit, cursor: cursorToken(cursor), category, q: phrase, sort };
+  return { limit, cursor: cursorToken(cursor), category, q: phrase, sort, sport, league };
 }
 
 function optionalString(value, max = 256) {
@@ -196,9 +200,10 @@ async function get(path, query, fetchImpl) {
 }
 
 export async function getWormMarkets({ fetchImpl = globalThis.fetch, ...input } = {}) {
-  const { limit, cursor, category, q, sort } = wormCatalogParameters(input);
+  const { limit, cursor, category, q, sort, sport, league } = wormCatalogParameters(input);
+  const sportsFilters = { ...(sport ? { sport } : {}), ...(league ? { league } : {}) };
   const query = { state: 'open', limit, ...(cursor ? { cursor } : {}), ...(category ? { category } : {}),
-    ...(sort ? { sort } : {}), ...(q ? { q, result_type: 'market' } : {}) };
+    ...sportsFilters, ...(sort ? { sort } : {}), ...(q ? { q, result_type: 'market' } : {}) };
   // Omit sort for stable keyset browsing. Search uses provider text relevance.
   const { data, meta } = await get(q ? '/search/' : '/markets/', query, fetchImpl);
   if (!Array.isArray(data) || data.length > limit) fail('worm_invalid_data');
@@ -206,12 +211,21 @@ export async function getWormMarkets({ fetchImpl = globalThis.fetch, ...input } 
     if (!object(hit) || hit.result_type !== 'market' || !object(hit.summary)) fail('worm_invalid_data');
     return hit.summary;
   }) : data;
-  const markets = rows.filter(row => row?.state === 'open').map(normalizedMarket);
+  const markets = rows.filter(row => row?.state === 'open').map(row => {
+    const market = normalizedMarket(row);
+    // A scoped request supplies sport and league membership when the
+    // public market summary omits those fields.
+    if (market.category === 'sports') {
+      market.sport ??= sport;
+      market.league ??= league;
+    }
+    return market;
+  });
   if (new Set(markets.map(market => market.id)).size !== markets.length) fail('worm_invalid_data');
   const nextCursor = cursorToken(meta.next_cursor, 'worm_invalid_data');
   return { source: 'worm', readOnly: true, observedAt: new Date().toISOString(),
     markets, nextCursor, hasMore: nextCursor != null, pageSize: limit,
-    filters: { category, q }, sort, detailRequired: true };
+    filters: { category, q, ...sportsFilters }, sort, detailRequired: true };
 }
 
 export async function getWormMarket({ marketId, fetchImpl = globalThis.fetch } = {}) {

@@ -1,5 +1,5 @@
 import React, { Suspense, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useLang } from '../lib/i18n.js';
 import { wormMarketPath } from '../lib/wormRoutes.js';
 import {
@@ -231,6 +231,7 @@ export default function NewsMapView({
   showNewsPanel = true,
 }) {
   const en = useLang() === 'en';
+  const location = useLocation();
   const regions = getNewsGeoRegions();
   const selectedRegion = regions.find(r => r.key === activeRegion) || regions[0];
   const counts = summarizeGeoLocations(items, markets);
@@ -430,6 +431,7 @@ export default function NewsMapView({
                 <Link
                   key={`${market.surface || 'market'}-${market.id || market.marketId}`}
                   to={marketUrl(market)}
+                  state={market.source === 'worm' ? { from: location.pathname + location.search } : undefined}
                   style={{
                     display: 'block',
                     border: '1px solid var(--border)',

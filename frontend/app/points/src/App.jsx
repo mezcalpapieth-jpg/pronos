@@ -33,8 +33,8 @@ const PointsMarketDetail = lazy(() => import('./pages/PointsMarketDetail.jsx'));
 const PointsExternalMarkets = import.meta.env.DEV || import.meta.env.VITE_VERCEL_ENV === 'preview'
   ? lazy(() => import('./pages/PointsExternalMarkets.jsx'))
   : null;
-const PointsWormCatalog = import.meta.env.VITE_WORM_PREVIEW_ENABLED === 'true'
-  ? lazy(() => import('./pages/PointsWormCatalog.jsx'))
+const PointsWormMarket = import.meta.env.VITE_WORM_PREVIEW_ENABLED === 'true'
+  ? lazy(() => import('./pages/PointsWormMarket.jsx'))
   : null;
 const PointsCategoryPage = lazy(() => import('./pages/PointsCategoryPage.jsx'));
 const PointsAicmPage = lazy(() => import('./pages/PointsAicmPage.jsx'));
@@ -440,8 +440,8 @@ function Shell({ onOpenLogin, isAdmin }) {
           <Route path="/c/noticias" element={<NewsPage isAdmin={isAdmin} adminPath="/admin" />} />
           <Route path="/c/:slug" element={<PointsCategoryPage />} />
           <Route path="/market" element={<PointsMarketDetail onOpenLogin={onOpenLogin} isAdmin={isAdmin} />} />
-          {PointsWormCatalog && execution.mode !== 'onchain' && (
-            <Route path={`${WORM_CATALOG_PATH}/:id?`} element={<PointsWormCatalog />} />
+          {PointsWormMarket && (
+            <Route path={`${WORM_CATALOG_PATH}/:id?`} element={<PointsWormMarket />} />
           )}
           {PointsExternalMarkets && (
             <Route path="/external-markets/:id?" element={<PointsExternalMarkets />} />

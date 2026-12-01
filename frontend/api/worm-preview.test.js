@@ -29,8 +29,11 @@ test('Worm has an independent read-only gate and validates before reading provid
     'view=markets&view=markets', 'view=markets&limit=1000', 'view=markets&limit=0',
     'view=markets&limit=01', 'view=markets&cursor=', 'view=markets&cursor=line%0Abreak',
     'view=markets&category=made-up', 'view=markets&q=a', 'view=markets&sort=created',
+    'view=markets&lang=fr', 'view=markets&lang=es&lang=en',
+    'view=markets&category=crypto&sport=soccer', 'view=markets&category=sports&league=nfl',
     'view=markets&cursor=a&cursor=b',
     'view=book&marketId=bad&outcome=yes',
+    `view=history&marketId=${ID}&lang=es`,
     'view=funding&direction=deposit&mxnAmount=300&walletAddress=bogus',
     'view=funding&direction=deposit&mxnAmount=300&usdcAmount=5',
     'view=funding&direction=cashout&mxnAmount=300&usdcAmount=1e2',
@@ -53,14 +56,38 @@ test('catalog accepts bounded optional filters, preserves opaque cursor, and ret
   assert.equal(filtered.code, 200);
   const { fetchImpl, ...parameters } = calls[0];
   assert.equal(typeof fetchImpl, 'function');
-  assert.deepEqual(parameters, { limit: 100, cursor: 'opaque.Token+/=?&', category: 'weather', q: 'Mexico City', sort: null });
+  assert.deepEqual(parameters, { limit: 100, cursor: 'opaque.Token+/=?&', category: 'weather', q: 'Mexico City', sort: null, sport: null, league: null });
   assert.match(filtered.headers['Vercel-CDN-Cache-Control'], /s-maxage=30/);
   assert.equal(filtered.body.policy.tradingEnabled, false);
   await request(handler, 'view=markets');
   const { fetchImpl: ignored, ...defaults } = calls[1];
-  assert.deepEqual(defaults, { limit: 20, cursor: null, category: null, q: null, sort: null });
+  assert.deepEqual(defaults, { limit: 20, cursor: null, category: null, q: null, sort: null, sport: null, league: null });
   await request(handler, 'view=markets&sort=trending');
   assert.equal(calls[2].sort, 'trending');
+  await request(handler, 'view=markets&category=sports&sport=football&league=nfl');
+  assert.deepEqual([calls[3].sport, calls[3].league], ['football', 'nfl']);
+});
+
+test('Spanish catalog and detail use localized overlays while preserving Worm source and deadline', async () => {
+  const source = {
+    id: ID, title: '25°C or higher', eventTitle: 'Highest temperature in Mexico City on December 3?',
+    description: 'Resolution uses MMMX observations.', rules: ['Per the station.'],
+    resolutionAt: '2026-12-03T12:00:00.000Z',
+    outcomes: [{ is_yes: true, text: 'Yes' }, { is_yes: false, text: 'No' }],
+  };
+  const handler = createWormPreviewHandler({
+    env: ENABLED, markets: async () => ({ markets: [source], nextCursor: 'opaque' }),
+    market: async () => source, fetchImpl: () => assert.fail('No translation credential'),
+  });
+  const en = await request(handler, 'view=markets&lang=en');
+  assert.deepEqual(en.body.data.markets[0], source);
+  const es = await request(handler, 'view=markets&lang=es');
+  assert.equal(es.body.data.nextCursor, 'opaque');
+  assert.equal(es.body.data.markets[0].translations.es.title, '25°C o más');
+  const { translations, ...detail } = (await request(handler, `view=market&marketId=${ID}&lang=es`)).body.data;
+  assert.deepEqual(detail, source);
+  assert.deepEqual(translations.es.outcomes, [{ is_yes: true, text: 'Sí' }, { is_yes: false, text: 'No' }]);
+  assert.equal(translations.es.source, 'glossary');
 });
 
 test('trade quotes use the directional MXN rate and fail closed on stale FX', async () => {

@@ -40,10 +40,10 @@ import { fetchNews, fetchPublicMapMarkets } from '@app/lib/newsApi.js';
 import { enrichNewsItemsWithGeo } from '@app/lib/newsGeo.js';
 import NewsMapView from '@app/components/NewsMapView.jsx';
 import PointsMarketCard from '../components/PointsMarketCard.jsx';
-import { useWormCatalog, WormMarketShelf } from '../components/WormDiscoveryCards.jsx';
-import { toWormPronosCard } from '../lib/wormDiscovery.js';
+import { useWormCatalog } from '../lib/useWormCatalog.js';
+import { interleaveWormMarkets, toWormPronosCard } from '../lib/wormDiscovery.js';
 import PointsMarketSort from '../components/PointsMarketSort.jsx';
-import { orderPointsMarkets } from '@app/lib/pointsMarketOrdering.js';
+import { orderPointsMarkets, POINTS_MARKET_SORTS } from '@app/lib/pointsMarketOrdering.js';
 import PointsActivityCarousel from '../components/PointsActivityCarousel.jsx';
 import { ActivityCarouselSkeleton, MarketGridSkeleton } from '../components/PointsSkeleton.jsx';
 import CombinadaMarketPickerDrawer from '../components/CombinadaMarketPickerDrawer.jsx';
@@ -67,6 +67,22 @@ function shouldShowOnHome(market, featuredTeamKeys) {
   if (market?.tournamentFeatured) return true;
   if (market?.hiddenFromHome) return false;
   return Boolean(market?.featured || market?.trending || marketMatchesFeaturedTeam(market, featuredTeamKeys));
+}
+
+function matchesWormSearch(market, query) {
+  return matchesMarketSearch(market, query)
+    || [market.eventTitle, market.locationLabel].some(value => normalizeSearchText(value).includes(query));
+}
+
+function prioritizeDistinctEvents(markets) {
+  const events = new Map();
+  const additionalMarkets = [];
+  for (const market of markets) {
+    const event = market.eventId ?? market.eventTitle ?? market.id;
+    if (events.has(event)) additionalMarkets.push(market);
+    else events.set(event, market);
+  }
+  return [...events.values(), ...additionalMarkets];
 }
 
 function countdownTargetForCycle(cycle, nowMs = Date.now()) {
@@ -131,7 +147,7 @@ export default function PointsHome({ onOpenLogin }) {
   const onchain = mode === 'onchain';
   const t = useT();
   const lang = useLang();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   // Used to tighten section padding (60px → 24px horizontal) on phones.
   // The Hero + markets grid get their responsive treatment from CSS;
   // this hook only flips inline-styled sections lower on the page.
@@ -140,11 +156,9 @@ export default function PointsHome({ onOpenLogin }) {
   const [positionByMarket, setPositionByMarket] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [trendingView, setTrendingView] = useState('markets');
-  const wormDiscovery = import.meta.env.VITE_WORM_PREVIEW_ENABLED === 'true' && !onchain;
-  const { markets: wormWeatherMarkets } = useWormCatalog({
-    category: 'weather', limit: 100, enabled: wormDiscovery && trendingView === 'map',
-  });
+  const wormDiscovery = import.meta.env.VITE_WORM_PREVIEW_ENABLED === 'true';
+  const mapEnabled = !onchain || wormDiscovery;
+  const trendingView = mapEnabled && searchParams.get('view') === 'map' ? 'map' : 'markets';
   const [mapRegion, setMapRegion] = useState('all');
   const [mapNewsItems, setMapNewsItems] = useState([]);
   const [sharedMapMarkets, setSharedMapMarkets] = useState([]);
@@ -167,6 +181,18 @@ export default function PointsHome({ onOpenLogin }) {
   // a React context.
   const searchQuery = searchParams.get('q') || '';
   const sort = searchParams.get('sort');
+  const wormQuery = searchQuery.trim().replace(/\s+/gu, ' ');
+  const canSearchWorm = wormQuery.length >= 2 && wormQuery.length <= 120;
+  const {
+    markets: wormMarkets, pending: wormMarketPending, error: wormMarketError,
+    nextCursor: wormNextCursor, loadMore: loadMoreWorm, retry: retryWorm,
+  } = useWormCatalog({
+    q: canSearchWorm ? wormQuery : undefined, lang,
+    enabled: wormDiscovery && trendingView === 'markets',
+  });
+  const { markets: wormWeatherMarkets, pending: wormWeatherPending, error: wormWeatherError } = useWormCatalog({
+    category: 'weather', limit: 100, lang, enabled: wormDiscovery && trendingView === 'map',
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -277,25 +303,36 @@ export default function PointsHome({ onOpenLogin }) {
     return sortMarketsByLiveThenEndDate(out);
   }, [markets, searchQuery]);
 
-  // Home = Trending. Always active, never pending (those live on
-  // /c/porresolver). Search narrows the visible list through mapMarkets.
   const filtered = useMemo(() => {
-    const out = mapMarkets.filter(m => onchain || shouldShowOnHome(m, featuredTeamKeys));
-    return orderPointsMarkets(sortMarketsByLiveThenEndDate(out), sort);
-  }, [mapMarkets, featuredTeamKeys, onchain, sort]);
+    const native = mapMarkets.filter(m => onchain || shouldShowOnHome(m, featuredTeamKeys));
+    const query = normalizeSearchText(wormQuery);
+    const external = wormMarkets.map(market => toWormPronosCard(market, { lang }))
+      .filter(market => market?.state === 'open' && (!query || canSearchWorm || matchesWormSearch(market, query)));
+    const explicitSort = POINTS_MARKET_SORTS.includes(sort) && sort !== 'trending';
+    const out = explicitSort ? [...native, ...external] : native;
+    const ordered = orderPointsMarkets(sortMarketsByLiveThenEndDate(out), sort);
+    return explicitSort ? ordered : interleaveWormMarkets(ordered, prioritizeDistinctEvents(external));
+  }, [mapMarkets, featuredTeamKeys, onchain, sort, wormMarkets, lang, wormQuery, canSearchWorm]);
 
   const carouselMarkets = useMemo(() => (
     sortMarketsByLiveThenEndDate(mapMarkets.filter(m => onchain ? m.executionReady : shouldShowOnHome(m, featuredTeamKeys)))
   ), [mapMarkets, featuredTeamKeys, onchain]);
 
   const homeMapMarkets = useMemo(() => {
+    const query = normalizeSearchText(searchQuery);
     const native = sharedMapLoaded && sharedMapMarkets.length > 0
-      ? sharedMapMarkets.filter(m => shouldShowOnHome(m, featuredTeamKeys))
+      ? sharedMapMarkets.filter(m => shouldShowOnHome(m, featuredTeamKeys) && matchesMarketSearch(m, query))
       : carouselMarkets;
     const external = wormWeatherMarkets.map(market => toWormPronosCard(market, { lang }))
-      .filter(market => market?.geoLocations.length);
+      .filter(market => market?.geoLocations.length && (!query || matchesWormSearch(market, query)));
     return [...native, ...external];
-  }, [sharedMapLoaded, sharedMapMarkets, carouselMarkets, featuredTeamKeys, wormWeatherMarkets, lang]);
+  }, [sharedMapLoaded, sharedMapMarkets, carouselMarkets, featuredTeamKeys, wormWeatherMarkets, lang, searchQuery]);
+
+  const showingMap = trendingView === 'map';
+  const hasResults = showingMap ? homeMapMarkets.length + mapNewsItems.length > 0 : filtered.length > 0;
+  const showResults = hasResults && (wormDiscovery || (!loading && !error));
+  const gridLoading = !showResults && (loading || (showingMap ? wormWeatherPending : wormMarketPending));
+  const gridError = !showResults && !gridLoading && (error || (showingMap ? wormWeatherError : wormMarketError));
 
   const displayCycle = useMemo(() => {
     void tick;
@@ -311,6 +348,15 @@ export default function PointsHome({ onOpenLogin }) {
       parts: countdownParts(target.seconds),
     };
   }, [displayCycle, tick]);
+
+  function setTrendingView(view) {
+    setSearchParams(previous => {
+      const next = new URLSearchParams(previous);
+      if (view === 'map') next.set('view', 'map');
+      else next.delete('view');
+      return next;
+    }, { replace: true });
+  }
 
   function handleAddParlayLeg({ market: targetMarket, outcomeIndex, outcomeLabel, price }) {
     const nextLeg = buildParlayLeg({
@@ -511,7 +557,7 @@ export default function PointsHome({ onOpenLogin }) {
 
       {/* ── Markets grid ──────────────────────────────────── */}
       <section id="market" style={{ padding: '36px 48px 60px', maxWidth: 1280, margin: '0 auto' }}>
-        {!loading && !error && (
+        {((!loading && !error) || showResults) && (
           <div style={{
             display: 'flex',
             justifyContent: 'flex-end',
@@ -536,7 +582,7 @@ export default function PointsHome({ onOpenLogin }) {
             >
               Combinada
             </button>}
-            {!onchain && <button
+            {mapEnabled && <button
               type="button"
               className={`filter-btn${trendingView === 'map' && !comboOpen ? ' active' : ''}`}
               onClick={() => setTrendingView('map')}
@@ -566,8 +612,8 @@ export default function PointsHome({ onOpenLogin }) {
           onOpenLogin={onOpenLogin}
           onAddLeg={handleAddParlayLeg}
         />}
-        {loading && <MarketGridSkeleton count={6} />}
-        {error && !loading && (
+        {gridLoading && <MarketGridSkeleton count={6} />}
+        {gridError && (
           <div style={{
             textAlign: 'center',
             padding: 40,
@@ -580,7 +626,7 @@ export default function PointsHome({ onOpenLogin }) {
           </div>
         )}
         {trendingView === 'markets' && <PointsMarketSort />}
-        {!loading && !error && (trendingView === 'map' ? (homeMapMarkets.length + mapNewsItems.length) : filtered.length) === 0 && (
+        {!gridLoading && !gridError && !showResults && (
           <div style={{
             textAlign: 'center',
             padding: 60,
@@ -593,7 +639,7 @@ export default function PointsHome({ onOpenLogin }) {
               : t('points.home.empty')}
           </div>
         )}
-        {!loading && !error && (trendingView === 'map' ? (homeMapMarkets.length + mapNewsItems.length) : filtered.length) > 0 && (
+        {showResults && (
           trendingView === 'map' ? (
             <NewsMapView
               items={mapNewsItems}
@@ -604,12 +650,24 @@ export default function PointsHome({ onOpenLogin }) {
           ) : (
             <div className="markets-grid">
               {filtered.map(m => (
-                <PointsMarketCard key={m.id} market={m} userPosition={positionByMarket[m.id]} />
+                <PointsMarketCard key={m.id} market={m} userPosition={m.source === 'worm' ? undefined : positionByMarket[m.id]} />
               ))}
             </div>
           )
         )}
-        {wormDiscovery && trendingView === 'markets' && <WormMarketShelf query={searchQuery} />}
+        {trendingView === 'markets' && (wormNextCursor || wormMarketError) && (
+          <button
+            className="filter-btn"
+            type="button"
+            style={{ marginTop: 16 }}
+            disabled={wormMarketPending}
+            onClick={wormNextCursor ? loadMoreWorm : retryWorm}
+          >
+            {wormMarketPending ? t('points.home.loading') : (
+              wormNextCursor ? (lang === 'en' ? 'Load more' : 'Cargar más') : (lang === 'en' ? 'Retry' : 'Reintentar')
+            )}
+          </button>
+        )}
       </section>
 
       {/* ── How it works ──────────────────────────────────── */}

@@ -3,6 +3,7 @@ import { checkoutData } from './_lib/mxn-checkout-data.js';
 import { checkoutError, FEE_CAP_BPS, FX_TTL_MS, TICKETS_MXN, units } from './_lib/mxn-checkout-quote.js';
 import { getWormBook, getWormHistory, getWormMarket, getWormMarkets, getWormTradeEstimate, wormCatalogParameters } from './_lib/worm-public.js';
 import { getWormFundingOptions } from './_lib/worm-funding.js';
+import { createWormTranslator } from './_lib/worm-translation.js';
 import { readSession } from './_lib/session.js';
 
 const POLICY = Object.freeze({
@@ -26,18 +27,20 @@ function readQuery(req) {
   const search = new URL(req.url || '/', 'http://localhost').searchParams;
   const query = req.query ?? Object.fromEntries(search);
   const keys = Object.hasOwn(KEYS, query.view) && [...KEYS[query.view]];
+  if ((query.view === 'markets' || query.view === 'market') && Object.hasOwn(query, 'lang')) keys.push('lang');
   if (query.view === 'markets') {
-    for (const key of ['limit', 'cursor', 'category', 'q', 'sort']) if (Object.hasOwn(query, key)) keys.push(key);
+    for (const key of ['limit', 'cursor', 'category', 'q', 'sort', 'sport', 'league']) if (Object.hasOwn(query, key)) keys.push(key);
   }
   if (query.view === 'funding' && Object.hasOwn(query, 'usdcAmount')) keys.push('usdcAmount');
   if (search.size !== new Set(search.keys()).size || !keys || Object.keys(query).length !== keys.length
     || keys.some(key => !Object.hasOwn(query, key) || typeof query[key] !== 'string')) {
     throw checkoutError('invalid_query');
   }
-  const { marketId, outcome, side, direction, mxnAmount, usdcAmount } = query;
+  const { marketId, outcome, side, direction, mxnAmount, usdcAmount, lang } = query;
   if ((marketId != null && !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(marketId))
     || (outcome != null && !['yes', 'no'].includes(outcome))
     || (side != null && !['buy', 'sell'].includes(side))
+    || (lang != null && !['es', 'en'].includes(lang))
     || (direction != null && !['deposit', 'cashout'].includes(direction))
     || (mxnAmount != null && !AMOUNTS.includes(mxnAmount))
     || (usdcAmount != null && (direction !== 'cashout' || !/^(?:0|[1-9]\d{0,3})(?:\.\d{1,6})?$/.test(usdcAmount) || Number(usdcAmount) <= 0))) {
@@ -48,6 +51,7 @@ function readQuery(req) {
     return { ...query, ...wormCatalogParameters({
       ...(query.limit != null ? { limit: Number(query.limit) } : {}), cursor: query.cursor ?? null,
       category: query.category ?? null, q: query.q ?? null, sort: query.sort ?? null,
+      sport: query.sport ?? null, league: query.league ?? null,
     }) };
   }
   return query;
@@ -92,6 +96,7 @@ export function createWormPreviewHandler({
   fetchImpl = globalThis.fetch,
   now = Date.now,
   fx = checkoutData({ fetchImpl, now }).fx,
+  localizeMarkets = createWormTranslator({ env, fetchImpl, now }),
   markets = getWormMarkets,
   market = getWormMarket,
   history = getWormHistory,
@@ -112,15 +117,20 @@ export function createWormPreviewHandler({
       return res.status(405).json({ ok: false, error: 'read_only_preview' });
     }
     try {
-      const { view, marketId, outcome, side, direction, mxnAmount, usdcAmount, cursor, limit, category, q, sort } = readQuery(req);
+      const { view, marketId, outcome, side, direction, mxnAmount, usdcAmount, cursor, limit, category,
+        q, sort, lang, sport, league } = readQuery(req);
       const ticket = Number(mxnAmount);
       let data;
       switch (view) {
         case 'markets':
-          data = await markets({ fetchImpl, limit, cursor, category, q, sort });
+          data = await markets({ fetchImpl, limit, cursor, category, q, sort, sport, league });
+          if (lang === 'es' && Array.isArray(data.markets)) {
+            data = { ...data, markets: await localizeMarkets(data.markets) };
+          }
           break;
         case 'market':
           data = await market({ marketId, fetchImpl });
+          if (lang === 'es') [data] = await localizeMarkets([data], { detail: true });
           break;
         case 'history':
           data = await history({ marketId, fetchImpl, now });

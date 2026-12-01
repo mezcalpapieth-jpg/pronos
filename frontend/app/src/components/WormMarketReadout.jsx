@@ -2,13 +2,13 @@ import React, { useEffect, useState } from 'react';
 import MultiSparkline from './MultiSparkline.jsx';
 
 const numbers = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 6 });
-const times = new Intl.DateTimeFormat('es-MX', {
-  dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Mexico_City',
-});
+const timeOptions = { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Mexico_City' };
+const times = { es: new Intl.DateTimeFormat('es-MX', timeOptions), en: new Intl.DateTimeFormat('en-US', timeOptions) };
 
-export function time(value) {
+export function time(value, lang = 'es') {
   const date = Date.parse(value);
-  return Number.isFinite(date) ? `${times.format(date)} · CDMX` : 'Sin fecha publicada';
+  const format = lang === 'en' ? times.en : times.es;
+  return Number.isFinite(date) ? `${format.format(date)} · CDMX` : lang === 'en' ? 'Unavailable' : 'Sin fecha publicada';
 }
 
 function rulesText(value) {
@@ -67,6 +67,8 @@ export function MarketHistory({ client, market, lang = 'es' }) {
 export function MarketRules({ market, lang = 'es' }) {
   const en = lang === 'en';
   const rules = rulesText(market.rules);
+  const translatedRules = !en && typeof market.translations?.es?.rules === 'string'
+    ? market.translations.es.rules : null;
   const sourceUrl = safeUrl(market.sourceUrl);
   return (
     <details className="worm-rules">
@@ -74,12 +76,19 @@ export function MarketRules({ market, lang = 'es' }) {
       <dl className="worm-facts">
         <div><dt>{en ? 'Data source' : 'Origen de datos'}</dt><dd>Worm</dd></div>
         <div><dt>{en ? 'Default venue' : 'Plataforma predeterminada'}</dt><dd>{market.provider || (en ? 'Unavailable' : 'Sin publicar')}</dd></div>
-        {market.startAt && <div><dt>{en ? 'Starts' : 'Inicio'}</dt><dd>{time(market.startAt)}</dd></div>}
-        {market.endAt && <div><dt>{en ? 'Trading closes' : 'Cierre de operaciones'}</dt><dd>{time(market.endAt)}</dd></div>}
-        <div><dt>{en ? 'Expected resolution' : 'Resolución prevista'}</dt><dd>{market.resolutionAt ? time(market.resolutionAt) : (en ? 'Unavailable' : 'Sin fecha publicada')}</dd></div>
+        {market.startAt && <div><dt>{en ? 'Starts' : 'Inicio'}</dt><dd>{time(market.startAt, lang)}</dd></div>}
+        {market.endAt && <div><dt>{en ? 'Trading closes' : 'Cierre de operaciones'}</dt><dd>{time(market.endAt, lang)}</dd></div>}
+        <div><dt>{en ? 'Expected resolution' : 'Resolución prevista'}</dt><dd>{market.resolutionAt ? time(market.resolutionAt, lang) : (en ? 'Unavailable' : 'Sin fecha publicada')}</dd></div>
       </dl>
       {market.venues?.length > 0 && <p>{en ? 'Listed venues' : 'Plataformas publicadas'} · {market.venues.map(venue => venue.venue).join(', ')}</p>}
-      <p>{rules || market.description || (en ? 'Resolution rules unavailable.' : 'No hay reglas de resolución publicadas.')}</p>
+      {translatedRules && <p>Traducción automática de las reglas publicadas por Worm.</p>}
+      <p>{translatedRules || rules || market.description || (en ? 'Resolution rules unavailable.' : 'No hay reglas de resolución publicadas.')}</p>
+      {translatedRules && rules && (
+        <details>
+          <summary>Reglas originales de Worm</summary>
+          <p>{rules}</p>
+        </details>
+      )}
       {market.venues?.filter(venue => rulesText(venue.rules) && rulesText(venue.rules) !== rules).map(venue => (
         <p key={`${venue.venue}:${venue.marketKey}`}><strong>{venue.venue}</strong><br />{rulesText(venue.rules)}</p>
       ))}
@@ -98,7 +107,7 @@ export function BookPreview({ book, pending, error, lang = 'es' }) {
             <div><dt>{en ? 'Best ask' : 'Compra visible'}</dt><dd>{odds(book.bestAsk)}</dd></div>
             <div><dt>{en ? 'Best bid' : 'Venta visible'}</dt><dd>{odds(book.bestBid)}</dd></div>
           </dl>
-          <p>{en ? 'Book fetched' : 'Libro consultado'} {time(book.observedAt)}. {en ? 'Prices may change.' : 'Los precios pueden cambiar.'}</p>
+          <p>{en ? 'Book fetched' : 'Libro consultado'} {time(book.observedAt, lang)}. {en ? 'Prices may change.' : 'Los precios pueden cambiar.'}</p>
         </>
       ) : <p>{en ? 'Select an outcome to view the order book.' : 'Selecciona un resultado para consultar el libro.'}</p>}
     </div>

@@ -21,6 +21,7 @@ const validMarket = value => value && marketId(value.id) && typeof value.title =
   && value.outcomes.every(outcome => typeof outcome?.is_yes === 'boolean' && typeof outcome.text === 'string')
   && new Set(value.outcomes.map(outcome => outcome.is_yes)).size === 2;
 const CATEGORIES = new Set(['politics', 'sports', 'crypto', 'wtf', 'tech', 'finance', 'weather']);
+const sportSlug = value => typeof value === 'string' && /^[a-z0-9][a-z0-9._-]{0,63}$/.test(value);
 const validCursor = value => typeof value === 'string' && value.length <= 2000 && /^[\x21-\x7e]+$/.test(value);
 
 export function wormQuoteExpired(expiresAt, now = Date.now()) {
@@ -37,7 +38,8 @@ export function createWormPreviewClient({ fetchImpl = globalThis.fetch, timeoutM
     const publicRead = ['markets', 'market', 'history'].includes(parameters.view);
     try {
       const response = await fetchImpl(`${ENDPOINT}?${new URLSearchParams(parameters)}`, {
-        method: 'GET', credentials: parameters.view === 'funding' ? 'same-origin' : 'omit',
+        // Vercel Preview protects the page and the same-origin API with a session cookie.
+        method: 'GET', credentials: 'same-origin',
         cache: publicRead ? 'default' : 'no-store', redirect: 'error',
         headers: { Accept: 'application/json' }, signal: controller.signal,
       });
@@ -66,16 +68,19 @@ export function createWormPreviewClient({ fetchImpl = globalThis.fetch, timeoutM
   }
 
   return {
-    async markets({ signal, cursor = null, limit = 20, category = null, q = null, sort = null } = {}) {
+    async markets({ signal, cursor = null, limit = 20, category = null, q = null, sort = null, sport = null, league = null, lang = 'en' } = {}) {
       const phrase = typeof q === 'string' ? q.replace(/\s+/gu, ' ').trim() || null : null;
       if (!Number.isInteger(limit) || limit < 1 || limit > 100 || (cursor != null && !validCursor(cursor))
         || (category != null && !CATEGORIES.has(category)) || (sort != null && sort !== 'trending')
+        || (sport != null && (category !== 'sports' || !sportSlug(sport)))
+        || (league != null && (!sport || !sportSlug(league)))
         || (q != null && typeof q !== 'string')
         || (phrase != null && (phrase.length < 2 || phrase.length > 200 || /[\x00-\x1f\x7f]/.test(phrase)))) {
         throw new Error('Revisa los filtros y la página de mercados.');
       }
       const result = await request({ view: 'markets', limit, ...(cursor ? { cursor } : {}),
-        ...(category ? { category } : {}), ...(phrase ? { q: phrase } : {}), ...(sort ? { sort } : {}) }, signal);
+        ...(category ? { category } : {}), ...(phrase ? { q: phrase } : {}), ...(sort ? { sort } : {}),
+        ...(sport ? { sport } : {}), ...(league ? { league } : {}), ...(lang === 'es' ? { lang } : {}) }, signal);
       if (!Array.isArray(result.markets) || result.markets.length > limit || !result.markets.every(validMarket)
         || (result.nextCursor != null && !validCursor(result.nextCursor))
         || (result.hasMore != null && result.hasMore !== (result.nextCursor != null))
@@ -84,9 +89,9 @@ export function createWormPreviewClient({ fetchImpl = globalThis.fetch, timeoutM
       }
       return result;
     },
-    async market(id, { signal } = {}) {
+    async market(id, { signal, lang = 'en' } = {}) {
       if (!marketId(id)) throw new Error('Selecciona un mercado de la lista.');
-      const result = await request({ view: 'market', marketId: id }, signal);
+      const result = await request({ view: 'market', marketId: id, ...(lang === 'es' ? { lang } : {}) }, signal);
       const market = result.market || result;
       if (!validMarket(market) || market.id !== id) throw new Error('El mercado recibido cambió. Actualiza la lista.');
       return market;

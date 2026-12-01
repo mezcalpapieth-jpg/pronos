@@ -803,7 +803,6 @@ const STRINGS = {
   'points.cat.infraestructura': { es: 'Infraestructura',       en: 'Infrastructure' },
   'points.cat.politica':      { es: 'Política Intl.',         en: 'World Politics' },
   'points.cat.ai':            { es: 'IA',                     en: 'AI' },
-  'points.cat.external':      { es: 'Más mercados',            en: 'More markets' },
   'points.cat.crypto':        { es: 'Crypto',                 en: 'Crypto' },
   'points.cat.finanzas':      { es: 'Finanzas',               en: 'Finance' },
   'points.cat.porresolver':   { es: 'Por resolver',           en: 'To resolve' },

@@ -86,6 +86,22 @@ test('search runs on the provider across open market results rather than filteri
   assert.deepEqual(result.filters, { category: 'weather', q: 'Mexico City' });
 });
 
+test('scoped sports and league reach catalog and search and fill missing sports metadata', async () => {
+  const { fetchImpl, calls } = fake({ listing: [market(), market({ condition_id: OTHER, sport: 'basketball', league: 'nba' })] });
+  const filters = { category: 'sports', sport: 'soccer', league: 'eng.1' };
+  const list = await getWormMarkets({ fetchImpl, ...filters, limit: 5, cursor: 'prior-page' });
+  const search = await getWormMarkets({ fetchImpl, ...filters, q: 'Arsenal' });
+  assert.deepEqual(Object.fromEntries(calls[0].url.searchParams), {
+    state: 'open', limit: '5', cursor: 'prior-page', ...filters,
+  });
+  assert.deepEqual(Object.fromEntries(calls[1].url.searchParams), {
+    state: 'open', limit: '20', ...filters, q: 'Arsenal', result_type: 'market',
+  });
+  assert.deepEqual(list.filters, { ...filters, q: null });
+  assert.deepEqual(search.filters, { ...filters, q: 'Arsenal' });
+  assert.deepEqual(list.markets.map(({ sport, league }) => [sport, league]), [['soccer', 'eng.1'], ['basketball', 'nba']]);
+});
+
 test('catalog metadata preserves parent identity, dates, the reported trade price and explicit geography', async () => {
   const { fetchImpl } = fake({ listing: [market({ created: 1_790_000_000, last_trade_price: '0.255000',
     event: { title: 'Mexico City temperatures', condition_id: 'event:opaque', logo: 'https://example.com/event.png' },
@@ -115,7 +131,9 @@ test('malformed catalog filters fail before network calls and malformed pages ca
   const { fetchImpl, calls } = fake();
   for (const parameters of [{ limit: 0 }, { limit: 1.5 }, { limit: '20' }, { cursor: '' }, { cursor: 'line\nbreak' },
     { cursor: 'x'.repeat(2001) }, { category: 'not-a-category' }, { q: 'a' }, { q: 'x'.repeat(201) },
-    { q: 'hello\u0000there' }, { sort: 'created' }]) {
+    { q: 'hello\u0000there' }, { sort: 'created' }, { sport: 'soccer' }, { category: 'weather', sport: 'soccer' },
+    { category: 'sports', league: 'eng.1' }, { category: 'sports', sport: 'soccer,basketball' },
+    { category: 'sports', sport: 'soccer', league: '../sports' }, { category: 'sports', sport: 'x'.repeat(65) }]) {
     await assert.rejects(getWormMarkets({ fetchImpl, ...parameters }), { code: 'invalid_query' });
   }
   assert.equal(calls.length, 0);

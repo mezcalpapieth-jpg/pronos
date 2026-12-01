@@ -57,7 +57,7 @@ test('catalog supports server-side search, weather filters and opaque paginated 
   assert.equal(calls[1].url.searchParams.get('cursor'), cursor);
   assert.equal(next.nextCursor, null);
   assert.equal(next.hasMore, false);
-  assert(calls.every(call => call.options.credentials === 'omit' && call.options.cache === 'default'));
+  assert(calls.every(call => call.options.credentials === 'same-origin' && call.options.cache === 'default'));
 });
 
 test('catalog malformed input is rejected before fetching, and invalid continuation metadata is rejected', async () => {
@@ -125,11 +125,28 @@ test('odds history rejects out-of-range values and uses a public cacheable reque
   const series = [{ key: 'yes', data: [{ t: 1700000000, p: 32 }] }, { key: 'no', data: [{ t: 1700000000, p: 68 }] }];
   const client = createWormPreviewClient({ fetchImpl: async (target, options) => {
     assert.match(target, /view=history/);
-    assert.equal(options.credentials, 'omit');
+    assert.equal(options.credentials, 'same-origin');
     assert.equal(options.cache, 'default');
     return response({ marketId, series });
   } });
   assert.deepEqual(await client.history(marketId), series);
   series[0].data[0].p = 102;
   await assert.rejects(client.history(marketId), /historial recibido/);
+});
+
+test('localized markets preserve same-origin preview authentication and validated sports filters', async () => {
+  const calls = [];
+  const client = createWormPreviewClient({ fetchImpl: async (target, options) => {
+    const query = new URL(target, 'https://pronos.example').searchParams;
+    calls.push(query);
+    assert.equal(options.credentials, 'same-origin');
+    return response(query.get('view') === 'markets' ? { markets: [market] } : market);
+  } });
+  await client.markets({ category: 'sports', sport: 'soccer', league: 'uefa.champions', lang: 'es' });
+  assert.equal(calls[0].get('sport'), 'soccer');
+  assert.equal(calls[0].get('league'), 'uefa.champions');
+  assert.equal(calls[0].get('lang'), 'es');
+  await client.market(marketId, { lang: 'es' });
+  assert.equal(calls[1].get('lang'), 'es');
+  await assert.rejects(client.markets({ category: 'weather', sport: 'soccer' }), /filtros/);
 });

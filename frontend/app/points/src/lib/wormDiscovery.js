@@ -226,6 +226,31 @@ function probability(value) {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1 ? value : null;
 }
 
+export function interleaveWormMarkets(native, worm) {
+  const markets = [];
+  for (let index = 0; index * 2 < native.length || index < worm.length; index += 1) {
+    markets.push(...native.slice(index * 2, index * 2 + 2));
+    if (index < worm.length) markets.push(worm[index]);
+  }
+  return markets;
+}
+
+export function localizeWormMarket(market, lang) {
+  const translation = lang === 'es' ? market.translations?.es : null;
+  if (!translation) return market;
+  const outcomes = market.outcomes.map(outcome => {
+    const label = translation.outcomes?.find(option => option.is_yes === outcome.is_yes)?.text;
+    return label ? { ...outcome, text: label } : outcome;
+  });
+  return {
+    ...market,
+    title: translation.title || market.title,
+    eventTitle: translation.eventTitle || market.eventTitle,
+    description: translation.description || market.description,
+    outcomes,
+  };
+}
+
 export function toWormPronosCard(market = {}, { lang = 'es' } = {}) {
   if (!object(market)) return null;
   const id = text(market.id ?? market.condition_id, 128);
@@ -233,6 +258,11 @@ export function toWormPronosCard(market = {}, { lang = 'es' } = {}) {
   if (!id || !title) return null;
   const eventTitle = text(market.eventTitle ?? market.event?.title) || null;
   const eventId = text(market.eventId ?? market.event?.condition_id, 128) || null;
+  const sourceOutcomes = Array.isArray(market.outcomes) && market.outcomes.length === 2
+    ? market.outcomes : [{ is_yes: true, text: 'Yes' }, { is_yes: false, text: 'No' }];
+  const localized = localizeWormMarket({ ...market, title, outcomes: sourceOutcomes }, lang);
+  const eventLabel = localized.eventTitle ?? eventTitle;
+  const displayTitle = eventLabel && eventLabel !== localized.title ? eventLabel + ' · ' + localized.title : localized.title;
   const geography = resolveWormMarketLocation(market);
   const location = geography.location;
   const lastTradePrice = providerPrice(market.lastTradePrice ?? market.last_trade_price);
@@ -240,16 +270,27 @@ export function toWormPronosCard(market = {}, { lang = 'es' } = {}) {
   // explicitly side-specific probability supplied by the provider adapter.
   const probabilityYes = probability(market.probabilityYes);
   const probabilityNo = probability(market.probabilityNo);
+  const classification = classifyWormMarket(market, { lang });
+  const geoTags = ['mexico', 'latam'].includes(location?.region) ? [location.region] : [];
+  const outcomes = localized.outcomes.map(outcome => outcome.text || (outcome.is_yes ? 'Yes' : 'No'));
+  const prices = probabilityYes == null && probabilityNo == null
+    ? null
+    : localized.outcomes.map(outcome => outcome.is_yes ? probabilityYes : probabilityNo);
   return {
     id, source: 'worm', surface: 'worm', readOnly: true, executionReady: false,
-    title, eventId, eventTitle, displayTitle: eventTitle && eventTitle !== title ? `${eventTitle} · ${title}` : title,
-    ...classifyWormMarket(market, { lang }),
+    title, question: displayTitle, eventId, eventTitle, displayTitle,
+    ...classification,
+    categoryTags: [...classification.categoryTags, ...(geoTags.length ? ['mexico'] : [])],
+    sport: text(market.sport, 64) || null, league: text(market.league, 64) || null,
+    createdAt: text(market.createdAt, 64) || null,
+    status: market.state === 'open' ? 'active' : null,
+    outcomes,
     geoLocations: location ? [location] : [], geoStatus: geography.status, geoReason: geography.reason,
     locationLabel: location?.name ?? null, locationApproximate: location?.approximate ?? null,
-    geoTags: ['mexico', 'latam'].includes(location?.region) ? [location.region] : [],
+    geoTags,
     lastTradePrice, probability: probabilityYes, probabilityYes, probabilityNo,
     priceSource: lastTradePrice != null ? 'worm_last_trade' : probabilityYes != null ? 'worm_normalized_probability' : null,
-    prices: null, // Never seed 50/50 or manufacture the other side of a stale trade.
+    prices, // Never seed 50/50 or manufacture the other side of a stale trade.
     state: text(market.state, 64) || null, resolutionAt: text(market.resolutionAt, 64) || null,
     logo: text(market.logo, 2000) || null, observedAt: text(market.observedAt, 64) || null,
   };
