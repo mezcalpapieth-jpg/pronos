@@ -1046,7 +1046,7 @@ function GlobeHoverCard({ location, signals, position, persistent = false, onHov
         overflow: persistent ? 'hidden' : 'visible',
         border: '1px solid rgba(255,85,0,0.38)',
         borderRadius: 7,
-        background: 'linear-gradient(180deg, rgba(32,8,8,0.94), rgba(6,6,6,0.92))',
+        background: 'var(--surface1, #111)',
         boxShadow: '0 14px 44px rgba(0,0,0,0.42)',
         padding: 9,
         pointerEvents: hasLinks ? 'auto' : 'none',
@@ -1200,7 +1200,7 @@ export default function NewsWorldGlobe({
     const pointsByCountry = new Map();
     for (const point of pointsData || []) {
       const country = String(point.country || '').toUpperCase();
-      if (country && !pointsByCountry.has(country)) pointsByCountry.set(country, point);
+      if (country && point.granularity !== 'city' && !pointsByCountry.has(country)) pointsByCountry.set(country, point);
     }
     return visibleDrillCountryLocations(region).map(location => (
       pointsByCountry.get(location.country) || buildPoint(location, selectedLocationId)
@@ -1287,7 +1287,7 @@ export default function NewsWorldGlobe({
     const byId = new Map();
     for (const location of pointsData || []) {
       const id = COUNTRY_ID_BY_CODE[String(location.country || '').toUpperCase()];
-      if (!id) continue;
+      if (!id || location.granularity === 'city') continue;
       const previous = byId.get(id);
       const currentScore = Number(location.count) || 0;
       const previousScore = Number(previous?.count) || 0;
@@ -1335,7 +1335,7 @@ export default function NewsWorldGlobe({
       interactionPoints.find(location => location.id === nextId)
       || drillCountryClickPoints.find(location => location.id === nextId)
     );
-    if (!drillCountryCode) {
+    if (!drillCountryCode && nextLocation?.granularity !== 'city') {
       const nextDrillCountry = getSubdivisionCountry(nextLocation?.country);
       if (nextDrillCountry) {
         setDrillCountryCode(nextDrillCountry.country);
@@ -1415,14 +1415,15 @@ export default function NewsWorldGlobe({
   }, [clearHoverTimer, region?.key]);
 
   useEffect(() => {
-    if (!selectedLocationId && drillCountryCode) {
+    const selectedCity = pointsData.some(point => point.id === selectedLocationId && point.granularity === 'city');
+    if (drillCountryCode && (!selectedLocationId || selectedCity)) {
       setDrillCountryCode(null);
       setSelectedPopupVisible(false);
       clearHoverTimer();
       hoverLocationIdRef.current = null;
       setHoveredLocationId(null);
     }
-  }, [clearHoverTimer, drillCountryCode, selectedLocationId]);
+  }, [clearHoverTimer, drillCountryCode, pointsData, selectedLocationId]);
 
   useEffect(() => clearHoverTimer, [clearHoverTimer]);
 
@@ -1485,7 +1486,7 @@ export default function NewsWorldGlobe({
             top: 16,
             border: '1px solid rgba(255,85,0,0.48)',
             borderRadius: 999,
-            background: 'rgba(10,10,10,0.78)',
+            background: 'var(--surface1, #111)',
             color: 'var(--text-primary)',
             cursor: 'pointer',
             fontFamily: 'var(--font-mono)',
@@ -1493,7 +1494,6 @@ export default function NewsWorldGlobe({
             letterSpacing: '0.12em',
             padding: '9px 12px',
             textTransform: 'uppercase',
-            textShadow: '0 2px 16px rgba(0,0,0,0.7)',
             zIndex: 3,
           }}
         >

@@ -43,6 +43,37 @@ test('market catalog rejects ambiguous binary outcomes and duplicate market IDs'
   }
 });
 
+test('catalog supports server-side search, weather filters and opaque paginated continuation with public requests', async () => {
+  const calls = [];
+  const cursor = 'opaque.Token+/=?&';
+  const client = createWormPreviewClient({ fetchImpl: async (target, options) => {
+    const url = new URL(target, 'https://pronos.example');
+    calls.push({ url, options });
+    return response({ markets: [market], nextCursor: calls.length === 1 ? cursor : null, hasMore: calls.length === 1 });
+  } });
+  const first = await client.markets({ limit: 100, category: 'weather', q: '  Mexico  City ' });
+  const next = await client.markets({ cursor: first.nextCursor, limit: 100, category: 'weather', q: 'Mexico City' });
+  assert.deepEqual(Object.fromEntries(calls[0].url.searchParams), { view: 'markets', limit: '100', category: 'weather', q: 'Mexico City' });
+  assert.equal(calls[1].url.searchParams.get('cursor'), cursor);
+  assert.equal(next.nextCursor, null);
+  assert.equal(next.hasMore, false);
+  assert(calls.every(call => call.options.credentials === 'omit' && call.options.cache === 'default'));
+});
+
+test('catalog malformed input is rejected before fetching, and invalid continuation metadata is rejected', async () => {
+  let requests = 0;
+  const client = createWormPreviewClient({ fetchImpl: async () => { requests++; return response({ markets: [] }); } });
+  for (const input of [{ limit: 0 }, { limit: 101 }, { limit: '100' }, { cursor: '' }, { cursor: 'bad\n' },
+    { category: 'not-a-category' }, { q: 'a' }, { q: 42 }, { sort: 'created' }]) {
+    await assert.rejects(client.markets(input), /filtros y la página/);
+  }
+  assert.equal(requests, 0);
+  for (const metadata of [{ nextCursor: 'bad\n' }, { nextCursor: null, hasMore: true }, { nextCursor: 'more', hasMore: false }]) {
+    const invalid = createWormPreviewClient({ fetchImpl: async () => response({ markets: [market], ...metadata }) });
+    await assert.rejects(invalid.markets(), /lista de mercados está incompleta/);
+  }
+});
+
 test('the selected outcome and requested ticket must match the trade response', async () => {
   const input = { marketId, outcome: 'yes', side: 'buy', mxnAmount: 100 };
   for (const changed of [{ outcome: 'no' }, { side: 'sell' }, { mxnAmount: 300 }, { executable: true }]) {

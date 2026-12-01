@@ -20,13 +20,15 @@ const estimate = (extra = {}) => ({ average_price: '0.51', total_shares: '19.60'
   best_ask: '0.51', worst_fill_price: '0.51', is_fully_filled: true, fee_amount: '0.1', user_funds_needed: '10',
   liquidation_price: null, ...extra });
 
-function fake({ detail = market(), depth = book(), preview = estimate(), listing = [market()], error = null } = {}) {
+function fake({ detail = market(), depth = book(), preview = estimate(), listing = [market()], error = null,
+  search, meta = { next_cursor: 'next-page' } } = {}) {
   const calls = [];
   const fetchImpl = async (input, options) => {
     const url = new URL(input);
     calls.push({ url, options });
     let data;
     if (url.pathname === '/markets/') data = listing;
+    else if (url.pathname === '/search/') data = search ?? listing.map(summary => ({ result_type: 'market', summary }));
     else if (url.pathname === `/markets/${ID}/`) data = detail;
     else if (url.pathname === `/markets/${ID}/book/`) data = depth;
     else if (url.pathname === '/margin/positions/estimate/') data = preview;
@@ -37,7 +39,7 @@ function fake({ detail = market(), depth = book(), preview = estimate(), listing
     assert.equal(options.redirect, 'error');
     assert.equal(options.body, undefined);
     assert.equal(options.headers, undefined);
-    return new Response(JSON.stringify({ data, meta: { next_cursor: 'next-page' }, error }));
+    return new Response(JSON.stringify({ data, meta, error }));
   };
   return { fetchImpl, calls };
 }
@@ -49,8 +51,81 @@ test('bounded catalog requests only open market summaries', async () => {
   assert.equal(result.nextCursor, 'next-page');
   assert.equal(calls[0].url.searchParams.get('state'), 'open');
   assert.equal(calls[0].url.searchParams.get('limit'), '5');
+  assert.equal(calls[0].url.searchParams.has('sort'), false);
+  assert.equal(result.pageSize, 5);
+  assert.equal(result.hasMore, true);
   assert.equal(result.readOnly, true);
-  await assert.rejects(getWormMarkets({ fetchImpl, limit: 21 }), { code: 'invalid_query' });
+  await assert.rejects(getWormMarkets({ fetchImpl, limit: 101 }), { code: 'invalid_query' });
+});
+
+test('catalog passes opaque cursors unchanged, supports weather and hundred-row pages, and stops only at null cursor', async () => {
+  const token = 'opaque.Token+/=?&';
+  const { fetchImpl, calls } = fake({ listing: [], meta: { next_cursor: null } });
+  const result = await getWormMarkets({ fetchImpl, limit: 100, cursor: token, category: 'weather' });
+  assert.deepEqual(Object.fromEntries(calls[0].url.searchParams), { state: 'open', limit: '100', cursor: token, category: 'weather' });
+  assert.equal(result.nextCursor, null);
+  assert.equal(result.hasMore, false);
+  assert.deepEqual(result.filters, { category: 'weather', q: null });
+  assert.deepEqual(result.markets, []);
+  const short = fake({ listing: [], meta: { next_cursor: 'more-results' } });
+  assert.equal((await getWormMarkets(short)).hasMore, true);
+  const home = fake();
+  await getWormMarkets({ ...home, sort: 'trending' });
+  assert.equal(home.calls[0].url.searchParams.get('sort'), 'trending');
+});
+
+test('search runs on the provider across open market results rather than filtering a cached first page', async () => {
+  const { fetchImpl, calls } = fake({ listing: [market({ title: 'Mexico City temperature' })] });
+  const result = await getWormMarkets({ fetchImpl, q: '  Mexico  City ', category: 'weather', cursor: 'search-cursor' });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url.pathname, '/search/');
+  assert.deepEqual(Object.fromEntries(calls[0].url.searchParams), {
+    state: 'open', limit: '20', cursor: 'search-cursor', category: 'weather', q: 'Mexico City', result_type: 'market',
+  });
+  assert.equal(result.markets[0].title, 'Mexico City temperature');
+  assert.deepEqual(result.filters, { category: 'weather', q: 'Mexico City' });
+});
+
+test('catalog metadata preserves parent identity, dates, the reported trade price and explicit geography', async () => {
+  const { fetchImpl } = fake({ listing: [market({ created: 1_790_000_000, last_trade_price: '0.255000',
+    event: { title: 'Mexico City temperatures', condition_id: 'event:opaque', logo: 'https://example.com/event.png' },
+    sport: { slug: 'basketball' }, league: 'nba', category: 'future-category',
+    geography: { city: 'Mexico City', country_code: 'MX', latitude: 19.4326, longitude: -99.1332 },
+  })] });
+  const result = (await getWormMarkets({ fetchImpl })).markets[0];
+  assert.equal(result.eventId, 'event:opaque');
+  assert.equal(result.eventTitle, 'Mexico City temperatures');
+  assert.equal(result.createdAt, new Date(1_790_000_000_000).toISOString());
+  assert.equal(result.createdTimestamp, 1_790_000_000);
+  assert.equal(result.lastTradePrice, '0.255000');
+  assert.equal(Object.hasOwn(result, 'probabilityYes'), false);
+  assert.equal(Object.hasOwn(result, 'probabilityNo'), false);
+  assert.equal(result.sport, 'basketball');
+  assert.equal(result.league, 'nba');
+  assert.equal(result.category, 'future-category');
+  assert.deepEqual(result.geography, { city: 'Mexico City', countryCode: 'MX', region: null, country: null,
+    latitude: 19.4326, longitude: -99.1332 });
+  const without = fake({ listing: [market({ title: 'Mexico City temperature', last_trade_price: null })] });
+  const absent = (await getWormMarkets(without)).markets[0];
+  assert.equal(absent.geography, null);
+  assert.equal(absent.createdAt, null);
+});
+
+test('malformed catalog filters fail before network calls and malformed pages cannot signal successful completion', async () => {
+  const { fetchImpl, calls } = fake();
+  for (const parameters of [{ limit: 0 }, { limit: 1.5 }, { limit: '20' }, { cursor: '' }, { cursor: 'line\nbreak' },
+    { cursor: 'x'.repeat(2001) }, { category: 'not-a-category' }, { q: 'a' }, { q: 'x'.repeat(201) },
+    { q: 'hello\u0000there' }, { sort: 'created' }]) {
+    await assert.rejects(getWormMarkets({ fetchImpl, ...parameters }), { code: 'invalid_query' });
+  }
+  assert.equal(calls.length, 0);
+  for (const fixture of [{ listing: [market(), market()] }, { meta: { next_cursor: '\n' } },
+    { search: [{ result_type: 'event', summary: market() }] }]) {
+    const sample = fake(fixture);
+    await assert.rejects(getWormMarkets({ ...sample, ...(fixture.search ? { q: 'hello' } : {}) }), { code: 'worm_invalid_data' });
+  }
+  const closed = fake({ listing: [market({ state: 'resolved' })] });
+  assert.deepEqual((await getWormMarkets(closed)).markets, []);
 });
 
 test('market keeps provider, complete rules, resolution date and per-venue rules', async () => {

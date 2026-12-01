@@ -34,6 +34,9 @@ import {
 } from '../lib/pointsCategoryFilters.js';
 import { AICM_HUB_PATH, isAicmDelayMarket } from '../lib/aicmMarkets.js';
 import PointsMarketCard from '../components/PointsMarketCard.jsx';
+import { WormMarketShelf } from '../components/WormDiscoveryCards.jsx';
+import { WORM_CATEGORIES } from '../lib/wormDiscovery.js';
+import { usePointsExecution } from '../lib/PointsExecution.jsx';
 import PointsMarketSort from '../components/PointsMarketSort.jsx';
 import { orderPointsMarkets } from '@app/lib/pointsMarketOrdering.js';
 import { MarketGridSkeleton } from '../components/PointsSkeleton.jsx';
@@ -220,6 +223,7 @@ export default function PointsCategoryPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const t = useT();
+  const { mode } = usePointsExecution();
   const { authenticated } = usePointsAuth();
   const slug = canonicalCategorySlug(routeSlug);
   const categoryFilter = slug;
@@ -249,6 +253,10 @@ export default function PointsCategoryPage() {
   const cryptoType = searchParams.get('ctype') || 'all';
   const geo = searchParams.get('geo') || 'all';
   const topic = searchParams.get('topic') || 'all';
+  const wormCategory = import.meta.env.VITE_WORM_PREVIEW_ENABLED === 'true' && mode !== 'onchain'
+    && [sport, league, geo, topic, cryptoType].every(filter => filter === 'all')
+    ? WORM_CATEGORIES.find(category => category.category === slug)?.providerCategory
+    : null;
 
   useEffect(() => {
     if (routeSlug !== slug) {
@@ -698,6 +706,7 @@ export default function PointsCategoryPage() {
           before={showAicmHubCard ? <AicmInfrastructureHubCard /> : null}
         />
       )}
+      {wormCategory && <WormMarketShelf category={wormCategory} query={searchQuery} />}
     </section>
   );
 }

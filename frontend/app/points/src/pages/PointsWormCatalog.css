@@ -1,0 +1,50 @@
+.worm-discovery-shelf { margin-top: 32px; }
+.worm-discovery-shelf-heading,
+.worm-catalog-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.worm-discovery-shelf-heading { margin-bottom: 12px; }
+.worm-discovery-shelf-heading h2 {
+  margin: 0;
+  color: var(--text-primary);
+  font: 700 23px/1.2 var(--font-display);
+}
+.worm-discovery-shelf-heading a { color: var(--orange); font-size: 13px; font-weight: 600; }
+.worm-card-titles { min-width: 0; }
+.worm-card-event { color: var(--text-secondary); font-size: 12px; line-height: 1.3; margin: 0 0 5px; overflow-wrap: anywhere; }
+.worm-catalog-views { margin-bottom: 0; }
+.worm-catalog-search { margin-bottom: 16px; max-width: 520px; }
+.worm-catalog-search-label { display: block; color: var(--text-secondary); font-size: 12px; margin-bottom: 6px; }
+.worm-catalog-search > div { display: flex; gap: 8px; }
+.worm-catalog-search input {
+  min-width: 0;
+  flex: 1;
+  min-height: 42px;
+  padding: 8px 12px;
+  background: var(--surface1);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-primary);
+  font: inherit;
+}
+.worm-catalog-search button { padding: 8px 14px; }
+.worm-catalog-search input:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+.worm-catalog-more { display: block; margin: 20px auto 0; min-height: 40px; }
+.worm-catalog-map > p { margin: 0 0 14px; }
+.worm-catalog-detail { max-width: 860px; }
+.worm-catalog-readouts { margin-top: 24px; }
+.worm-book-outcomes { margin: 14px 0; }
+.worm-last-trade {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 14px 0 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+.worm-last-trade strong { color: var(--text-primary); font-variant-numeric: tabular-nums; }

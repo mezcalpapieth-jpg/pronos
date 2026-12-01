@@ -20,12 +20,16 @@ import { useT } from '@app/lib/i18n.js';
 import { Pill } from '../ui/index.jsx';
 import { stocksEnabled } from '../lib/stockApi.js';
 import { usePointsExecution } from '../lib/PointsExecution.jsx';
+import { WORM_CATALOG_PATH } from '@app/lib/wormRoutes.js';
+
+const WORM_DISCOVERY = import.meta.env.VITE_WORM_PREVIEW_ENABLED === 'true';
 
 // Order here = visual order in the bar. Each entry maps a URL slug
 // (used in /c/<slug>) to the i18n key that produces the label.
 export const CATEGORY_TABS = [
   { slug: 'noticias',    tKey: 'points.cat.noticias',   news: true },
   { slug: 'all',         tKey: 'points.cat.trending'    },
+  ...(WORM_DISCOVERY ? [{ slug: 'external', tKey: 'points.cat.external' }] : []),
   ...(stocksEnabled ? [{ slug: 'stocks', tKey: 'points.cat.stocks' }] : []),
   { slug: 'nuevos-mercados', tKey: 'points.cat.worldCup', highlight: true },
   { slug: 'mexico',      tKey: 'points.cat.mexico'      },
@@ -45,6 +49,7 @@ export const CATEGORY_TABS = [
  * 'all'; /c/<slug> extracts the slug.
  */
 export function activeSlugFromLocation(pathname, params) {
+  if (pathname === WORM_CATALOG_PATH || pathname.startsWith(`${WORM_CATALOG_PATH}/`)) return 'external';
   if (pathname === '/stocks' || pathname.startsWith('/stocks/')) return 'stocks';
   if (params?.slug) return params.slug;
   if (pathname === '/' || pathname === '') return 'all';
@@ -83,6 +88,7 @@ export default function PointsCategoryBar() {
 
   function handleClick(slug) {
     if (slug === 'stocks') navigate('/stocks');
+    else if (slug === 'external') navigate(WORM_CATALOG_PATH);
     else if (slug === 'all') navigate('/');
     else navigate(`/c/${slug}`);
   }
@@ -96,7 +102,7 @@ export default function PointsCategoryBar() {
           data-overflow-start={clippedStart || undefined}
           data-overflow-end={clippedEnd || undefined}
         >
-          {CATEGORY_TABS.filter(cat => mode !== 'onchain' || cat.slug !== 'stocks').map(cat => (
+          {CATEGORY_TABS.filter(cat => mode !== 'onchain' || !['stocks', 'external'].includes(cat.slug)).map(cat => (
             <Pill
               as="button"
               type="button"

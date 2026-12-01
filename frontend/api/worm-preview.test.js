@@ -26,7 +26,10 @@ test('Worm has an independent read-only gate and validates before reading provid
   const handler = createWormPreviewHandler({ ...deps, env: ENABLED });
   assert.equal((await request(handler, 'view=markets', 'POST')).code, 405);
   for (const invalid of [
-    'view=markets&view=markets', 'view=markets&limit=1000',
+    'view=markets&view=markets', 'view=markets&limit=1000', 'view=markets&limit=0',
+    'view=markets&limit=01', 'view=markets&cursor=', 'view=markets&cursor=line%0Abreak',
+    'view=markets&category=made-up', 'view=markets&q=a', 'view=markets&sort=created',
+    'view=markets&cursor=a&cursor=b',
     'view=book&marketId=bad&outcome=yes',
     'view=funding&direction=deposit&mxnAmount=300&walletAddress=bogus',
     'view=funding&direction=deposit&mxnAmount=300&usdcAmount=5',
@@ -36,6 +39,28 @@ test('Worm has an independent read-only gate and validates before reading provid
   ]) {
     assert.equal((await request(handler, invalid)).code, 400);
   }
+});
+
+test('catalog accepts bounded optional filters, preserves opaque cursor, and retains public caching', async () => {
+  const calls = [];
+  const handler = createWormPreviewHandler({ env: ENABLED, markets: async input => {
+    calls.push(input);
+    return { markets: [], nextCursor: null, hasMore: false, filters: { category: input.category, q: input.q } };
+  } });
+  const filtered = await request(handler, `view=markets&${new URLSearchParams({
+    limit: '100', cursor: 'opaque.Token+/=?&', category: 'weather', q: '  Mexico  City ',
+  })}`);
+  assert.equal(filtered.code, 200);
+  const { fetchImpl, ...parameters } = calls[0];
+  assert.equal(typeof fetchImpl, 'function');
+  assert.deepEqual(parameters, { limit: 100, cursor: 'opaque.Token+/=?&', category: 'weather', q: 'Mexico City', sort: null });
+  assert.match(filtered.headers['Vercel-CDN-Cache-Control'], /s-maxage=30/);
+  assert.equal(filtered.body.policy.tradingEnabled, false);
+  await request(handler, 'view=markets');
+  const { fetchImpl: ignored, ...defaults } = calls[1];
+  assert.deepEqual(defaults, { limit: 20, cursor: null, category: null, q: null, sort: null });
+  await request(handler, 'view=markets&sort=trending');
+  assert.equal(calls[2].sort, 'trending');
 });
 
 test('trade quotes use the directional MXN rate and fail closed on stale FX', async () => {

@@ -1,16 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Nav from '../components/Nav.jsx';
 import Footer from '../components/Footer.jsx';
-import MultiSparkline from '../components/MultiSparkline.jsx';
+import { BookPreview, MarketHistory, MarketRules, odds, time } from '../components/WormMarketReadout.jsx';
 import { enablePointsSolanaWallet, findPointsSolanaWallet, usePointsAuth } from '../lib/pointsAuth.js';
 import { createWormPreviewClient, WORM_TICKETS_MXN, wormQuoteExpired } from '../lib/wormPreview.js';
 import './WormPreviewPage.css';
 
 const pesos = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
 const numbers = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 6 });
-const times = new Intl.DateTimeFormat('es-MX', {
-  dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Mexico_City',
-});
 const ROUTE_STATUS = {
   quoted: 'Cotización vigente',
   provider_estimate: 'Cotización indicativa',
@@ -88,35 +85,8 @@ function amount(value, asset = '') {
   return asset === 'MXN' ? `${pesos.format(number)} MXN` : `${numbers.format(number)}${asset ? ` ${asset}` : ''}`;
 }
 
-function time(value) {
-  const date = Date.parse(value);
-  return Number.isFinite(date) ? `${times.format(date)} · CDMX` : 'Sin fecha publicada';
-}
-
-function rulesText(value) {
-  if (value == null) return '';
-  if (Array.isArray(value)) return value.map(rulesText).filter(Boolean).join('\n\n');
-  if (typeof value === 'object') return Object.entries(value)
-    .map(([key, detail]) => `${key}: ${rulesText(detail)}`).join('\n');
-  return String(value);
-}
-
-function odds(value) {
-  const number = numeric(value);
-  return number === null ? '—' : `${numbers.format(number * 100)}%`;
-}
-
 function shortAddress(value) {
   return value.length > 20 ? `${value.slice(0, 8)}…${value.slice(-6)}` : value;
-}
-
-function safeUrl(value) {
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:' ? url.href : null;
-  } catch {
-    return null;
-  }
 }
 
 function useExpired(expiresAt) {
@@ -220,74 +190,6 @@ function WalletPreview({ authenticated, user, onOpenLogin }) {
         </button>
         : !authenticated && <button className="btn-ghost" type="button" onClick={onOpenLogin}>Iniciar sesión</button>}
     </section>
-  );
-}
-
-function MarketHistory({ client, market }) {
-  const [open, setOpen] = useState(false);
-  const [series, setSeries] = useState(null);
-  const [error, setError] = useState('');
-  useEffect(() => {
-    if (!open) return undefined;
-    const controller = new AbortController();
-    setError('');
-    client.history(market.id, { signal: controller.signal }).then(data => {
-      if (!controller.signal.aborted) setSeries(data);
-    }).catch(error => {
-      if (!controller.signal.aborted) setError(error.message);
-    });
-    return () => controller.abort();
-  }, [client, market.id, open]);
-  return (
-    <details className="worm-rules" onToggle={event => setOpen(event.currentTarget.open)}>
-      <summary>Historial de probabilidades · 24 h</summary>
-      {open && error && <p role="alert">{error}</p>}
-      {open && !series && !error && <p role="status">Consultando historial…</p>}
-      {open && series?.[0]?.data.length === 0 && <p>Worm no publicó datos para las últimas 24 horas.</p>}
-      {open && series?.[0]?.data.length > 0 && (
-        <MultiSparkline height={195} domainMin={0} domainMax={100} showActivity={false}
-          series={series.map(line => ({ ...line, label: market.outcomes.find(outcome => outcome.is_yes === (line.key === 'yes'))?.text,
-            color: line.key === 'yes' ? 'var(--yes)' : 'var(--no)' }))} />
-      )}
-    </details>
-  );
-}
-
-function MarketRules({ market }) {
-  const rules = rulesText(market.rules);
-  const sourceUrl = safeUrl(market.sourceUrl);
-  return (
-    <details className="worm-rules">
-      <summary>Reglas y resolución</summary>
-      <dl className="worm-facts">
-        <div><dt>Origen de datos</dt><dd>Worm</dd></div>
-        <div><dt>Backend predeterminado</dt><dd>{market.provider || 'Sin publicar'}</dd></div>
-        <div><dt>Resolución prevista</dt><dd>{time(market.resolutionAt)}</dd></div>
-      </dl>
-      {market.venues?.length > 0 && <p>Plataformas publicadas: {market.venues.map(venue => venue.venue).join(', ')}.
-        {' '}La simulación no confirma qué plataforma ejecutaría una orden.</p>}
-      <p>{rules || market.description || 'Este mercado no devolvió reglas de resolución.'}</p>
-      {market.venues?.filter(venue => rulesText(venue.rules) && rulesText(venue.rules) !== rules).map(venue => (
-        <p key={`${venue.venue}:${venue.marketKey}`}><strong>{venue.venue}</strong><br />{rulesText(venue.rules)}</p>
-      ))}
-      {sourceUrl && <a href={sourceUrl} target="_blank" rel="noopener noreferrer">Fuente del mercado</a>}
-    </details>
-  );
-}
-
-function BookPreview({ book, pending, error }) {
-  return (
-    <div className="worm-book" aria-live="polite">
-      {pending ? <p role="status">Consultando el libro…</p> : error ? <p role="alert">{error}</p> : book ? (
-        <>
-          <dl>
-            <div><dt>Compra visible</dt><dd>{odds(book.bestAsk)}</dd></div>
-            <div><dt>Venta visible</dt><dd>{odds(book.bestBid)}</dd></div>
-          </dl>
-          <p>Libro consultado {time(book.observedAt)}. Los precios pueden cambiar.</p>
-        </>
-      ) : <p>Selecciona un resultado para consultar el libro.</p>}
-    </div>
   );
 }
 
@@ -410,7 +312,7 @@ function FundingPreview({ client, authenticated, onOpenLogin }) {
           options={[{ value: 'deposit', label: 'Depositar' }, { value: 'cashout', label: 'Retirar' }]} />
         <Choices label={direction === 'deposit' ? 'Monto en MXN' : 'Monto de referencia en MXN'} name="worm-funding-ticket" value={ticket}
           options={ticketOptions} onChange={value => change(setTicket, value)} />
-        {direction === 'cashout' && <label className="worm-exact-cashout">USDC a retirar para cotizar con Meld
+        {direction === 'cashout' && <label className="worm-exact-cashout">Monto exacto en USDC a retirar (opcional)
           <input type="text" inputMode="decimal" value={usdcAmount} maxLength={11} placeholder="0.00"
             onChange={event => change(setUsdcAmount, event.target.value.replace(',', '.'))} />
         </label>}
@@ -425,7 +327,8 @@ function FundingPreview({ client, authenticated, onOpenLogin }) {
           <p className="worm-funding-context">Se clasifican las cotizaciones de producción vigentes para el mismo monto y movimiento.
             {result.rankingScope === 'provider_net_receive_before_wallet_gas' && ' El costo de red de la cartera se confirma por separado.'}</p>
           <div className="worm-funding-options">
-            {result.options.map(option => <FundingOption key={option.id} option={option} />)}
+            {result.options.filter(option => option.id !== 'meld' || option.reason !== 'disabled')
+              .map(option => <FundingOption key={option.id} option={option} />)}
           </div>
           <p className="worm-funding-disclosure">Cargo adicional de Pronos {amount(result.pronosFeeMxn, 'MXN')}.
             {' '}Los costos del proveedor y de red corren por cuenta del usuario.</p>

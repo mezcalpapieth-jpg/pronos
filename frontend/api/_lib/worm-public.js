@@ -84,6 +84,59 @@ function rules(value, depth = 0) {
   return Object.fromEntries(entries.map(([key, item]) => [text(key, 128), rules(item, depth + 1)]));
 }
 
+const CATALOG_CATEGORIES = new Set(['politics', 'sports', 'crypto', 'wtf', 'tech', 'finance', 'weather']);
+
+function cursorToken(value, code = 'invalid_query') {
+  if (value == null) return null;
+  // An opaque transport token: bound its size, never decode or rewrite it.
+  if (typeof value !== 'string' || value.length > 2000 || !/^[\x21-\x7e]+$/.test(value)) fail(code);
+  return value;
+}
+
+export function wormCatalogParameters({ limit = 20, cursor = null, category = null, q = null, sort = null } = {}) {
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100
+      || (category != null && !CATALOG_CATEGORIES.has(category))
+      || (sort != null && sort !== 'trending') || (q != null && typeof q !== 'string')) fail('invalid_query');
+  const phrase = q == null ? null : q.replace(/\s+/gu, ' ').trim() || null;
+  if (phrase != null && (phrase.length < 2 || phrase.length > 200 || /[\x00-\x1f\x7f]/.test(phrase))) fail('invalid_query');
+  return { limit, cursor: cursorToken(cursor), category, q: phrase, sort };
+}
+
+function optionalString(value, max = 256) {
+  return typeof value === 'string' && value.length > 0 && value.length <= max && !/[\x00-\x1f\x7f]/.test(value) ? value : null;
+}
+
+function secondsDate(value) {
+  return Number.isSafeInteger(value) && value > 0 && value <= 253_402_300_799
+    ? new Date(value * 1000).toISOString() : null;
+}
+
+function structuredGeography(value) {
+  if (!object(value)) return null;
+  const countryCode = optionalString(value.country_code ?? value.countryCode, 3);
+  const city = optionalString(value.city);
+  const region = optionalString(value.region);
+  const country = optionalString(value.country);
+  const coordinates = [value.latitude, value.longitude];
+  const validCoordinates = coordinates.every(number => typeof number === 'number' && Number.isFinite(number))
+    && Math.abs(coordinates[0]) <= 90 && Math.abs(coordinates[1]) <= 180;
+  const location = { city, region, country, countryCode: countryCode && /^[A-Z]{2,3}$/.test(countryCode) ? countryCode : null,
+    latitude: validCoordinates ? coordinates[0] : null, longitude: validCoordinates ? coordinates[1] : null };
+  return Object.values(location).some(item => item != null) ? location : null;
+}
+
+function catalogMetadata(row) {
+  const createdAt = secondsDate(row.created);
+  const geography = structuredGeography(row.geography) ?? structuredGeography(row.location);
+  return {
+    eventId: optionalString(row.event?.condition_id, 512), eventLogo: optionalString(row.event?.logo, 2000),
+    createdAt, createdTimestamp: createdAt ? row.created : null,
+    sport: optionalString(typeof row.sport === 'string' ? row.sport : row.sport?.slug, 64),
+    league: optionalString(typeof row.league === 'string' ? row.league : row.league?.slug, 64),
+    geography, location: structuredGeography(row.location),
+  };
+}
+
 function feeFields(config, original) {
   const spot = config?.kind === 'orderbook';
   const result = {
@@ -129,6 +182,7 @@ function normalizedMarket(row) {
         settlement: scalarFields(v.settlement, ['state', 'outcome', 'price']), rules: rules(v.settlement_rules) };
     }),
     source: 'worm', readOnly: true, observedAt: new Date().toISOString(),
+    ...catalogMetadata(row),
   };
 }
 
@@ -141,13 +195,23 @@ async function get(path, query, fetchImpl) {
   return { data: envelope.data, meta: envelope.meta ?? {} };
 }
 
-export async function getWormMarkets({ fetchImpl = globalThis.fetch, limit = 12 } = {}) {
-  if (!Number.isInteger(limit) || limit < 1 || limit > 20) fail('invalid_query');
-  const { data, meta } = await get('/markets/', { state: 'open', sort: 'trending', limit }, fetchImpl);
-  if (!Array.isArray(data) || data.length > 20) fail('worm_invalid_data');
+export async function getWormMarkets({ fetchImpl = globalThis.fetch, ...input } = {}) {
+  const { limit, cursor, category, q, sort } = wormCatalogParameters(input);
+  const query = { state: 'open', limit, ...(cursor ? { cursor } : {}), ...(category ? { category } : {}),
+    ...(sort ? { sort } : {}), ...(q ? { q, result_type: 'market' } : {}) };
+  // Omit sort for stable keyset browsing. Search uses provider text relevance.
+  const { data, meta } = await get(q ? '/search/' : '/markets/', query, fetchImpl);
+  if (!Array.isArray(data) || data.length > limit) fail('worm_invalid_data');
+  const rows = q ? data.map(hit => {
+    if (!object(hit) || hit.result_type !== 'market' || !object(hit.summary)) fail('worm_invalid_data');
+    return hit.summary;
+  }) : data;
+  const markets = rows.filter(row => row?.state === 'open').map(normalizedMarket);
+  if (new Set(markets.map(market => market.id)).size !== markets.length) fail('worm_invalid_data');
+  const nextCursor = cursorToken(meta.next_cursor, 'worm_invalid_data');
   return { source: 'worm', readOnly: true, observedAt: new Date().toISOString(),
-    markets: data.slice(0, limit).map(normalizedMarket), nextCursor: text(meta.next_cursor, 2000),
-    detailRequired: true };
+    markets, nextCursor, hasMore: nextCursor != null, pageSize: limit,
+    filters: { category, q }, sort, detailRequired: true };
 }
 
 export async function getWormMarket({ marketId, fetchImpl = globalThis.fetch } = {}) {

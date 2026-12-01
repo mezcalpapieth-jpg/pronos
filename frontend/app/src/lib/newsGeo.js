@@ -716,6 +716,9 @@ function tournamentLocationForMarket(market = {}, tags = marketTagSet(market)) {
 }
 
 export function extractMarketLocations(market = {}) {
+  if (market.source === 'worm') {
+    return Array.isArray(market.geoLocations) ? market.geoLocations : [];
+  }
   if (Array.isArray(market.geoLocations) && market.geoLocations.length > 0) {
     return market.geoLocations;
   }
@@ -775,6 +778,7 @@ export function marketMatchesGeoRegion(market = {}, region = 'all') {
 
   const locations = extractMarketLocations(market);
   if (locations.length > 0) return locations.some(location => location.region === key);
+  if (market.source === 'worm') return false;
 
   const tags = marketTagSet(market);
 

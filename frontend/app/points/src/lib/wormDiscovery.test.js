@@ -1,0 +1,214 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { WORM_CATEGORIES, classifyWormMarket, resolveWormMarketLocation, toWormPronosCard } from './wormDiscovery.js';
+import { extractMarketLocations } from '../../../src/lib/newsGeo.js';
+import { marketInCategory, marketInGeo, marketInTopic } from './pointsCategoryFilters.js';
+
+// Minimal source-faithful rows from the archived public weather catalog fetched
+// 2026-12-01 at /markets/?state=open&category=weather&limit=100. Coordinates for
+// these first four cities come from Pronos newsGeo, not Worm coordinates.
+const WEATHER = [
+  { id: '8BXTPU2RQiKraYDXZsfYcF75KW72jvbh3Rh2pTTTfomG', title: '25°C or higher', eventTitle: 'Highest temperature in Mexico City on December 3?', city: 'Ciudad de México', country: 'MX' },
+  { id: 'HWEQGhzaFF2gzD9HhVeDG6dmZEPBAiwsq2DnfrbbtLvh', title: '100mm+', eventTitle: 'Precipitation in London in November?', city: 'Londres', country: 'GB' },
+  { id: 'EWw8JRcqVhqv9UMNA44kHcHQUiU2B1GSpBCVndf1Bwfe', title: '17°C or higher', eventTitle: 'Highest temperature in Toronto on December 3?', city: 'Toronto', country: 'CA' },
+  { id: 'HGExfqTstdt34guqzyey8cYBKJFx7Gq6wVDjZY6VLUyJ', title: '29°C or higher', eventTitle: 'Highest temperature in Buenos Aires on December 3?', city: 'Buenos Aires', country: 'AR' },
+];
+
+// Source-faithful settlement-source paragraphs from the same raw listing (no
+// market-detail request required). Station coordinates verified against NOAA's
+// public stationinfo response on 2026-12-01, not asserted as city-center points.
+const STATION_WEATHER = [
+  { id: 'EjqehEy3hkSuVwjbnyymRWDU6UkJ6y1621HyNBVvFDV7', title: '56°F or higher', eventTitle: 'Highest temperature in Seattle on December 3?', city: 'Seattle', country: 'US', stationCode: 'KSEA', lat: 47.44467, lng: -122.31442,
+    description: 'The resolution source for this market will be the routine observations for Seattle-Tacoma International Airport (KSEA) published here:\nhttps://aviationweather.gov/api/data/metar?ids=KSEA&format=raw&date=2026-12-04T11:00:00Z&hours=30' },
+  { id: '5xMADoRsnee32y3mh7jHzaAJmExTcvR7KZvGLExRoj3', title: '64°F or higher', eventTitle: 'Highest temperature in San Francisco on December 3?', city: 'San Francisco', country: 'US', stationCode: 'KSFO', lat: 37.61961, lng: -122.36561,
+    description: 'The resolution source for this market will be the routine observations for San Francisco International Airport (KSFO) published here:\nhttps://aviationweather.gov/api/data/metar?ids=KSFO&format=raw&date=2026-12-04T11:00:00Z&hours=30' },
+  { id: 'AwP9mqNJi89TeXcKcGvYKeSc56F4DQbtbeCHUkJ37PWB', title: '50°F or higher', eventTitle: 'Highest temperature in Denver on December 3?', city: 'Denver', country: 'US', stationCode: 'KDEN', lat: 39.84657, lng: -104.65623,
+    description: 'The resolution source for this market will be the routine observations for Denver International Airport (KDEN) published here:\nhttps://aviationweather.gov/api/data/metar?ids=KDEN&format=raw&date=2026-12-04T10:00:00Z&hours=30' },
+  { id: 'ARTU2BMr4KbGgAinUpSVGPSduk1KXD5dEXPkQ8eEQFAQ', title: '33°C or higher', eventTitle: 'Highest temperature in Panama City on December 3?', city: 'Panama City', country: 'PA', stationCode: 'MPMG', lat: 8.967, lng: -79.555,
+    description: 'The resolution source for this market will be the routine observations for Marcos A. Gelabert Intl Airport (MPMG) published here:\nhttps://aviationweather.gov/api/data/metar?ids=MPMG&format=raw&date=2026-12-04T08:00:00Z&hours=30' },
+];
+
+test('uses Pronos categories and preserves weather, Other and raw provider category', () => {
+  assert.deepEqual(new Set(WORM_CATEGORIES.map(value => value.providerCategory)),
+    new Set(['sports', 'crypto', 'politics', 'finance', 'weather', 'tech', 'wtf']));
+  const expected = { sports: 'deportes', crypto: 'crypto', politics: 'politica', finance: 'finanzas',
+    weather: 'weather', entertainment: 'musica', ai: 'ai', tech: 'other', wtf: 'other', science: 'other', unfamiliar: 'other' };
+  for (const [providerCategory, category] of Object.entries(expected)) {
+    const result = classifyWormMarket({ category: providerCategory }, { lang: 'en' });
+    assert.equal(result.category, category);
+    assert.equal(result.providerCategory, providerCategory);
+    assert.ok(marketInCategory(result, category));
+  }
+  assert.equal(classifyWormMarket({ category: 'tech', title: 'OpenAI next model?' }).category, 'other');
+  assert.equal(classifyWormMarket({ category: 'tech' }, { lang: 'en' }).categoryLabel, 'Other');
+  assert.equal(WORM_CATEGORIES.find(category => category.providerCategory === 'tech').label.en, 'Technology');
+  assert.equal(classifyWormMarket({ category: 'weather' }, { lang: 'en' }).categoryLabel, 'Weather');
+  assert.equal(classifyWormMarket({ category: 'unknown' }, { lang: 'en' }).categoryLabel, 'Other');
+  assert.equal(WORM_CATEGORIES.find(category => category.providerCategory === 'weather').tKey, 'points.topic.weather');
+  assert.ok(marketInTopic(classifyWormMarket({ category: 'weather' }), 'weather'));
+});
+
+test('maps four explicit weather subjects to approximate existing city centroids', () => {
+  for (const row of WEATHER) {
+    const result = resolveWormMarketLocation({ ...row, category: 'weather' });
+    assert.equal(result.status, 'verified');
+    assert.equal(result.location.name, row.city);
+    assert.equal(result.location.country, row.country);
+    assert.equal(result.location.granularity, 'city');
+    assert.equal(result.location.source, 'worm_event_weather_subject');
+    assert.equal(result.location.sourceField, 'eventTitle');
+    assert.equal(result.location.approximate, true);
+    assert.ok(Number.isFinite(result.location.lat) && Number.isFinite(result.location.lng));
+  }
+  const mexico = toWormPronosCard({ ...WEATHER[0], category: 'weather' });
+  assert.equal(mexico.category, 'weather');
+  assert.equal(mexico.locationLabel, 'Ciudad de México');
+  assert.ok(marketInGeo(mexico, 'mexico'));
+  assert.equal(extractMarketLocations(mexico)[0].source, 'worm_event_weather_subject');
+});
+
+test('maps four further weather subjects only with named, official settlement station corroboration', () => {
+  for (const row of STATION_WEATHER) {
+    const result = resolveWormMarketLocation({ ...row, category: 'weather' });
+    assert.equal(result.status, 'verified');
+    assert.equal(result.location.name, row.city);
+    assert.equal(result.location.country, row.country);
+    assert.equal(result.location.stationCode, row.stationCode);
+    assert.equal(result.location.lat, row.lat);
+    assert.equal(result.location.lng, row.lng);
+    assert.equal(result.location.source, 'worm_event_weather_station');
+    assert.equal(result.location.evidenceSourceField, 'description');
+    assert.equal(result.location.coordinateGranularity, 'weather_station');
+    assert.equal(result.location.coordinateVerifiedAt, '2026-12-01');
+    assert.equal(result.location.approximate, true);
+    assert.equal(new URL(result.location.coordinateSource).hostname, 'aviationweather.gov');
+    const card = toWormPronosCard({ ...row, category: 'weather' });
+    assert.equal(extractMarketLocations(card)[0].stationCode, row.stationCode);
+  }
+  const panama = STATION_WEATHER[3];
+  const rulesOnly = resolveWormMarketLocation({ category: 'weather', eventTitle: panama.eventTitle, rules: [panama.description] });
+  assert.equal(rulesOnly.location.country, 'PA');
+  assert.equal(rulesOnly.location.region, 'latam');
+  assert.equal(rulesOnly.location.evidenceSourceField, 'rules');
+  assert.equal(resolveWormMarketLocation({ ...STATION_WEATHER[0], category: 'sports' }).status, 'unknown');
+});
+
+test('rejects ambiguous Panama, arbitrary station mentions, lookalike sources and conflicting stations', () => {
+  const panama = STATION_WEATHER[3];
+  for (const description of [
+    '', 'A station called Marcos A. Gelabert Intl Airport (MPMG) is in Panama.',
+    'https://aviationweather.gov/api/data/metar?ids=MPMG',
+    panama.description.replace('MPMG&format', 'KECP&format'),
+    panama.description.replace('aviationweather.gov/', 'aviationweather.gov.example.org/'),
+    panama.description.replace('https://aviationweather.gov/', 'https://example.org@aviationweather.gov/'),
+    panama.description.replace('ids=MPMG&format', 'ids=MPMG&ids=KECP&format'),
+    panama.description.replace('ids=MPMG&format', 'ids=MPMG,KECP&format'),
+    panama.description.replace('Marcos A. Gelabert Intl Airport', 'Northwest Florida Beaches International Airport'),
+    `${panama.description}\n${STATION_WEATHER[0].description}`,
+  ]) {
+    assert.equal(resolveWormMarketLocation({ ...panama, category: 'weather', description }).status, 'unknown');
+  }
+  assert.equal(resolveWormMarketLocation({ ...panama, category: 'weather', eventTitle: 'Highest temperature in Panama City, Florida on December 3?' }).status, 'unknown');
+  assert.equal(resolveWormMarketLocation({ ...panama, category: 'weather', description: null,
+    venues: [{ venue: 'MPMG', rules: [panama.description] }] }).status, 'unknown');
+});
+
+test('global weather and resolution-source references remain unmapped', () => {
+  const global = { condition_id: '2Y4XAqtQE2EMpzaCrVf6gcKHtHLChjDhCHFCYesPNMSd', title: 'more than 13', category: 'weather',
+    event: { title: 'How many 5.5 or above earthquakes worldwide November 30 - December 6?' },
+    description: 'Resolution source: United States Geological Survey (USGS), Washington.' };
+  const card = toWormPronosCard(global);
+  assert.equal(card.category, 'weather');
+  assert.equal(card.geoReason, 'global_market');
+  assert.deepEqual(card.geoLocations, []);
+  assert.deepEqual(card.geoTags, []);
+  assert.equal(resolveWormMarketLocation({ category: 'weather', title: '25°C or higher', description: 'A weather station in London.' }).status, 'unknown');
+});
+
+test('never infers venue or country from a team, league, politics, financial venue or broad title', () => {
+  for (const row of [
+    { category: 'sports', title: 'Mexico vs United States', sport: 'soccer', league: 'liga-mx' },
+    { category: 'sports', title: 'London vs Toronto', homeName: 'Arsenal', venues: [{ venue: 'polymarket' }] },
+    { category: 'politics', title: 'China (5+ times)', eventTitle: 'What will Trump say during the TSMC Arizona groundbreaking?',
+      description: 'An event in Phoenix, Arizona; mentions Taiwan and China.' },
+    { category: 'politics', title: 'Will Iran sign a ceasefire?' },
+    { category: 'crypto', title: 'Bitcoin in Mexico City this month', venue: 'London' },
+    { category: 'finance', title: 'United States GDP release' },
+  ]) assert.equal(resolveWormMarketLocation(row).status, 'unknown');
+});
+
+test('does not turn unsupported, ambiguous or competing weather city names into countries', () => {
+  for (const city of ['Panama City', 'Seattle', 'Denver', 'San Francisco', 'London and Toronto', 'Jalisco', 'Paris']) {
+    const result = resolveWormMarketLocation({ category: 'weather', eventTitle: `Highest temperature in ${city} on December 3?` });
+    assert.equal(result.status, 'unknown');
+    assert.equal(result.location, null);
+  }
+  const conflicting = resolveWormMarketLocation({ category: 'weather', title: 'Highest temperature in Toronto on December 3?',
+    eventTitle: 'Highest temperature in London on December 3?' });
+  assert.equal(conflicting.reason, 'ambiguous_weather_subject');
+});
+
+test('accepts explicit bounded provider coordinates and known structured city or country', () => {
+  const point = resolveWormMarketLocation({ geography: { latitude: '51.5', longitude: '-0.12', city: 'London', countryCode: 'GB' } });
+  assert.equal(point.location.source, 'worm_provider_coordinates');
+  assert.equal(point.location.approximate, false);
+  assert.equal(point.location.lat, 51.5);
+  const city = resolveWormMarketLocation({ geography: { city: 'London', countryCode: 'GB' } });
+  assert.equal(city.location.source, 'worm_provider_city');
+  assert.equal(city.location.approximate, true);
+  const country = resolveWormMarketLocation({ category: 'politics', geography: { country: 'Mexico' } });
+  assert.equal(country.location.country, 'MX');
+  assert.equal(country.location.granularity, 'country');
+  assert.equal(country.location.approximate, true);
+  assert.equal(country.location.source, 'worm_provider_country');
+  const event = resolveWormMarketLocation({ category: 'sports', event: { venue: { city: 'Toronto', country: 'CA' } } });
+  assert.equal(event.location.name, 'Toronto');
+  assert.equal(event.location.sourceField, 'event.venue');
+});
+
+test('rejects invalid coordinates, conflicting structured fields and unsupported country centroids', () => {
+  for (const geography of [{ latitude: '', longitude: '' }, { latitude: 91, longitude: 0 },
+    { latitude: 0, longitude: 181 }, { latitude: null, longitude: -20 },
+    { latitude: true, longitude: false }, { city: 'London' }, { country: 'ZZ' },
+    { city: 'London', country: 'MX' }, { country: 'Trump visited Mexico' }]) {
+    assert.equal(resolveWormMarketLocation({ geography }).status, 'unknown');
+  }
+  const conflict = resolveWormMarketLocation({ geography: { latitude: 10, longitude: 20 },
+    location: { latitude: 30, longitude: 40 } });
+  assert.equal(conflict.reason, 'ambiguous_provider_location');
+});
+
+test('retains provider identity and context without inventing odds, trades, schedule or volume', () => {
+  const market = { condition_id: WEATHER[0].id, category: 'weather', title: WEATHER[0].title,
+    event: { title: WEATHER[0].eventTitle }, last_trade_price: null, resolutionAt: '2026-12-04T00:00:00Z' };
+  const card = toWormPronosCard(market);
+  assert.equal(card.id, market.condition_id);
+  assert.equal(card.source, 'worm');
+  assert.equal(card.surface, 'worm');
+  assert.equal(card.readOnly, true);
+  assert.equal(card.executionReady, false);
+  assert.equal(card.title, market.title);
+  assert.ok(card.displayTitle.includes(WEATHER[0].eventTitle));
+  assert.equal(card.probability, null);
+  assert.equal(card.prices, null);
+  assert.equal(card.priceSource, null);
+  assert.equal(Object.hasOwn(card, 'startTime'), false);
+  assert.equal(Object.hasOwn(card, 'volume'), false);
+  for (const invalid of ['', 'NaN', '-0.1', '1.1', '50%', '1e-2']) {
+    assert.equal(toWormPronosCard({ ...market, last_trade_price: invalid }).lastTradePrice, null);
+  }
+  const quoted = toWormPronosCard({ ...market, last_trade_price: '0.255000' });
+  assert.equal(quoted.lastTradePrice, '0.255000');
+  assert.equal(quoted.probability, null);
+  assert.equal(quoted.probabilityYes, null);
+  assert.equal(quoted.probabilityNo, null);
+  assert.equal(quoted.priceSource, 'worm_last_trade');
+  const normalized = toWormPronosCard({ ...market, probabilityYes: 0.25, probabilityNo: 0.75 });
+  assert.equal(normalized.probabilityYes, 0.25);
+  assert.equal(normalized.probabilityNo, 0.75);
+  assert.equal(normalized.lastTradePrice, null);
+  assert.equal(normalized.priceSource, 'worm_normalized_probability');
+  const unverified = toWormPronosCard({ ...market, last_trade_price: '0.5', probabilityYes: null });
+  assert.equal(unverified.probabilityYes, null);
+  assert.equal(toWormPronosCard({ title: 'Missing ID' }), null);
+});

@@ -1,0 +1,106 @@
+import React, { useEffect, useState } from 'react';
+import MultiSparkline from './MultiSparkline.jsx';
+
+const numbers = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 6 });
+const times = new Intl.DateTimeFormat('es-MX', {
+  dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Mexico_City',
+});
+
+export function time(value) {
+  const date = Date.parse(value);
+  return Number.isFinite(date) ? `${times.format(date)} · CDMX` : 'Sin fecha publicada';
+}
+
+function rulesText(value) {
+  if (value == null) return '';
+  if (Array.isArray(value)) return value.map(rulesText).filter(Boolean).join('\n\n');
+  if (typeof value === 'object') return Object.entries(value)
+    .map(([key, detail]) => `${key}: ${rulesText(detail)}`).join('\n');
+  return String(value);
+}
+
+export function odds(value) {
+  const number = value == null || value === '' ? NaN : Number(value);
+  return Number.isFinite(number) ? `${numbers.format(number * 100)}%` : '—';
+}
+
+function safeUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+export function MarketHistory({ client, market, lang = 'es' }) {
+  const en = lang === 'en';
+  const [open, setOpen] = useState(false);
+  const [series, setSeries] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    if (!open) return undefined;
+    const controller = new AbortController();
+    setError('');
+    client.history(market.id, { signal: controller.signal }).then(data => {
+      if (!controller.signal.aborted) setSeries(data);
+    }).catch(error => {
+      if (!controller.signal.aborted) setError(error.message);
+    });
+    return () => controller.abort();
+  }, [client, market.id, open]);
+  return (
+    <details className="worm-rules" onToggle={event => setOpen(event.currentTarget.open)}>
+      <summary>{en ? 'Odds history · 24 h' : 'Historial de probabilidades · 24 h'}</summary>
+      {open && error && <p role="alert">{error}</p>}
+      {open && !series && !error && <p role="status">{en ? 'Loading odds history…' : 'Consultando historial…'}</p>}
+      {open && series?.[0]?.data.length === 0 && <p>{en ? 'No data for the last 24 hours.' : 'Worm no publicó datos para las últimas 24 horas.'}</p>}
+      {open && series?.[0]?.data.length > 0 && (
+        <MultiSparkline height={195} domainMin={0} domainMax={100} showActivity={false}
+          series={series.map(line => ({ ...line, label: market.outcomes.find(outcome => outcome.is_yes === (line.key === 'yes'))?.text,
+            color: line.key === 'yes' ? 'var(--yes)' : 'var(--no)' }))} />
+      )}
+    </details>
+  );
+}
+
+export function MarketRules({ market, lang = 'es' }) {
+  const en = lang === 'en';
+  const rules = rulesText(market.rules);
+  const sourceUrl = safeUrl(market.sourceUrl);
+  return (
+    <details className="worm-rules">
+      <summary>{en ? 'Rules and resolution' : 'Reglas y resolución'}</summary>
+      <dl className="worm-facts">
+        <div><dt>{en ? 'Data source' : 'Origen de datos'}</dt><dd>Worm</dd></div>
+        <div><dt>{en ? 'Default venue' : 'Plataforma predeterminada'}</dt><dd>{market.provider || (en ? 'Unavailable' : 'Sin publicar')}</dd></div>
+        {market.startAt && <div><dt>{en ? 'Starts' : 'Inicio'}</dt><dd>{time(market.startAt)}</dd></div>}
+        {market.endAt && <div><dt>{en ? 'Trading closes' : 'Cierre de operaciones'}</dt><dd>{time(market.endAt)}</dd></div>}
+        <div><dt>{en ? 'Expected resolution' : 'Resolución prevista'}</dt><dd>{market.resolutionAt ? time(market.resolutionAt) : (en ? 'Unavailable' : 'Sin fecha publicada')}</dd></div>
+      </dl>
+      {market.venues?.length > 0 && <p>{en ? 'Listed venues' : 'Plataformas publicadas'} · {market.venues.map(venue => venue.venue).join(', ')}</p>}
+      <p>{rules || market.description || (en ? 'Resolution rules unavailable.' : 'No hay reglas de resolución publicadas.')}</p>
+      {market.venues?.filter(venue => rulesText(venue.rules) && rulesText(venue.rules) !== rules).map(venue => (
+        <p key={`${venue.venue}:${venue.marketKey}`}><strong>{venue.venue}</strong><br />{rulesText(venue.rules)}</p>
+      ))}
+      {sourceUrl && <a href={sourceUrl} target="_blank" rel="noopener noreferrer">{en ? 'Market source' : 'Fuente del mercado'}</a>}
+    </details>
+  );
+}
+
+export function BookPreview({ book, pending, error, lang = 'es' }) {
+  const en = lang === 'en';
+  return (
+    <div className="worm-book" aria-live="polite">
+      {pending ? <p role="status">{en ? 'Loading order book…' : 'Consultando el libro…'}</p> : error ? <p role="alert">{error}</p> : book ? (
+        <>
+          <dl>
+            <div><dt>{en ? 'Best ask' : 'Compra visible'}</dt><dd>{odds(book.bestAsk)}</dd></div>
+            <div><dt>{en ? 'Best bid' : 'Venta visible'}</dt><dd>{odds(book.bestBid)}</dd></div>
+          </dl>
+          <p>{en ? 'Book fetched' : 'Libro consultado'} {time(book.observedAt)}. {en ? 'Prices may change.' : 'Los precios pueden cambiar.'}</p>
+        </>
+      ) : <p>{en ? 'Select an outcome to view the order book.' : 'Selecciona un resultado para consultar el libro.'}</p>}
+    </div>
+  );
+}

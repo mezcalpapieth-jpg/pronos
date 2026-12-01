@@ -140,6 +140,21 @@ test('normalizes city and tournament locations to countries for globe display', 
   assert.equal(rolandCountry.id, 'francia');
 });
 
+test('only maps Worm markets with vetted event geography', () => {
+  const matchup = { title: 'New York Knicks vs Toronto Raptors', category: 'deportes', league: 'nba' };
+  const external = { ...matchup, source: 'worm', geoLocations: [] };
+  assert.equal(marketMatchesGeoRegion(matchup, 'us-canada'), true);
+  assert.deepEqual(extractMarketLocations(external), []);
+  assert.equal(marketMatchesGeoRegion(external, 'us-canada'), false);
+  assert.equal(marketMatchesGeoRegion(external, 'all'), true);
+
+  const city = { id: 'ciudad-de-mexico', region: 'mexico', granularity: 'city', render: 'point' };
+  const weather = { source: 'worm', title: '25°C or higher', geoLocations: [city] };
+  assert.deepEqual(extractMarketLocations(weather), [city]);
+  assert.equal(marketMatchesGeoRegion(weather, 'mexico'), true);
+  assert.equal(marketMatchesGeoRegion(weather, 'us-canada'), false);
+});
+
 test('keeps Mexico and US state metadata for subdivision drill-downs', () => {
   const guadalajara = extractNewsLocations({
     title: 'Guadalajara anuncia nuevas obras',

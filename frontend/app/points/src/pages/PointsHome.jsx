@@ -40,6 +40,8 @@ import { fetchNews, fetchPublicMapMarkets } from '@app/lib/newsApi.js';
 import { enrichNewsItemsWithGeo } from '@app/lib/newsGeo.js';
 import NewsMapView from '@app/components/NewsMapView.jsx';
 import PointsMarketCard from '../components/PointsMarketCard.jsx';
+import { useWormCatalog, WormMarketShelf } from '../components/WormDiscoveryCards.jsx';
+import { toWormPronosCard } from '../lib/wormDiscovery.js';
 import PointsMarketSort from '../components/PointsMarketSort.jsx';
 import { orderPointsMarkets } from '@app/lib/pointsMarketOrdering.js';
 import PointsActivityCarousel from '../components/PointsActivityCarousel.jsx';
@@ -139,6 +141,10 @@ export default function PointsHome({ onOpenLogin }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [trendingView, setTrendingView] = useState('markets');
+  const wormDiscovery = import.meta.env.VITE_WORM_PREVIEW_ENABLED === 'true' && !onchain;
+  const { markets: wormWeatherMarkets } = useWormCatalog({
+    category: 'weather', limit: 100, enabled: wormDiscovery && trendingView === 'map',
+  });
   const [mapRegion, setMapRegion] = useState('all');
   const [mapNewsItems, setMapNewsItems] = useState([]);
   const [sharedMapMarkets, setSharedMapMarkets] = useState([]);
@@ -282,11 +288,14 @@ export default function PointsHome({ onOpenLogin }) {
     sortMarketsByLiveThenEndDate(mapMarkets.filter(m => onchain ? m.executionReady : shouldShowOnHome(m, featuredTeamKeys)))
   ), [mapMarkets, featuredTeamKeys, onchain]);
 
-  const homeMapMarkets = useMemo(() => (
-    sharedMapLoaded && sharedMapMarkets.length > 0
+  const homeMapMarkets = useMemo(() => {
+    const native = sharedMapLoaded && sharedMapMarkets.length > 0
       ? sharedMapMarkets.filter(m => shouldShowOnHome(m, featuredTeamKeys))
-      : carouselMarkets
-  ), [sharedMapLoaded, sharedMapMarkets, carouselMarkets, featuredTeamKeys]);
+      : carouselMarkets;
+    const external = wormWeatherMarkets.map(market => toWormPronosCard(market, { lang }))
+      .filter(market => market?.geoLocations.length);
+    return [...native, ...external];
+  }, [sharedMapLoaded, sharedMapMarkets, carouselMarkets, featuredTeamKeys, wormWeatherMarkets, lang]);
 
   const displayCycle = useMemo(() => {
     void tick;
@@ -600,6 +609,7 @@ export default function PointsHome({ onOpenLogin }) {
             </div>
           )
         )}
+        {wormDiscovery && trendingView === 'markets' && <WormMarketShelf query={searchQuery} />}
       </section>
 
       {/* ── How it works ──────────────────────────────────── */}

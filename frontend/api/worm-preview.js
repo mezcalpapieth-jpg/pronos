@@ -1,7 +1,7 @@
 import { applyCors } from './_lib/cors.js';
 import { checkoutData } from './_lib/mxn-checkout-data.js';
 import { checkoutError, FEE_CAP_BPS, FX_TTL_MS, TICKETS_MXN, units } from './_lib/mxn-checkout-quote.js';
-import { getWormBook, getWormHistory, getWormMarket, getWormMarkets, getWormTradeEstimate } from './_lib/worm-public.js';
+import { getWormBook, getWormHistory, getWormMarket, getWormMarkets, getWormTradeEstimate, wormCatalogParameters } from './_lib/worm-public.js';
 import { getWormFundingOptions } from './_lib/worm-funding.js';
 import { readSession } from './_lib/session.js';
 
@@ -26,6 +26,9 @@ function readQuery(req) {
   const search = new URL(req.url || '/', 'http://localhost').searchParams;
   const query = req.query ?? Object.fromEntries(search);
   const keys = Object.hasOwn(KEYS, query.view) && [...KEYS[query.view]];
+  if (query.view === 'markets') {
+    for (const key of ['limit', 'cursor', 'category', 'q', 'sort']) if (Object.hasOwn(query, key)) keys.push(key);
+  }
   if (query.view === 'funding' && Object.hasOwn(query, 'usdcAmount')) keys.push('usdcAmount');
   if (search.size !== new Set(search.keys()).size || !keys || Object.keys(query).length !== keys.length
     || keys.some(key => !Object.hasOwn(query, key) || typeof query[key] !== 'string')) {
@@ -39,6 +42,13 @@ function readQuery(req) {
     || (mxnAmount != null && !AMOUNTS.includes(mxnAmount))
     || (usdcAmount != null && (direction !== 'cashout' || !/^(?:0|[1-9]\d{0,3})(?:\.\d{1,6})?$/.test(usdcAmount) || Number(usdcAmount) <= 0))) {
     throw checkoutError('invalid_query');
+  }
+  if (query.view === 'markets') {
+    if (query.limit != null && !/^(?:[1-9]\d?|100)$/.test(query.limit)) throw checkoutError('invalid_query');
+    return { ...query, ...wormCatalogParameters({
+      ...(query.limit != null ? { limit: Number(query.limit) } : {}), cursor: query.cursor ?? null,
+      category: query.category ?? null, q: query.q ?? null, sort: query.sort ?? null,
+    }) };
   }
   return query;
 }
@@ -102,12 +112,12 @@ export function createWormPreviewHandler({
       return res.status(405).json({ ok: false, error: 'read_only_preview' });
     }
     try {
-      const { view, marketId, outcome, side, direction, mxnAmount, usdcAmount } = readQuery(req);
+      const { view, marketId, outcome, side, direction, mxnAmount, usdcAmount, cursor, limit, category, q, sort } = readQuery(req);
       const ticket = Number(mxnAmount);
       let data;
       switch (view) {
         case 'markets':
-          data = await markets({ fetchImpl, limit: 20 });
+          data = await markets({ fetchImpl, limit, cursor, category, q, sort });
           break;
         case 'market':
           data = await market({ marketId, fetchImpl });

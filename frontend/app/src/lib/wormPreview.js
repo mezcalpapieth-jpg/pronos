@@ -20,6 +20,8 @@ const validMarket = value => value && marketId(value.id) && typeof value.title =
   && Array.isArray(value.outcomes) && value.outcomes.length === 2
   && value.outcomes.every(outcome => typeof outcome?.is_yes === 'boolean' && typeof outcome.text === 'string')
   && new Set(value.outcomes.map(outcome => outcome.is_yes)).size === 2;
+const CATEGORIES = new Set(['politics', 'sports', 'crypto', 'wtf', 'tech', 'finance', 'weather']);
+const validCursor = value => typeof value === 'string' && value.length <= 2000 && /^[\x21-\x7e]+$/.test(value);
 
 export function wormQuoteExpired(expiresAt, now = Date.now()) {
   return !Number.isFinite(Date.parse(expiresAt)) || Date.parse(expiresAt) <= now;
@@ -64,9 +66,19 @@ export function createWormPreviewClient({ fetchImpl = globalThis.fetch, timeoutM
   }
 
   return {
-    async markets({ signal } = {}) {
-      const result = await request({ view: 'markets' }, signal);
-      if (!Array.isArray(result.markets) || !result.markets.every(validMarket)
+    async markets({ signal, cursor = null, limit = 20, category = null, q = null, sort = null } = {}) {
+      const phrase = typeof q === 'string' ? q.replace(/\s+/gu, ' ').trim() || null : null;
+      if (!Number.isInteger(limit) || limit < 1 || limit > 100 || (cursor != null && !validCursor(cursor))
+        || (category != null && !CATEGORIES.has(category)) || (sort != null && sort !== 'trending')
+        || (q != null && typeof q !== 'string')
+        || (phrase != null && (phrase.length < 2 || phrase.length > 200 || /[\x00-\x1f\x7f]/.test(phrase)))) {
+        throw new Error('Revisa los filtros y la página de mercados.');
+      }
+      const result = await request({ view: 'markets', limit, ...(cursor ? { cursor } : {}),
+        ...(category ? { category } : {}), ...(phrase ? { q: phrase } : {}), ...(sort ? { sort } : {}) }, signal);
+      if (!Array.isArray(result.markets) || result.markets.length > limit || !result.markets.every(validMarket)
+        || (result.nextCursor != null && !validCursor(result.nextCursor))
+        || (result.hasMore != null && result.hasMore !== (result.nextCursor != null))
         || new Set(result.markets.map(market => market.id)).size !== result.markets.length) {
         throw new Error('La lista de mercados está incompleta. Actualiza la consulta.');
       }
