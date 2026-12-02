@@ -10,6 +10,9 @@ const LABELS = new Map([
   ['below', 'Por debajo'], ['over', 'Más'], ['under', 'Menos'], ['tie', 'Empate'],
 ]);
 const FIXED_TITLES = { Draw: 'Empate', 'Match Winner': 'Ganador del partido' };
+const WEATHER_CITY_NAMES = new Map([
+  ['mexico city', 'Ciudad de México'], ['panama city', 'Ciudad de Panamá'], ['london', 'Londres'],
+]);
 const NUMBER = /^(?:\$|€|£)?-?\d[\d,.]*(?:%|\s*°[CF])?$/i;
 
 function dates(text) {
@@ -25,8 +28,11 @@ function glossary(text, field, category) {
   if (match) return `¿Sube o baja ${match[1]}?${match[2] ? ` · ${dates(match[2])}` : ''}`;
   match = text.match(/^Where will (.+) close on (.+)\?$/i);
   if (match) return `¿En cuánto cerrará ${match[1]} el ${dates(match[2]).replace(' at ', ' a las ')}?`;
-  match = text.match(/^Highest temperature in (.+?) on (.+?)\?$/i);
-  if (match) return `¿Cuál será la temperatura máxima en ${match[1]} el ${dates(match[2])}?`;
+  match = text.match(/^(Highest|Lowest) temperature in (.+?) on (.+?)\?$/i);
+  if (match) {
+    const city = WEATHER_CITY_NAMES.get(match[2].toLowerCase()) ?? match[2];
+    return `¿Cuál será la temperatura ${match[1].toLowerCase() === 'highest' ? 'máxima' : 'mínima'} en ${city} el ${dates(match[3])}?`;
+  }
   match = text.match(/^Will it (rain|snow) in (.+?) on (.+?)\?$/i);
   if (match) return `¿${match[1].toLowerCase() === 'rain' ? 'Lloverá' : 'Nevará'} en ${match[2]} el ${dates(match[3])}?`;
   match = text.match(/^How many (\d+(?:\.\d+)?) or above earthquakes worldwide (.+?)\?$/i);
@@ -70,6 +76,38 @@ function ruleCopy(rules) {
     return Object.entries(rules).map(([field, value]) => `${field}: ${ruleCopy(value)}`).join('\n');
   }
   return String(rules);
+}
+
+function weatherRuleGlossary(text) {
+  let match = text.match(/^This market will resolve to the temperature range that contains the highest temperature reported at (.+?) on (\d{1,2}) ([A-Z][a-z]{2}) '(\d{2})\.$/);
+  if (match) {
+    const [, station, day, month, year] = match;
+    const monthLabel = MONTHS[month.toLowerCase()];
+    if (monthLabel) return `El mercado se resolverá a favor del rango que contenga la temperatura máxima registrada en ${station} el ${day} de ${monthLabel} de ’${year}.`;
+  }
+  match = text.match(/^The resolution source for this market will be the routine observations for (.+?) published here:\s*(https:\/\/[^\s]+)$/);
+  if (match) return `La fuente de resolución serán las observaciones rutinarias de ${match[1]} publicadas aquí:\n${match[2]}`;
+  if (text === "An observation counts if its time stamp, converted to the station's local time (including any daylight-saving shift in effect), falls on the observation date.") {
+    return 'Una observación cuenta si su hora, convertida a la hora local de la estación e incluido cualquier ajuste por horario de verano, corresponde a la fecha de observación.';
+  }
+  if (text === "This market will resolve at the issuance of the first METAR observation for the station on the day following the observation date or by 11:59 PM ET on the day following the observation date, whichever comes first. Resolution is determined from the observations the resolution source shows for the observation date.") {
+    return 'El mercado se resolverá cuando se emita la primera observación METAR de la estación en el día siguiente a la fecha de observación o a las 11:59 PM ET de ese mismo día, lo que ocurra primero. El resultado se determina con las observaciones que la fuente de resolución muestre para la fecha de observación.';
+  }
+  return null;
+}
+
+function ruleParagraphs(market) {
+  return ruleCopy(market.rules).split(/\n{2,}/).map(part => part.trim()).filter(Boolean);
+}
+
+function sportRuleExcerpt(market) {
+  const source = ruleCopy(market.rules);
+  const winner = source.match(/(?:^|\n)If ([^\r\n]{1,140}) wins, this market will resolve to "Yes"\.\s+Otherwise, this market will resolve to "No"\./);
+  if (!winner) return '';
+  const result = `Si gana ${winner[1]}, este mercado se resolverá como «Sí». En caso contrario, se resolverá como «No».`;
+  return source.includes('This market refers only to the outcome within the first 90 minutes of regular play plus stoppage time.')
+    ? `${result}\n\nSe considera el resultado de los primeros 90 minutos de juego reglamentario más el tiempo añadido.`
+    : result;
 }
 
 const CACHE_ENTRIES = 1024;
@@ -133,7 +171,8 @@ export function createWormTranslator({ env = process.env, fetchImpl = globalThis
       if (text.length > MAX_FIELD_LENGTH || CONTROL_TEXT.test(text) || TAG_TEXT.test(text)) continue;
       const cached = cache.get(text);
       if (cached?.expiresAt > time) continue;
-      if (items.length >= MAX_BATCH_ITEMS || chars + text.length > MAX_BATCH_CHARS) break;
+      if (items.length >= MAX_BATCH_ITEMS) break;
+      if (chars + text.length > MAX_BATCH_CHARS) continue;
       items.push(text);
       chars += text.length;
     }
@@ -171,7 +210,7 @@ export function createWormTranslator({ env = process.env, fetchImpl = globalThis
   return async function localizeMarkets(markets, { detail = false } = {}) {
     const candidates = new Set();
     function lookup(text, field, category) {
-      const known = glossary(text, field, category);
+      const known = field === 'rules' && category === 'weather' ? weatherRuleGlossary(text) : glossary(text, field, category);
       if (typeof text === 'string' && text.trim() && (!known || known === text) && !NUMBER.test(text)) candidates.add(text);
     }
     for (const market of markets) {
@@ -179,8 +218,8 @@ export function createWormTranslator({ env = process.env, fetchImpl = globalThis
       lookup(market.eventTitle, 'eventTitle', market.category);
       for (const outcome of market.outcomes ?? []) lookup(outcome.text, 'outcome');
       if (detail) {
+        for (const rule of ruleParagraphs(market)) lookup(rule, 'rules', market.category);
         lookup(market.description, 'description');
-        lookup(ruleCopy(market.rules), 'rules');
       }
     }
     await populate(candidates);
@@ -188,7 +227,8 @@ export function createWormTranslator({ env = process.env, fetchImpl = globalThis
     return markets.map(market => {
       let machine = false;
       function translated(text, field) {
-        const known = glossary(text, field, market.category);
+        const known = field === 'rules' && market.category === 'weather'
+          ? weatherRuleGlossary(text) : glossary(text, field, market.category);
         if (known && known !== text) return known;
         const cached = cache.get(text);
         if (cached?.expiresAt > now() && cached.value !== text) {
@@ -201,8 +241,11 @@ export function createWormTranslator({ env = process.env, fetchImpl = globalThis
       const eventTitle = translated(market.eventTitle, 'eventTitle');
       const labels = (market.outcomes ?? []).map(outcome => translated(outcome.text, 'outcome'));
       const description = detail ? translated(market.description, 'description') : null;
-      const rules = detail ? translated(ruleCopy(market.rules), 'rules') : null;
-      if (!title && !eventTitle && !labels.some(Boolean) && !description && !rules) return market;
+      const translatedRules = detail ? ruleParagraphs(market).map(rule => translated(rule, 'rules')) : [];
+      const rules = translatedRules.length > 0 && translatedRules.every(Boolean) ? translatedRules.join('\n\n') : null;
+      const rulesExcerpt = rules ? '' : translatedRules.filter(Boolean).join('\n\n')
+        || (detail && market.category === 'sports' ? sportRuleExcerpt(market) : '');
+      if (!title && !eventTitle && !labels.some(Boolean) && !description && !rules && !rulesExcerpt) return market;
       return {
         ...market,
         translations: { ...market.translations, es: {
@@ -213,6 +256,7 @@ export function createWormTranslator({ env = process.env, fetchImpl = globalThis
           })) } : {}),
           ...(description ? { description } : {}),
           ...(rules ? { rules } : {}),
+          ...(rulesExcerpt ? { rulesExcerpt } : {}),
           source: machine ? 'machine' : 'glossary',
         } },
       };

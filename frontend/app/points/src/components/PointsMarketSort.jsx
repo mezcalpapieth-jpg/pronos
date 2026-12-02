@@ -1,18 +1,18 @@
 import React from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useT } from '@app/lib/i18n.js';
-import { POINTS_MARKET_SORTS } from '@app/lib/pointsMarketOrdering.js';
+import { POINTS_MARKET_SORTS, resolvePointsMarketSort } from '@app/lib/pointsMarketOrdering.js';
 import './points-browse.css';
 
-export default function PointsMarketSort() {
+export default function PointsMarketSort({ defaultSort = 'trending' }) {
   const [params, setParams] = useSearchParams();
   const t = useT();
-  const current = params.get('sort');
+  const current = resolvePointsMarketSort(params.get('sort'), defaultSort);
 
   function update(sort) {
     setParams(previous => {
       const next = new URLSearchParams(previous);
-      if (sort === 'trending') next.delete('sort');
+      if (sort === defaultSort) next.delete('sort');
       else next.set('sort', sort);
       return next;
     });
@@ -26,7 +26,7 @@ export default function PointsMarketSort() {
             key={sort}
             className="filter-btn"
             type="button"
-            aria-pressed={sort === (POINTS_MARKET_SORTS.includes(current) ? current : 'trending')}
+            aria-pressed={sort === current}
             onClick={() => update(sort)}
           >
             {t(`points.sort.${sort}`)}

@@ -26,7 +26,7 @@ import PointsIntroModal, { hasSeenIntro } from './components/PointsIntroModal.js
 import { trackPublicityConversion, trackPublicityLanding } from './lib/pointsApi.js';
 import { isVideoDemoActive } from './demo/demoFlag.js';
 import { usePointsExecution } from './lib/PointsExecution.jsx';
-import { WORM_CATALOG_PATH } from '@app/lib/wormRoutes.js';
+import { WORM_CATALOG_PATH, WORM_WEATHER_CITY_PATH } from '@app/lib/wormRoutes.js';
 
 const PointsHome = lazy(() => import('./pages/PointsHome.jsx'));
 const PointsMarketDetail = lazy(() => import('./pages/PointsMarketDetail.jsx'));
@@ -35,6 +35,9 @@ const PointsExternalMarkets = import.meta.env.DEV || import.meta.env.VITE_VERCEL
   : null;
 const PointsWormMarket = import.meta.env.VITE_WORM_PREVIEW_ENABLED === 'true'
   ? lazy(() => import('./pages/PointsWormMarket.jsx'))
+  : null;
+const PointsWormWeatherCity = import.meta.env.VITE_WORM_PREVIEW_ENABLED === 'true'
+  ? lazy(() => import('./pages/PointsWormWeatherCity.jsx'))
   : null;
 const PointsCategoryPage = lazy(() => import('./pages/PointsCategoryPage.jsx'));
 const PointsAicmPage = lazy(() => import('./pages/PointsAicmPage.jsx'));
@@ -440,6 +443,9 @@ function Shell({ onOpenLogin, isAdmin }) {
           <Route path="/c/noticias" element={<NewsPage isAdmin={isAdmin} adminPath="/admin" />} />
           <Route path="/c/:slug" element={<PointsCategoryPage />} />
           <Route path="/market" element={<PointsMarketDetail onOpenLogin={onOpenLogin} isAdmin={isAdmin} />} />
+          {PointsWormWeatherCity && (
+            <Route path={`${WORM_WEATHER_CITY_PATH}/:city`} element={<PointsWormWeatherCity />} />
+          )}
           {PointsWormMarket && (
             <Route path={`${WORM_CATALOG_PATH}/:id?`} element={<PointsWormMarket />} />
           )}

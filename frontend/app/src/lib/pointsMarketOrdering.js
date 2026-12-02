@@ -2,6 +2,10 @@ import { sortMarketsByLiveThenEndDate } from './marketOrdering.js';
 
 export const POINTS_MARKET_SORTS = ['trending', 'volume', 'new', 'closing'];
 
+export function resolvePointsMarketSort(sort, defaultSort = 'trending') {
+  return POINTS_MARKET_SORTS.includes(sort) ? sort : defaultSort;
+}
+
 function timestamp(value) {
   const date = value == null || value === '' ? NaN : new Date(value).getTime();
   return Number.isFinite(date) ? date : -Infinity;

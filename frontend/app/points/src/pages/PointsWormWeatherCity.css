@@ -1,0 +1,81 @@
+.worm-weather-selectors {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 12px;
+  margin: 20px 0;
+}
+
+.worm-weather-selectors label {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.worm-weather-selectors select {
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--border);
+  border-radius: var(--points-radius-sm, 6px);
+  background: var(--surface1);
+  color: var(--text-primary);
+  padding: 8px 12px;
+  font: inherit;
+}
+
+.worm-weather-event-title {
+  color: var(--text-primary);
+  font-size: 17px;
+  margin: 12px 0;
+}
+
+.worm-weather-contract-list {
+  list-style: none;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--points-radius-sm, 6px);
+  background: var(--surface1);
+}
+
+.worm-weather-contract-list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.worm-weather-contract-list a {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 10px 14px;
+  color: var(--text-primary);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.worm-weather-contract-list a:hover,
+.worm-weather-contract-list a:focus-visible {
+  background: var(--surface2);
+}
+
+.worm-weather-last-trade {
+  color: var(--text-secondary);
+  font-size: 13px;
+  margin-left: auto;
+  text-align: right;
+}
+
+.worm-weather-row-arrow {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.worm-weather-last-trade + .worm-weather-row-arrow {
+  margin-left: 0;
+}
+
+.worm-weather-more {
+  margin-top: 16px;
+}

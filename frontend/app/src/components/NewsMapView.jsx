@@ -1,7 +1,7 @@
 import React, { Suspense, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useLang } from '../lib/i18n.js';
-import { wormMarketPath } from '../lib/wormRoutes.js';
+import { wormMarketPath, wormWeatherCityPath } from '../lib/wormRoutes.js';
 import {
   extractMarketLocations,
   filterGeoMarkets,
@@ -99,6 +99,7 @@ function marketTitle(market) {
 
 function marketUrl(market) {
   const id = market?.id ?? market?.marketId;
+  if (market?.weatherCity) return wormWeatherCityPath(market.weatherCity);
   if (market?.source === 'worm' && id) return `${wormMarketPath(id)}?view=map`;
   return id ? `/market?id=${encodeURIComponent(id)}` : '/c/deportes';
 }

@@ -1,7 +1,7 @@
 import { applyCors } from './_lib/cors.js';
 import { checkoutData } from './_lib/mxn-checkout-data.js';
 import { checkoutError, FEE_CAP_BPS, FX_TTL_MS, TICKETS_MXN, units } from './_lib/mxn-checkout-quote.js';
-import { getWormBook, getWormHistory, getWormMarket, getWormMarkets, getWormTradeEstimate, wormCatalogParameters } from './_lib/worm-public.js';
+import { getWormBook, getWormHistory, getWormMarket, getWormMarkets, getWormTradeEstimate, WORM_HISTORY_WINDOWS, wormCatalogParameters } from './_lib/worm-public.js';
 import { getWormFundingOptions } from './_lib/worm-funding.js';
 import { createWormTranslator } from './_lib/worm-translation.js';
 import { readSession } from './_lib/session.js';
@@ -32,15 +32,19 @@ function readQuery(req) {
     for (const key of ['limit', 'cursor', 'category', 'q', 'sort', 'sport', 'league']) if (Object.hasOwn(query, key)) keys.push(key);
   }
   if (query.view === 'funding' && Object.hasOwn(query, 'usdcAmount')) keys.push('usdcAmount');
+  if (query.view === 'history' && Object.hasOwn(query, 'range')) keys.push('range');
+  if (query.view === 'book' && Object.hasOwn(query, 'depth')) keys.push('depth');
   if (search.size !== new Set(search.keys()).size || !keys || Object.keys(query).length !== keys.length
     || keys.some(key => !Object.hasOwn(query, key) || typeof query[key] !== 'string')) {
     throw checkoutError('invalid_query');
   }
-  const { marketId, outcome, side, direction, mxnAmount, usdcAmount, lang } = query;
+  const { marketId, outcome, side, direction, mxnAmount, usdcAmount, lang, range, depth } = query;
   if ((marketId != null && !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(marketId))
     || (outcome != null && !['yes', 'no'].includes(outcome))
     || (side != null && !['buy', 'sell'].includes(side))
     || (lang != null && !['es', 'en'].includes(lang))
+    || (range != null && !Object.hasOwn(WORM_HISTORY_WINDOWS, range))
+    || (depth != null && !/^(?:[1-9]\d?|100)$/.test(depth))
     || (direction != null && !['deposit', 'cashout'].includes(direction))
     || (mxnAmount != null && !AMOUNTS.includes(mxnAmount))
     || (usdcAmount != null && (direction !== 'cashout' || !/^(?:0|[1-9]\d{0,3})(?:\.\d{1,6})?$/.test(usdcAmount) || Number(usdcAmount) <= 0))) {
@@ -118,7 +122,7 @@ export function createWormPreviewHandler({
     }
     try {
       const { view, marketId, outcome, side, direction, mxnAmount, usdcAmount, cursor, limit, category,
-        q, sort, lang, sport, league } = readQuery(req);
+        q, sort, lang, sport, league, range, depth } = readQuery(req);
       const ticket = Number(mxnAmount);
       let data;
       switch (view) {
@@ -133,10 +137,10 @@ export function createWormPreviewHandler({
           if (lang === 'es') [data] = await localizeMarkets([data], { detail: true });
           break;
         case 'history':
-          data = await history({ marketId, fetchImpl, now });
+          data = await history({ marketId, range, fetchImpl, now });
           break;
         case 'book':
-          data = await book({ marketId, outcome, fetchImpl });
+          data = await book({ marketId, outcome, depth: depth != null ? Number(depth) : undefined, fetchImpl });
           break;
         case 'trade': {
           const conversion = tradeFx(await fx(), side, BigInt(mxnAmount), now());

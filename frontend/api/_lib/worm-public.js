@@ -4,6 +4,7 @@ import { readWormOddsHistory } from './worm-odds-history.js';
 
 const BASE = 'https://api.worm.wtf';
 const SCALE = 1_000_000_000_000n;
+export const WORM_HISTORY_WINDOWS = Object.freeze({ '24h': 86_400, '7d': 604_800, '30d': 2_592_000 });
 const EXTERNAL_BACKENDS = new Set(['polymarket', 'hyperliquid', 'kalshi', 'betdex']);
 const CONFIG_FIELDS = [
   'kind', 'min_price', 'max_price', 'min_amount', 'max_amount', 'min_funds', 'max_funds',
@@ -85,6 +86,7 @@ function rules(value, depth = 0) {
 }
 
 const CATALOG_CATEGORIES = new Set(['politics', 'sports', 'crypto', 'wtf', 'tech', 'finance', 'weather']);
+const CATALOG_SORTS = new Set(['trending', 'ending_soon']);
 const CATALOG_SPORT_SLUG = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 
 function cursorToken(value, code = 'invalid_query') {
@@ -98,7 +100,7 @@ export function wormCatalogParameters({ limit = 20, cursor = null, category = nu
   sport = null, league = null } = {}) {
   if (!Number.isInteger(limit) || limit < 1 || limit > 100
       || (category != null && !CATALOG_CATEGORIES.has(category))
-      || (sort != null && sort !== 'trending') || (q != null && typeof q !== 'string')
+      || (sort != null && !CATALOG_SORTS.has(sort)) || (q != null && typeof q !== 'string')
       || (sport != null && (category !== 'sports' || typeof sport !== 'string' || !CATALOG_SPORT_SLUG.test(sport)))
       || (league != null && (sport == null || typeof league !== 'string' || !CATALOG_SPORT_SLUG.test(league)))) fail('invalid_query');
   const phrase = q == null ? null : q.replace(/\s+/gu, ' ').trim() || null;
@@ -204,7 +206,7 @@ export async function getWormMarkets({ fetchImpl = globalThis.fetch, ...input } 
   const sportsFilters = { ...(sport ? { sport } : {}), ...(league ? { league } : {}) };
   const query = { state: 'open', limit, ...(cursor ? { cursor } : {}), ...(category ? { category } : {}),
     ...sportsFilters, ...(sort ? { sort } : {}), ...(q ? { q, result_type: 'market' } : {}) };
-  // Omit sort for stable keyset browsing. Search uses provider text relevance.
+  // Keep the provider cursor with the filters and sort that produced it.
   const { data, meta } = await get(q ? '/search/' : '/markets/', query, fetchImpl);
   if (!Array.isArray(data) || data.length > limit) fail('worm_invalid_data');
   const rows = q ? data.map(hit => {
@@ -235,31 +237,38 @@ export async function getWormMarket({ marketId, fetchImpl = globalThis.fetch } =
   return normalizedMarket(data);
 }
 
-export async function getWormHistory({ marketId, fetchImpl = globalThis.fetch, now = Date.now }) {
-  return readWormOddsHistory({ conditionId: id(marketId), now,
-    getJson: async path => (await get(path, null, fetchImpl)).data });
+export async function getWormHistory({ marketId, range = '24h', fetchImpl = globalThis.fetch, now = Date.now } = {}) {
+  const conditionId = id(marketId);
+  if (typeof range !== 'string' || !Object.hasOwn(WORM_HISTORY_WINDOWS, range)) fail('invalid_query');
+  const observed = now();
+  const endTime = Math.floor(observed / 1000);
+  const startTime = endTime - WORM_HISTORY_WINDOWS[range];
+  const history = await readWormOddsHistory({ conditionId, startTime, endTime, now: () => observed,
+    getJson: path => get(path, null, fetchImpl) });
+  return { ...history, range };
 }
 
-function levels(rows, buy) {
-  if (!Array.isArray(rows) || rows.length > 100) fail('worm_invalid_data');
+function levels(rows, buy, depth) {
+  if (!Array.isArray(rows) || rows.length > depth) fail('worm_invalid_data');
   const parsed = rows.map(row => ({ price: fixed(row?.price, { max: SCALE - 1n }), shares: fixed(row?.total_amount) }));
   parsed.sort((a, b) => a.price === b.price ? 0 : (a.price < b.price ? -1 : 1) * (buy ? 1 : -1));
   if (parsed.some((row, i) => i > 0 && row.price === parsed[i - 1].price)) fail('worm_invalid_data');
   return parsed.map(row => ({ price: wire(row.price), shares: wire(row.shares) }));
 }
 
-export async function getWormBook({ marketId, outcome = 'yes', fetchImpl = globalThis.fetch } = {}) {
+export async function getWormBook({ marketId, outcome = 'yes', depth = 100, fetchImpl = globalThis.fetch } = {}) {
   const key = id(marketId);
   const selected = outcomeName(outcome);
-  const { data } = await get(`/markets/${key}/book/`, { depth: 100, is_yes: selected === 'yes' }, fetchImpl);
+  if (!Number.isInteger(depth) || depth < 1 || depth > 100) fail('invalid_query');
+  const { data } = await get(`/markets/${key}/book/`, { depth, is_yes: selected === 'yes' }, fetchImpl);
   if (data?.market !== key || data.is_yes !== (selected === 'yes')) fail('worm_invalid_data');
-  const bids = levels(data.bid, false);
-  const asks = levels(data.ask, true);
+  const bids = levels(data.bid, false, depth);
+  const asks = levels(data.ask, true, depth);
   if (bids.length && asks.length && fixed(bids[0].price) >= fixed(asks[0].price)) fail('worm_invalid_data');
   return { source: 'worm', readOnly: true, marketId: key, outcome: selected,
     bids, asks, bestBid: bids[0]?.price ?? null, bestAsk: asks[0]?.price ?? null,
     observedAt: new Date().toISOString(), upstreamTimestamp: null, expiresAt: null,
-    freshness: 'receipt_time_only', depthLimit: 100 };
+    freshness: 'receipt_time_only', depthLimit: depth };
 }
 
 function sweepCash(rows, target) {

@@ -142,11 +142,34 @@ test('localized markets preserve same-origin preview authentication and validate
     assert.equal(options.credentials, 'same-origin');
     return response(query.get('view') === 'markets' ? { markets: [market] } : market);
   } });
-  await client.markets({ category: 'sports', sport: 'soccer', league: 'uefa.champions', lang: 'es' });
+  await client.markets({ category: 'sports', sport: 'soccer', league: 'uefa.champions', sort: 'ending_soon', lang: 'es' });
   assert.equal(calls[0].get('sport'), 'soccer');
   assert.equal(calls[0].get('league'), 'uefa.champions');
+  assert.equal(calls[0].get('sort'), 'ending_soon');
   assert.equal(calls[0].get('lang'), 'es');
   await client.market(marketId, { lang: 'es' });
   assert.equal(calls[1].get('lang'), 'es');
   await assert.rejects(client.markets({ category: 'weather', sport: 'soccer' }), /filtros/);
+});
+
+
+test('native market detail requests the chosen history period and bounded outcome depth', async () => {
+  const calls = [];
+  const client = createWormPreviewClient({ fetchImpl: async (target, options) => {
+    const query = new URL(target, 'https://pronos.example').searchParams;
+    calls.push(query);
+    if (query.get('view') === 'history') {
+      return response({ marketId, range: '7d', series: [{ key: 'yes', data: [] }, { key: 'no', data: [] }] });
+    }
+    assert.equal(options.cache, 'no-store');
+    return response({ marketId, outcome: 'no', depthLimit: 5, bids: [], asks: [] });
+  } });
+  await client.history(marketId, { range: '7d' });
+  await client.book({ marketId, outcome: 'no' }, { depth: 5 });
+  assert.equal(calls[0].get('range'), '7d');
+  assert.equal(calls[1].get('outcome'), 'no');
+  assert.equal(calls[1].get('depth'), '5');
+  await assert.rejects(client.history(marketId, { range: 'all' }), /periodo válido/);
+  await assert.rejects(client.book({ marketId, outcome: 'no' }, { depth: 101 }), /profundidad válida/);
+  assert.equal(calls.length, 2);
 });

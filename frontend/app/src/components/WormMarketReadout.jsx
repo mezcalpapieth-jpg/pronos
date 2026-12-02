@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import MultiSparkline from './MultiSparkline.jsx';
 
-const numbers = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 6 });
+const numberOptions = { maximumFractionDigits: 6 };
+const numbers = { es: new Intl.NumberFormat('es-MX', numberOptions), en: new Intl.NumberFormat('en-US', numberOptions) };
 const timeOptions = { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Mexico_City' };
 const times = { es: new Intl.DateTimeFormat('es-MX', timeOptions), en: new Intl.DateTimeFormat('en-US', timeOptions) };
 
@@ -19,9 +20,9 @@ function rulesText(value) {
   return String(value);
 }
 
-export function odds(value) {
+export function odds(value, lang = 'es') {
   const number = value == null || value === '' ? NaN : Number(value);
-  return Number.isFinite(number) ? `${numbers.format(number * 100)}%` : '—';
+  return Number.isFinite(number) ? `${(numbers[lang] ?? numbers.es).format(number * 100)}%` : '—';
 }
 
 function safeUrl(value) {
@@ -64,37 +65,52 @@ export function MarketHistory({ client, market, lang = 'es' }) {
   );
 }
 
-export function MarketRules({ market, lang = 'es' }) {
+export function MarketRules({ market, lang = 'es', inline = false }) {
   const en = lang === 'en';
   const rules = rulesText(market.rules);
   const translatedRules = !en && typeof market.translations?.es?.rules === 'string'
     ? market.translations.es.rules : null;
+  const excerpt = !en && market.translations?.es?.rulesExcerpt;
+  const hasTranslation = Boolean(translatedRules || excerpt);
   const sourceUrl = safeUrl(market.sourceUrl);
-  return (
-    <details className="worm-rules">
-      <summary>{en ? 'Rules and resolution' : 'Reglas y resolución'}</summary>
-      <dl className="worm-facts">
-        <div><dt>{en ? 'Data source' : 'Origen de datos'}</dt><dd>Worm</dd></div>
-        <div><dt>{en ? 'Default venue' : 'Plataforma predeterminada'}</dt><dd>{market.provider || (en ? 'Unavailable' : 'Sin publicar')}</dd></div>
-        {market.startAt && <div><dt>{en ? 'Starts' : 'Inicio'}</dt><dd>{time(market.startAt, lang)}</dd></div>}
-        {market.endAt && <div><dt>{en ? 'Trading closes' : 'Cierre de operaciones'}</dt><dd>{time(market.endAt, lang)}</dd></div>}
-        <div><dt>{en ? 'Expected resolution' : 'Resolución prevista'}</dt><dd>{market.resolutionAt ? time(market.resolutionAt, lang) : (en ? 'Unavailable' : 'Sin fecha publicada')}</dd></div>
-      </dl>
+  const heading = en ? 'Rules and resolution' : 'Reglas y resolución';
+  const content = (
+    <>
+      {!inline && (
+        <dl className="worm-facts">
+          <div><dt>{en ? 'Data source' : 'Origen de datos'}</dt><dd>Worm</dd></div>
+          <div><dt>{en ? 'Default venue' : 'Plataforma predeterminada'}</dt><dd>{market.provider || (en ? 'Unavailable' : 'Sin publicar')}</dd></div>
+          {market.startAt && <div><dt>{en ? 'Starts' : 'Inicio'}</dt><dd>{time(market.startAt, lang)}</dd></div>}
+          {market.endAt && <div><dt>{en ? 'Trading closes' : 'Cierre de operaciones'}</dt><dd>{time(market.endAt, lang)}</dd></div>}
+          <div><dt>{en ? 'Expected resolution' : 'Resolución prevista'}</dt><dd>{time(market.resolutionAt, lang)}</dd></div>
+        </dl>
+      )}
       {market.venues?.length > 0 && <p>{en ? 'Listed venues' : 'Plataformas publicadas'} · {market.venues.map(venue => venue.venue).join(', ')}</p>}
-      {translatedRules && <p>Traducción automática de las reglas publicadas por Worm.</p>}
-      <p>{translatedRules || rules || market.description || (en ? 'Resolution rules unavailable.' : 'No hay reglas de resolución publicadas.')}</p>
-      {translatedRules && rules && (
-        <details>
+      {hasTranslation && (
+        <p className="external-panel-note">
+          {translatedRules ? 'Traducción de las reglas publicadas por Worm.' : 'Extracto traducido de las reglas de Worm.'}
+        </p>
+      )}
+      <p className="worm-rule-copy">
+        {translatedRules || excerpt || rules || market.description
+          || (en ? 'Resolution rules unavailable.' : 'No hay reglas de resolución publicadas.')}
+      </p>
+      {hasTranslation && rules && (
+        <details className="worm-original-rules">
           <summary>Reglas originales de Worm</summary>
-          <p>{rules}</p>
+          <p className="worm-rule-copy">{rules}</p>
         </details>
       )}
       {market.venues?.filter(venue => rulesText(venue.rules) && rulesText(venue.rules) !== rules).map(venue => (
         <p key={`${venue.venue}:${venue.marketKey}`}><strong>{venue.venue}</strong><br />{rulesText(venue.rules)}</p>
       ))}
-      {sourceUrl && <a href={sourceUrl} target="_blank" rel="noopener noreferrer">{en ? 'Market source' : 'Fuente del mercado'}</a>}
-    </details>
+      {sourceUrl && <div className="external-panel-links">
+        <a href={sourceUrl} target="_blank" rel="noopener noreferrer">{en ? 'Market source' : 'Fuente del mercado'}</a>
+      </div>}
+    </>
   );
+  return inline ? <section className="external-panel worm-market-rules"><h2>{heading}</h2>{content}</section>
+    : <details className="worm-rules"><summary>{heading}</summary>{content}</details>;
 }
 
 export function BookPreview({ book, pending, error, lang = 'es' }) {

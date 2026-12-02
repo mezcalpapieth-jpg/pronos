@@ -1,13 +1,87 @@
-.worm-catalog-detail { max-width: 860px; }
-.worm-catalog-readouts { margin-top: 24px; }
-.worm-book-outcomes { margin: 14px 0; }
-.worm-last-trade {
+.worm-panel-heading {
   display: flex;
-  align-items: baseline;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 12px;
   flex-wrap: wrap;
-  gap: 6px 12px;
-  margin: 14px 0 0;
+  margin-bottom: 12px;
+}
+
+.worm-history-ranges {
+  margin: 0;
+  gap: 5px;
+}
+
+.worm-history-ranges button {
+  min-height: 34px;
+  padding-inline: 9px;
+}
+
+.worm-chart .worm-chart-status {
+  display: grid;
+  place-items: center;
+  min-height: 240px;
+  text-align: center;
+}
+
+.worm-quotes table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--text-primary);
+  font: 500 13px/1.4 var(--font-body);
+}
+
+.worm-quotes th,
+.worm-quotes td {
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.worm-quotes [scope='row'],
+.worm-quotes [scope='col']:first-child {
+  text-align: left;
+}
+
+.worm-quotes thead {
   color: var(--text-secondary);
+}
+
+.worm-quotes td {
+  font-variant-numeric: tabular-nums;
+}
+
+.worm-depth,
+.worm-original-rules {
+  margin-top: 16px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+
+.worm-depth summary,
+.worm-original-rules summary {
+  cursor: pointer;
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.worm-depth .worm-history-ranges {
+  margin-top: 10px;
+}
+
+.worm-market-facts dl {
+  display: grid;
+  gap: 12px;
+  margin: 14px 0 0;
   font-size: 13px;
 }
-.worm-last-trade strong { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+
+.worm-market-facts dt {
+  color: var(--text-secondary);
+}
+
+.worm-market-facts dd {
+  margin: 2px 0 0;
+  color: var(--text-primary);
+}

@@ -21,6 +21,7 @@ const validMarket = value => value && marketId(value.id) && typeof value.title =
   && value.outcomes.every(outcome => typeof outcome?.is_yes === 'boolean' && typeof outcome.text === 'string')
   && new Set(value.outcomes.map(outcome => outcome.is_yes)).size === 2;
 const CATEGORIES = new Set(['politics', 'sports', 'crypto', 'wtf', 'tech', 'finance', 'weather']);
+const CATALOG_SORTS = new Set(['trending', 'ending_soon']);
 const sportSlug = value => typeof value === 'string' && /^[a-z0-9][a-z0-9._-]{0,63}$/.test(value);
 const validCursor = value => typeof value === 'string' && value.length <= 2000 && /^[\x21-\x7e]+$/.test(value);
 
@@ -71,7 +72,7 @@ export function createWormPreviewClient({ fetchImpl = globalThis.fetch, timeoutM
     async markets({ signal, cursor = null, limit = 20, category = null, q = null, sort = null, sport = null, league = null, lang = 'en' } = {}) {
       const phrase = typeof q === 'string' ? q.replace(/\s+/gu, ' ').trim() || null : null;
       if (!Number.isInteger(limit) || limit < 1 || limit > 100 || (cursor != null && !validCursor(cursor))
-        || (category != null && !CATEGORIES.has(category)) || (sort != null && sort !== 'trending')
+        || (category != null && !CATEGORIES.has(category)) || (sort != null && !CATALOG_SORTS.has(sort))
         || (sport != null && (category !== 'sports' || !sportSlug(sport)))
         || (league != null && (!sport || !sportSlug(league)))
         || (q != null && typeof q !== 'string')
@@ -96,20 +97,23 @@ export function createWormPreviewClient({ fetchImpl = globalThis.fetch, timeoutM
       if (!validMarket(market) || market.id !== id) throw new Error('El mercado recibido cambió. Actualiza la lista.');
       return market;
     },
-    async history(id, { signal } = {}) {
+    async history(id, { signal, range } = {}) {
       if (!marketId(id)) throw new Error('Selecciona un mercado de la lista.');
-      const result = await request({ view: 'history', marketId: id }, signal);
-      if (result.marketId !== id || !Array.isArray(result.series) || result.series.length !== 2
+      if (range != null && !['24h', '7d', '30d'].includes(range)) throw new Error('Selecciona un periodo válido.');
+      const result = await request({ view: 'history', marketId: id, ...(range != null ? { range } : {}) }, signal);
+      if (result.marketId !== id || (range != null && result.range !== range)
+        || !Array.isArray(result.series) || result.series.length !== 2
         || !result.series.every((series, index) => series?.key === ['yes', 'no'][index] && Array.isArray(series.data)
           && series.data.every(point => Number.isSafeInteger(point?.t) && Number.isFinite(point.p) && point.p >= 0 && point.p <= 100))) {
         throw new Error('No se pudo verificar el historial recibido.');
       }
       return result.series;
     },
-    async book(input, { signal } = {}) {
-      const result = await request({ view: 'book', ...selected(input) }, signal);
+    async book(input, { signal, depth } = {}) {
+      if (depth != null && (!Number.isInteger(depth) || depth < 1 || depth > 100)) throw new Error('Selecciona una profundidad válida.');
+      const result = await request({ view: 'book', ...selected(input), ...(depth != null ? { depth } : {}) }, signal);
       if (result.marketId !== input.marketId || result.outcome !== input.outcome
-        || !Array.isArray(result.bids) || !Array.isArray(result.asks)) {
+        || (depth != null && result.depthLimit !== depth) || !Array.isArray(result.bids) || !Array.isArray(result.asks)) {
         throw new Error('El libro recibido no corresponde al resultado seleccionado.');
       }
       return result;

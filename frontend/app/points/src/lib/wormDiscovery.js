@@ -271,6 +271,7 @@ export function toWormPronosCard(market = {}, { lang = 'es' } = {}) {
   const probabilityYes = probability(market.probabilityYes);
   const probabilityNo = probability(market.probabilityNo);
   const classification = classifyWormMarket(market, { lang });
+  const endAt = text(market.endAt, 64) || null;
   const geoTags = ['mexico', 'latam'].includes(location?.region) ? [location.region] : [];
   const outcomes = localized.outcomes.map(outcome => outcome.text || (outcome.is_yes ? 'Yes' : 'No'));
   const prices = probabilityYes == null && probabilityNo == null
@@ -283,6 +284,7 @@ export function toWormPronosCard(market = {}, { lang = 'es' } = {}) {
     categoryTags: [...classification.categoryTags, ...(geoTags.length ? ['mexico'] : [])],
     sport: text(market.sport, 64) || null, league: text(market.league, 64) || null,
     createdAt: text(market.createdAt, 64) || null,
+    endTime: endAt, endAt,
     status: market.state === 'open' ? 'active' : null,
     outcomes,
     geoLocations: location ? [location] : [], geoStatus: geography.status, geoReason: geography.reason,

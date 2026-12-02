@@ -20,7 +20,7 @@ async function request(handler, query, method = 'GET') {
 
 test('Worm has an independent read-only gate and validates before reading providers', async () => {
   const never = () => assert.fail('Unexpected provider lookup');
-  const deps = { markets: never, book: never, trade: never, funding: never };
+  const deps = { markets: never, history: never, book: never, trade: never, funding: never };
   const disabled = createWormPreviewHandler({ ...deps, env: { MXN_CHECKOUT_ENABLED: 'true' } });
   assert.equal((await request(disabled, 'view=markets')).body.error, 'worm_preview_disabled');
   const handler = createWormPreviewHandler({ ...deps, env: ENABLED });
@@ -34,6 +34,10 @@ test('Worm has an independent read-only gate and validates before reading provid
     'view=markets&cursor=a&cursor=b',
     'view=book&marketId=bad&outcome=yes',
     `view=history&marketId=${ID}&lang=es`,
+    `view=history&marketId=${ID}&range=31d`,
+    `view=history&marketId=${ID}&range=7d&range=30d`,
+    `view=book&marketId=${ID}&outcome=yes&depth=101`,
+    `view=book&marketId=${ID}&outcome=no&depth=01`,
     'view=funding&direction=deposit&mxnAmount=300&walletAddress=bogus',
     'view=funding&direction=deposit&mxnAmount=300&usdcAmount=5',
     'view=funding&direction=cashout&mxnAmount=300&usdcAmount=1e2',
@@ -175,4 +179,22 @@ test('successful public catalog/detail/history reads are cacheable and failures 
   const bad = await request(handler, 'view=history&marketId=bad');
   assert.equal(bad.code, 400);
   assert.equal(bad.headers['Vercel-CDN-Cache-Control'], undefined);
+});
+
+
+test('native detail accepts bounded history windows and uncached outcome depth', async () => {
+  const handler = createWormPreviewHandler({
+    env: ENABLED,
+    history: async ({ marketId, range = '24h' }) => ({ marketId, range }),
+    book: async ({ marketId, outcome, depth = 100 }) => ({ marketId, outcome, depthLimit: depth }),
+  });
+  for (const range of ['24h', '7d', '30d']) {
+    const result = await request(handler, `view=history&marketId=${ID}&range=${range}`);
+    assert.deepEqual(result.body.data, { marketId: ID, range });
+    assert.match(result.headers['Vercel-CDN-Cache-Control'], /s-maxage=120/);
+  }
+  const result = await request(handler, `view=book&marketId=${ID}&outcome=no&depth=5`);
+  assert.deepEqual(result.body.data, { marketId: ID, outcome: 'no', depthLimit: 5 });
+  assert.equal(result.headers['Cache-Control'], 'no-store');
+  assert.equal(result.headers['Vercel-CDN-Cache-Control'], undefined);
 });

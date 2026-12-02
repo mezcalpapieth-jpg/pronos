@@ -34,8 +34,8 @@ test('one cached batch translates duplicates and preserves original copy and run
   };
   const replacements = new Map([
     [market.title, '¿Título desconocido?'],
-    [market.description, 'Consulta la fuente indicada el 31 de marzo.'],
     [`Source: ${market.rules.Source[0]}`, 'Fuente: Consulta https://example.com/archive antes de las 18:00 UTC.'],
+    [market.description, 'Consulta la fuente indicada el 31 de marzo.'],
   ]);
   let calls = 0;
   const localize = createWormTranslator({
@@ -63,6 +63,28 @@ test('one cached batch translates duplicates and preserves original copy and run
   assert.deepEqual(first[0], second[1]);
   assert.deepEqual(await localize([market], { detail: true }), first);
   assert.equal(calls, 1);
+});
+
+test('translates verified weather rule excerpts without altering the source rules', async () => {
+  const market = { ...WEATHER, category: 'weather', rules: [
+    "This market will resolve to the temperature range that contains the highest temperature reported at Benito Juárez International Airport (MMMX) on 3 Dec '26.",
+    'Another rule applies if no report is posted.',
+  ] };
+  const localize = createWormTranslator({ env: {} });
+  const [localized] = await localize([market], { detail: true });
+  assert.match(localized.translations.es.rulesExcerpt, /temperatura máxima.*Benito Juárez International Airport \(MMMX\) el 3 de diciembre/);
+  assert.equal(localized.translations.es.rules, undefined);
+  assert.equal(localized.rules, market.rules);
+});
+
+test('marks soccer win language as an excerpt and preserves the cancellation rule', async () => {
+  const market = { title: 'Southampton FC', category: 'sports', rules: [
+    'Match details.\nIf Southampton FC wins, this market will resolve to "Yes".\nOtherwise, this market will resolve to "No".\nIf the game is canceled, this market will resolve to "No".',
+  ] };
+  const [localized] = await createWormTranslator({ env: {} })([market], { detail: true });
+  assert.match(localized.translations.es.rulesExcerpt, /Si gana Southampton FC/);
+  assert.equal(localized.translations.es.rules, undefined);
+  assert.equal(localized.rules, market.rules);
 });
 
 test('invalid literals, markup, and outages fall back to the original', async () => {

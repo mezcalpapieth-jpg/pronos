@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { orderPointsMarkets } from './pointsMarketOrdering.js';
+import { orderPointsMarkets, resolvePointsMarketSort } from './pointsMarketOrdering.js';
 
 const markets = [
   { id: 'undated', volume: 1_000 },
@@ -18,4 +18,17 @@ test('Points market sort uses true turnover and leaves ties in the grid default 
 test('Points market sort uses real creation and close dates, with missing values last', () => {
   assert.deepEqual(orderPointsMarkets(markets, 'new').map(m => m.id), ['late', 'early', 'undated', 'ended']);
   assert.deepEqual(orderPointsMarkets(markets, 'closing', Date.parse('2026-11-17')).map(m => m.id), ['early', 'late', 'ended', 'undated']);
+});
+
+test('discovery can default to closing while keeping explicit sorts and provider order for unknown dates', () => {
+  const sort = resolvePointsMarketSort(null, 'closing');
+  assert.equal(resolvePointsMarketSort('trending', 'closing'), 'trending');
+  assert.equal(resolvePointsMarketSort('unknown', 'closing'), 'closing');
+  assert.equal(resolvePointsMarketSort(null), 'trending');
+  const providerPage = [
+    { id: 'ranked-earlier', source: 'worm', resolutionAt: '2026-12-02' },
+    { id: 'ranked-later', source: 'worm', resolutionAt: '2026-11-18' },
+  ];
+  assert.deepEqual(orderPointsMarkets([...providerPage, markets[1]], sort, Date.parse('2026-11-17')).map(m => m.id),
+    ['early', 'ranked-earlier', 'ranked-later']);
 });

@@ -260,6 +260,7 @@ export default function PointsMarketCard({ market, userPosition }) {
   const lastTrade = isWorm && market.lastTradePrice != null ? new Intl.NumberFormat(lang, {
     style: 'percent', maximumFractionDigits: 1,
   }).format(Number(market.lastTradePrice)) : null;
+  const hasOutcomePrices = !isWorm || prices.some(price => price != null);
 
   function navigateToTeam(e, team) {
     if (!team) return;
@@ -388,7 +389,7 @@ export default function PointsMarketCard({ market, userPosition }) {
           {cardScore && <CardLiveScore score={cardScore} />}
         </div>
 
-        <div className="points-card-outcomes">
+        {hasOutcomePrices && <div className="points-card-outcomes">
           {visibleOutcomeRows.map((row) => {
             const { index: i, label, rawLabel, price: livePrice, logo, countryLabel } = row;
             const pct = Math.round(displayPrice(row) * 100);
@@ -458,7 +459,7 @@ export default function PointsMarketCard({ market, userPosition }) {
               {t('points.card.moreOptions', { n: moreOutcomes })}
             </Link>
           )}
-        </div>
+        </div>}
       </div>
 
       {/* Final score strip — only for resolved markets that have the
@@ -486,11 +487,14 @@ export default function PointsMarketCard({ market, userPosition }) {
       )}
 
       <div className="mock-card-footer">
-        {isWorm ? (lastTrade != null && (
-          <span className="mock-card-vol">
-            {lang === 'en' ? 'Last trade price' : 'Último precio negociado'} <span className="points-ui-number">{lastTrade}</span>
-          </span>
-        )) : (
+        {isWorm ? (
+          <>
+            <span className="mock-card-vol">
+              {lastTrade != null && <>{lang === 'en' ? 'Last traded' : 'Último precio'} <span className="points-ui-number">{lastTrade}</span></>}
+            </span>
+            <span className="mock-card-deadline">{lang === 'en' ? 'View quotes' : 'Ver precios'} →</span>
+          </>
+        ) : (
           <>
             <span className="mock-card-vol">
               {t('points.card.volumeShort')} <span className="points-ui-number">{formatVolume(volume)}</span> MXNP

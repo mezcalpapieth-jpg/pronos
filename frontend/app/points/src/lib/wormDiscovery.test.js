@@ -192,6 +192,10 @@ test('retains provider identity and context without inventing odds, trades, sche
   assert.equal(card.probability, null);
   assert.equal(card.prices, null);
   assert.equal(card.priceSource, null);
+  assert.equal(card.resolutionAt, market.resolutionAt);
+  assert.equal(card.endTime, null);
+  const endAt = '2026-12-03T22:00:00Z';
+  assert.equal(toWormPronosCard({ ...market, endAt }).endTime, endAt);
   assert.equal(Object.hasOwn(card, 'startTime'), false);
   assert.equal(Object.hasOwn(card, 'volume'), false);
   for (const invalid of ['', 'NaN', '-0.1', '1.1', '50%', '1e-2']) {

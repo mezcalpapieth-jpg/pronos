@@ -34,10 +34,12 @@ import {
 } from '../lib/pointsCategoryFilters.js';
 import { AICM_HUB_PATH, isAicmDelayMarket } from '../lib/aicmMarkets.js';
 import PointsMarketCard from '../components/PointsMarketCard.jsx';
+import WormWeatherCityCard from '../components/WormWeatherCityCard.jsx';
+import { groupWormWeatherCards } from '../lib/wormWeatherCities.js';
 import { useWormCatalog } from '../lib/useWormCatalog.js';
 import { interleaveWormMarkets, toWormPronosCard, WORM_CATEGORIES } from '../lib/wormDiscovery.js';
 import PointsMarketSort from '../components/PointsMarketSort.jsx';
-import { orderPointsMarkets } from '@app/lib/pointsMarketOrdering.js';
+import { orderPointsMarkets, resolvePointsMarketSort } from '@app/lib/pointsMarketOrdering.js';
 import { MarketGridSkeleton } from '../components/PointsSkeleton.jsx';
 
 // Slug → i18n key for the page header. Falls back to the category
@@ -139,6 +141,8 @@ const WORM_LEAGUE_FILTERS = new Map([
     ['uefa-europa-league', 'uefa.europa'], ['uefa-conference-league', 'uefa.europa.conf'],
     ['la-liga', 'esp.1'], ['premier-league', 'eng.1'], ['serie-a', 'ita.1'],
     ['ligue-1', 'fra.1'], ['bundesliga', 'ger.1'], ['leagues-cup', 'concacaf.leagues.cup'],
+    ['conmebol', 'conmebol.sudamericana'], ['concacaf', 'concacaf.nations.league'],
+    ['international', 'fifa.friendly'],
     ['club-friendlies', 'club.friendly'], ['liga-mx', 'mex.1'], ['mls', 'usa.1'],
   ])],
   ['baseball', new Map([['mlb', 'mlb']])],
@@ -266,9 +270,12 @@ export default function PointsCategoryPage() {
   const featuredTeamKeys = useFeaturedTeamKeys();
 
   const searchQuery = (searchParams.get('q') || '').trim();
-  const sort = searchParams.get('sort');
-  const sport  = searchParams.get('sport')  || 'all';
-  const league = searchParams.get('league') || 'all';
+  const sport = searchParams.get('sport') || 'all';
+  const leagueTabs = sport === 'baseball' ? BASEBALL_LEAGUES
+    : sport === 'combate' ? COMBATE_LEAGUES
+      : sport === 'soccer' ? SOCCER_LEAGUES : [];
+  const requestedLeague = searchParams.get('league');
+  const league = leagueTabs.some(tab => tab.key === requestedLeague) ? requestedLeague : 'all';
   // Category narrower for /c/resueltos: 'all' shows every resolved
   // market; otherwise scopes to a single category and lets the
   // existing sport / crypto-type sub-filters work inside it.
@@ -289,21 +296,25 @@ export default function PointsCategoryPage() {
   const wormLeague = selectedWormLeague ? leagueFilters.get(selectedWormLeague) : wormSportFilter?.league;
   const wormSport = wormSportFilter?.sport;
   const supportedWormSport = !scopeWormSport || (wormSport && (!selectedWormLeague || wormLeague));
-  const wormEnabled = import.meta.env.VITE_WORM_PREVIEW_ENABLED === 'true'
-    && (Boolean(wormCategory) || WORM_UNFILTERED_SLUGS.has(slug)) && Boolean(supportedWormSport);
+  const wormDiscovery = import.meta.env.VITE_WORM_PREVIEW_ENABLED === 'true'
+    && (Boolean(wormCategory) || WORM_UNFILTERED_SLUGS.has(slug));
+  const wormEnabled = wormDiscovery && Boolean(supportedWormSport);
+  const defaultSort = wormDiscovery ? 'closing' : 'trending';
+  const sort = resolvePointsMarketSort(searchParams.get('sort'), defaultSort);
+  const wormSort = sort === 'closing' ? 'ending_soon' : undefined;
   const wormQuery = searchQuery.replace(/\s+/g, ' ');
   const wormCatalog = useWormCatalog({
     category: wormCategory,
     sport: wormSport,
     league: wormLeague,
     q: wormQuery.length >= 2 && wormQuery.length <= 120 ? wormQuery : undefined,
-    limit: 48, lang,
+    limit: 48, sort: wormSort, lang,
     enabled: wormEnabled,
   });
   // The regional category also includes local weather events. Leave that
   // request scoped to weather so global sports and crypto cannot bury them.
   const regionalWeather = useWormCatalog({
-    category: 'weather', limit: 100, lang, enabled: wormEnabled && slug === 'mexico' && topic === 'all',
+    category: 'weather', limit: 100, sort: wormSort, lang, enabled: wormEnabled && slug === 'mexico' && topic === 'all',
   });
   const wormCards = useMemo(() => {
     const byId = new Map([...wormCatalog.markets, ...regionalWeather.markets].map(market => [market.id, market]));
@@ -464,11 +475,8 @@ export default function PointsCategoryPage() {
     const params = new URLSearchParams(searchParams);
     if (next === 'all') params.delete('sport');
     else params.set('sport', next);
-    // Reset league whenever we pivot away from a sport that has
-    // a league sidebar (soccer / baseball / combate).
-    if (next !== 'soccer' && next !== 'baseball' && next !== 'combate') {
-      params.delete('league');
-    }
+    // League selection belongs to the sport it was chosen under.
+    if (next !== sport) params.delete('league');
     setSearchParams(params, { replace: true });
   }
 
@@ -532,11 +540,6 @@ export default function PointsCategoryPage() {
   const topicTabs = activeFilterCategory === 'musica'
     ? ENTERTAINMENT_TOPIC_TABS
     : MEXICO_TOPIC_TABS;
-  const leagueTabs = sport === 'baseball'
-    ? BASEBALL_LEAGUES
-    : sport === 'combate'
-      ? COMBATE_LEAGUES
-      : SOCCER_LEAGUES;
   // Friendly sidebar header. "Disciplinas" feels right for combat
   // sports vs "Ligas" for soccer / baseball.
   const leagueSidebarLabel = sport === 'combate' ? 'Disciplinas' : 'Ligas';
@@ -752,6 +755,7 @@ export default function PointsCategoryPage() {
           <MarketsGrid
             loading={gridLoading}
             error={gridError}
+            defaultSort={defaultSort}
             filtered={filtered}
             positionByMarket={positionByMarket}
             emptyKey={slug === 'porresolver' ? 'points.home.emptyPending' : 'points.home.empty'}
@@ -764,6 +768,7 @@ export default function PointsCategoryPage() {
         <MarketsGrid
           loading={gridLoading}
           error={gridError}
+          defaultSort={defaultSort}
           filtered={filtered}
           positionByMarket={positionByMarket}
           emptyKey={slug === 'porresolver' ? 'points.home.emptyPending' : 'points.home.empty'}
@@ -870,16 +875,18 @@ function AicmInfrastructureHubCard() {
   );
 }
 
-function MarketsGrid({ loading, error, filtered, positionByMarket, emptyKey, searchQuery, t, before = null }) {
+function MarketsGrid({ loading, error, filtered, positionByMarket, defaultSort, emptyKey, searchQuery, t, before = null }) {
   return (
     <>
-      <PointsMarketSort />
+      <PointsMarketSort defaultSort={defaultSort} />
       <MarketGridResults {...{ loading, error, filtered, positionByMarket, emptyKey, searchQuery, t, before }} />
     </>
   );
 }
 
 function MarketGridResults({ loading, error, filtered, positionByMarket, emptyKey, searchQuery, t, before }) {
+  const lang = useLang();
+  const browseCards = useMemo(() => groupWormWeatherCards(filtered, lang), [filtered, lang]);
   if (loading) {
     return <MarketGridSkeleton count={before ? 5 : 6} before={before} />;
   }
@@ -917,9 +924,10 @@ function MarketGridResults({ loading, error, filtered, positionByMarket, emptyKe
   return (
     <div className="markets-grid">
       {before}
-      {filtered.map(m => (
-        <PointsMarketCard key={m.id} market={m} userPosition={m.source === 'worm' ? undefined : positionByMarket[m.id]} />
-      ))}
+      {browseCards.map(m => m.weatherCity
+        ? <WormWeatherCityCard key={m.id} market={m} />
+        : <PointsMarketCard key={m.id} market={m} userPosition={m.source === 'worm' ? undefined : positionByMarket[m.id]} />
+      )}
     </div>
   );
 }

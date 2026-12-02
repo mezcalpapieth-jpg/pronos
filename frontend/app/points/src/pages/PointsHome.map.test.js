@@ -49,7 +49,9 @@ test('points home trending cards sort by closest deadline', () => {
 
   assert.match(source, /sortMarketsByLiveThenEndDate/);
   assert.match(mapMarketsBlock, /sortMarketsByLiveThenEndDate\(out\)/);
-  assert.match(filteredBlock, /sortMarketsByLiveThenEndDate\(out\)/);
+  assert.match(source, /const defaultSort = wormDiscovery \? 'closing' : 'trending'/);
+  assert.match(source, /sort: sort === 'closing' \? 'ending_soon' : undefined/);
+  assert.match(filteredBlock, /orderPointsMarkets\(\[\.\.\.native, \.\.\.external\], sort\)/);
   assert.match(carouselBlock, /sortMarketsByLiveThenEndDate\(mapMarkets\.filter\(m => onchain \? m\.executionReady : shouldShowOnHome\(m, featuredTeamKeys\)\)\)/);
 });
 

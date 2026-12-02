@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getWormBook, getWormMarket, getWormMarkets, getWormTradeEstimate } from '../api/_lib/worm-public.js';
+import { getWormBook, getWormHistory, getWormMarket, getWormMarkets, getWormTradeEstimate } from '../api/_lib/worm-public.js';
 
 const ID = '11111111111111111111111111111111';
 const OTHER = '22222222222222222222222222222222';
@@ -89,15 +89,16 @@ test('search runs on the provider across open market results rather than filteri
 test('scoped sports and league reach catalog and search and fill missing sports metadata', async () => {
   const { fetchImpl, calls } = fake({ listing: [market(), market({ condition_id: OTHER, sport: 'basketball', league: 'nba' })] });
   const filters = { category: 'sports', sport: 'soccer', league: 'eng.1' };
-  const list = await getWormMarkets({ fetchImpl, ...filters, limit: 5, cursor: 'prior-page' });
+  const list = await getWormMarkets({ fetchImpl, ...filters, limit: 5, cursor: 'prior-page', sort: 'ending_soon' });
   const search = await getWormMarkets({ fetchImpl, ...filters, q: 'Arsenal' });
   assert.deepEqual(Object.fromEntries(calls[0].url.searchParams), {
-    state: 'open', limit: '5', cursor: 'prior-page', ...filters,
+    state: 'open', limit: '5', cursor: 'prior-page', ...filters, sort: 'ending_soon',
   });
   assert.deepEqual(Object.fromEntries(calls[1].url.searchParams), {
     state: 'open', limit: '20', ...filters, q: 'Arsenal', result_type: 'market',
   });
   assert.deepEqual(list.filters, { ...filters, q: null });
+  assert.equal(list.sort, 'ending_soon');
   assert.deepEqual(search.filters, { ...filters, q: 'Arsenal' });
   assert.deepEqual(list.markets.map(({ sport, league }) => [sport, league]), [['soccer', 'eng.1'], ['basketball', 'nba']]);
 });
@@ -195,6 +196,46 @@ test('NO uses server-selected NO snapshot instead of relabeling YES', async () =
   assert.equal(result.upstreamTimestamp, null);
   assert.equal(result.freshness, 'receipt_time_only');
   assert.equal(result.expiresAt, null);
+});
+
+test('requested book depth bounds provider levels and preserves top sizes', async () => {
+  const { fetchImpl, calls } = fake({ depth: book({ bid: book().bid.slice(0, 1), ask: [] }) });
+  const result = await getWormBook({ marketId: ID, depth: 1, fetchImpl });
+  assert.equal(calls[0].url.searchParams.get('depth'), '1');
+  assert.equal(result.depthLimit, 1);
+  assert.equal(result.bestBid, '0.49');
+  assert.equal(result.bestAsk, null);
+  assert.deepEqual(result.bids[0], { price: '0.49', shares: '100' });
+  await assert.rejects(getWormBook({ marketId: ID, depth: 1, fetchImpl: fake().fetchImpl }),
+    { code: 'worm_invalid_data' });
+});
+
+test('history uses one bounded public request and verifies the returned outcome', async () => {
+  const endTime = 1_800_000_000;
+  const now = () => endTime * 1000;
+  const timestamp = endTime - 3600;
+  const candle = { timestamp, is_yes: true, open: '0.24', high: '0.25', low: '0.2', close: '0.22', volume: '0' };
+  for (const [range, seconds] of [['24h', 86400], ['7d', 604800], ['30d', 2592000]]) {
+    const urls = [];
+    const fetchImpl = async target => {
+      urls.push(new URL(target));
+      return Response.json({ data: [candle], meta: { is_yes: true }, error: null });
+    };
+    const result = await getWormHistory({ marketId: ID, range, now, fetchImpl });
+    assert.equal(urls.length, 1);
+    assert.equal(urls[0].pathname, `/markets/${ID}/candles/`);
+    assert.deepEqual(Object.fromEntries(urls[0].searchParams), {
+      start_time: String(endTime - seconds), end_time: String(endTime), interval: '30m', is_yes: 'true',
+    });
+    assert.equal(result.range, range);
+    assert.deepEqual(result.series, [
+      { key: 'yes', derived: false, data: [{ t: timestamp, p: 22 }] },
+      { key: 'no', derived: true, data: [{ t: timestamp, p: 78 }] },
+    ]);
+  }
+  await assert.rejects(getWormHistory({ marketId: ID, now,
+    fetchImpl: async () => Response.json({ data: [candle], meta: { is_yes: false }, error: null }),
+  }), { code: 'worm_candles_unavailable' });
 });
 
 test('outcome mismatch, crossed books and malformed levels are rejected', async () => {

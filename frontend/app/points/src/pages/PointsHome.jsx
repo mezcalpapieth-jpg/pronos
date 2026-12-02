@@ -40,10 +40,12 @@ import { fetchNews, fetchPublicMapMarkets } from '@app/lib/newsApi.js';
 import { enrichNewsItemsWithGeo } from '@app/lib/newsGeo.js';
 import NewsMapView from '@app/components/NewsMapView.jsx';
 import PointsMarketCard from '../components/PointsMarketCard.jsx';
+import WormWeatherCityCard from '../components/WormWeatherCityCard.jsx';
+import { groupWormWeatherCards } from '../lib/wormWeatherCities.js';
 import { useWormCatalog } from '../lib/useWormCatalog.js';
 import { interleaveWormMarkets, toWormPronosCard } from '../lib/wormDiscovery.js';
 import PointsMarketSort from '../components/PointsMarketSort.jsx';
-import { orderPointsMarkets, POINTS_MARKET_SORTS } from '@app/lib/pointsMarketOrdering.js';
+import { orderPointsMarkets, resolvePointsMarketSort } from '@app/lib/pointsMarketOrdering.js';
 import PointsActivityCarousel from '../components/PointsActivityCarousel.jsx';
 import { ActivityCarouselSkeleton, MarketGridSkeleton } from '../components/PointsSkeleton.jsx';
 import CombinadaMarketPickerDrawer from '../components/CombinadaMarketPickerDrawer.jsx';
@@ -180,14 +182,15 @@ export default function PointsHome({ onOpenLogin }) {
   // in the URL keeps deep-links work and lets the nav share state without
   // a React context.
   const searchQuery = searchParams.get('q') || '';
-  const sort = searchParams.get('sort');
+  const defaultSort = wormDiscovery ? 'closing' : 'trending';
+  const sort = resolvePointsMarketSort(searchParams.get('sort'), defaultSort);
   const wormQuery = searchQuery.trim().replace(/\s+/gu, ' ');
   const canSearchWorm = wormQuery.length >= 2 && wormQuery.length <= 120;
   const {
     markets: wormMarkets, pending: wormMarketPending, error: wormMarketError,
     nextCursor: wormNextCursor, loadMore: loadMoreWorm, retry: retryWorm,
   } = useWormCatalog({
-    q: canSearchWorm ? wormQuery : undefined, lang,
+    q: canSearchWorm ? wormQuery : undefined, sort: sort === 'closing' ? 'ending_soon' : undefined, lang,
     enabled: wormDiscovery && trendingView === 'markets',
   });
   const { markets: wormWeatherMarkets, pending: wormWeatherPending, error: wormWeatherError } = useWormCatalog({
@@ -308,11 +311,11 @@ export default function PointsHome({ onOpenLogin }) {
     const query = normalizeSearchText(wormQuery);
     const external = wormMarkets.map(market => toWormPronosCard(market, { lang }))
       .filter(market => market?.state === 'open' && (!query || canSearchWorm || matchesWormSearch(market, query)));
-    const explicitSort = POINTS_MARKET_SORTS.includes(sort) && sort !== 'trending';
-    const out = explicitSort ? [...native, ...external] : native;
-    const ordered = orderPointsMarkets(sortMarketsByLiveThenEndDate(out), sort);
-    return explicitSort ? ordered : interleaveWormMarkets(ordered, prioritizeDistinctEvents(external));
+    if (sort === 'trending') return interleaveWormMarkets(native, prioritizeDistinctEvents(external));
+    return orderPointsMarkets([...native, ...external], sort);
   }, [mapMarkets, featuredTeamKeys, onchain, sort, wormMarkets, lang, wormQuery, canSearchWorm]);
+
+  const browseCards = useMemo(() => groupWormWeatherCards(filtered, lang), [filtered, lang]);
 
   const carouselMarkets = useMemo(() => (
     sortMarketsByLiveThenEndDate(mapMarkets.filter(m => onchain ? m.executionReady : shouldShowOnHome(m, featuredTeamKeys)))
@@ -325,11 +328,11 @@ export default function PointsHome({ onOpenLogin }) {
       : carouselMarkets;
     const external = wormWeatherMarkets.map(market => toWormPronosCard(market, { lang }))
       .filter(market => market?.geoLocations.length && (!query || matchesWormSearch(market, query)));
-    return [...native, ...external];
+    return [...native, ...groupWormWeatherCards(external, lang)];
   }, [sharedMapLoaded, sharedMapMarkets, carouselMarkets, featuredTeamKeys, wormWeatherMarkets, lang, searchQuery]);
 
   const showingMap = trendingView === 'map';
-  const hasResults = showingMap ? homeMapMarkets.length + mapNewsItems.length > 0 : filtered.length > 0;
+  const hasResults = showingMap ? homeMapMarkets.length + mapNewsItems.length > 0 : browseCards.length > 0;
   const showResults = hasResults && (wormDiscovery || (!loading && !error));
   const gridLoading = !showResults && (loading || (showingMap ? wormWeatherPending : wormMarketPending));
   const gridError = !showResults && !gridLoading && (error || (showingMap ? wormWeatherError : wormMarketError));
@@ -625,7 +628,7 @@ export default function PointsHome({ onOpenLogin }) {
             {t('points.home.loadError')}
           </div>
         )}
-        {trendingView === 'markets' && <PointsMarketSort />}
+        {trendingView === 'markets' && <PointsMarketSort defaultSort={defaultSort} />}
         {!gridLoading && !gridError && !showResults && (
           <div style={{
             textAlign: 'center',
@@ -649,9 +652,10 @@ export default function PointsHome({ onOpenLogin }) {
             />
           ) : (
             <div className="markets-grid">
-              {filtered.map(m => (
-                <PointsMarketCard key={m.id} market={m} userPosition={m.source === 'worm' ? undefined : positionByMarket[m.id]} />
-              ))}
+              {browseCards.map(m => m.weatherCity
+                ? <WormWeatherCityCard key={m.id} market={m} />
+                : <PointsMarketCard key={m.id} market={m} userPosition={m.source === 'worm' ? undefined : positionByMarket[m.id]} />
+              )}
             </div>
           )
         )}
