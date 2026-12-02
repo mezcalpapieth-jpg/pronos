@@ -74,6 +74,48 @@ test('catalog malformed input is rejected before fetching, and invalid continuat
   }
 });
 
+test('weather hubs discover dates separately from the selected event contracts', async () => {
+  const eventId = '8e1uQHd6GeXbcdDgLnii2ojp5dUiyzHERH2B6c1fTBAp';
+  const forecast = { ...market, state: 'open', category: 'weather', eventId };
+  const calls = [];
+  const cursor = 'event.offset+1';
+  const client = createWormPreviewClient({ fetchImpl: async (target, options) => {
+    const url = new URL(target, 'https://pronos.example');
+    const query = Object.fromEntries(url.searchParams);
+    calls.push(query);
+    assert.equal(options.method, 'GET');
+    assert.equal(options.credentials, 'same-origin');
+    assert.equal(options.cache, 'default');
+    return response(query.view === 'weather_events'
+      ? { markets: [forecast], nextCursor: cursor, hasMore: true }
+      : { eventId, markets: [forecast] });
+  } });
+
+  const page = await client.weatherEvents({ limit: 100, lang: 'es' });
+  await client.weatherEvents({ cursor: page.nextCursor, limit: 100, lang: 'es' });
+  assert.deepEqual(await client.weatherEvent(eventId, { lang: 'es' }), [forecast]);
+  assert.deepEqual(calls, [
+    { view: 'weather_events', limit: '100', lang: 'es' },
+    { view: 'weather_events', limit: '100', cursor, lang: 'es' },
+    { view: 'weather_event', eventId, lang: 'es' },
+  ]);
+});
+
+test('weather event detail refuses incomplete or unrelated contracts', async () => {
+  const eventId = '8e1uQHd6GeXbcdDgLnii2ojp5dUiyzHERH2B6c1fTBAp';
+  const forecast = { ...market, state: 'open', category: 'weather', eventId };
+  for (const result of [
+    { eventId: marketId, markets: [] },
+    { eventId, markets: [{ ...forecast, eventId: marketId }] },
+    { eventId, markets: [{ ...forecast, state: 'closed' }] },
+    { eventId, markets: [{ ...forecast, category: 'sports' }] },
+    { eventId, markets: [forecast, forecast] },
+  ]) {
+    const client = createWormPreviewClient({ fetchImpl: async () => response(result) });
+    await assert.rejects(client.weatherEvent(eventId), /no corresponden al evento seleccionado/);
+  }
+});
+
 test('the selected outcome and requested ticket must match the trade response', async () => {
   const input = { marketId, outcome: 'yes', side: 'buy', mxnAmount: 100 };
   for (const changed of [{ outcome: 'no' }, { side: 'sell' }, { mxnAmount: 300 }, { executable: true }]) {

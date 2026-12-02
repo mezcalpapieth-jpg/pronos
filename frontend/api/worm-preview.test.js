@@ -20,7 +20,7 @@ async function request(handler, query, method = 'GET') {
 
 test('Worm has an independent read-only gate and validates before reading providers', async () => {
   const never = () => assert.fail('Unexpected provider lookup');
-  const deps = { markets: never, history: never, book: never, trade: never, funding: never };
+  const deps = { markets: never, weatherEvents: never, weatherEvent: never, history: never, book: never, trade: never, funding: never };
   const disabled = createWormPreviewHandler({ ...deps, env: { MXN_CHECKOUT_ENABLED: 'true' } });
   assert.equal((await request(disabled, 'view=markets')).body.error, 'worm_preview_disabled');
   const handler = createWormPreviewHandler({ ...deps, env: ENABLED });
@@ -32,6 +32,10 @@ test('Worm has an independent read-only gate and validates before reading provid
     'view=markets&lang=fr', 'view=markets&lang=es&lang=en',
     'view=markets&category=crypto&sport=soccer', 'view=markets&category=sports&league=nfl',
     'view=markets&cursor=a&cursor=b',
+    'view=weather_events&limit=101', 'view=weather_events&cursor=', 'view=weather_events&cursor=a&cursor=b',
+    'view=weather_events&category=sports', 'view=weather_events&sort=trending', 'view=weather_events&lang=pt',
+    'view=weather_event', 'view=weather_event&eventId=../markets',
+    `view=weather_event&eventId=${ID}&eventId=${ID}`, `view=weather_event&eventId=${ID}&limit=2`,
     'view=book&marketId=bad&outcome=yes',
     `view=history&marketId=${ID}&lang=es`,
     `view=history&marketId=${ID}&range=31d`,
@@ -46,6 +50,70 @@ test('Worm has an independent read-only gate and validates before reading provid
   ]) {
     assert.equal((await request(handler, invalid)).code, 400);
   }
+});
+
+test('weather event browsing keeps the upstream cursor and returns bounded open samples per event', async () => {
+  const calls = [];
+  const makeMarket = (suffix, state = 'open', category = 'weather') => ({
+    condition_id: ID.slice(0, -1) + suffix, title: '25°C or higher', description: 'MMMX station observations',
+    state, category, outcomes: [{ is_yes: true, text: 'Yes' }, { is_yes: false, text: 'No' }],
+  });
+  const weather = {
+    condition_id: ID, title: 'Highest temperature in Mexico City on December 4?',
+    category: 'weather', logo: 'https://example.test/airport.png',
+    markets: [makeMarket('1', 'resolved'), makeMarket('2', 'open', 'sports'), makeMarket('3'), makeMarket('4'), makeMarket('5')],
+  };
+  const cursor = 'opaque.Token+/=?&';
+  const handler = createWormPreviewHandler({ env: ENABLED, fetchImpl: async (target, options) => {
+    const url = new URL(target);
+    calls.push(url);
+    assert.equal(url.origin, 'https://api.worm.wtf');
+    assert.equal(options.method ?? 'GET', 'GET');
+    assert.equal(options.credentials, 'omit');
+    // Live 100-event responses can exceed the generic public JSON limit.
+    const payload = url.pathname === '/events/'
+      ? JSON.stringify({ data: [weather, { ...weather, category: 'sports' }], meta: { next_cursor: cursor }, error: null }) + ' '.repeat(1_048_576)
+      : JSON.stringify({ data: weather, error: null });
+    return new Response(payload);
+  } });
+  const page = await request(handler, `view=weather_events&${new URLSearchParams({ limit: '2', cursor, lang: 'es' })}`);
+  assert.equal(page.code, 200);
+  assert.equal(calls[0].pathname, '/events/');
+  assert.deepEqual(Object.fromEntries(calls[0].searchParams), {
+    state: 'open', category: 'weather', limit: '2', sort: 'ending_soon', cursor,
+  });
+  assert.equal(page.body.data.nextCursor, cursor);
+  assert.equal(page.body.data.hasMore, true);
+  assert.equal(page.body.data.pageSize, 2);
+  assert.equal(page.body.data.readOnly, true);
+  assert.equal(page.body.policy.tradingEnabled, false);
+  assert.match(page.headers['Vercel-CDN-Cache-Control'], /s-maxage=30/);
+  assert.deepEqual(page.body.data.markets.map(row => row.id), [makeMarket('3').condition_id, makeMarket('4').condition_id]);
+  for (const row of page.body.data.markets) {
+    assert.equal(row.eventId, ID);
+    assert.equal(row.eventTitle, weather.title);
+    assert.equal(row.eventLogo, weather.logo);
+    assert.equal(row.description, 'MMMX station observations');
+    assert.equal(row.translations.es.title, '25°C o más');
+  }
+  const detail = await request(handler, `view=weather_event&eventId=${ID}`);
+  assert.equal(detail.code, 200);
+  assert.equal(calls[1].pathname, `/events/${ID}/`);
+  assert.equal(calls[1].search, '');
+  assert.equal(detail.body.data.eventId, ID);
+  assert.deepEqual(detail.body.data.markets.map(row => row.id), ['3', '4', '5'].map(suffix => makeMarket(suffix).condition_id));
+  assert.match(detail.headers['Vercel-CDN-Cache-Control'], /s-maxage=30/);
+});
+
+test('weather event detail rejects a mismatched provider identity', async () => {
+  const handler = createWormPreviewHandler({ env: ENABLED, fetchImpl: async () => Response.json({
+    data: { condition_id: ID.slice(0, -1) + '1', category: 'weather', markets: [] },
+    error: null,
+  }) });
+  const detail = await request(handler, `view=weather_event&eventId=${ID}`);
+  assert.equal(detail.code, 502);
+  assert.equal(detail.body.error, 'upstream_unavailable');
+  assert.equal(detail.headers['Cache-Control'], 'no-store');
 });
 
 test('catalog accepts bounded optional filters, preserves opaque cursor, and retains public caching', async () => {

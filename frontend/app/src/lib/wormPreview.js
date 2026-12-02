@@ -24,6 +24,18 @@ const CATEGORIES = new Set(['politics', 'sports', 'crypto', 'wtf', 'tech', 'fina
 const CATALOG_SORTS = new Set(['trending', 'ending_soon']);
 const sportSlug = value => typeof value === 'string' && /^[a-z0-9][a-z0-9._-]{0,63}$/.test(value);
 const validCursor = value => typeof value === 'string' && value.length <= 2000 && /^[\x21-\x7e]+$/.test(value);
+const PUBLIC_READS = ['markets', 'market', 'history', 'weather_events', 'weather_event'];
+
+function validMarketPage(result, maximum) {
+  return Array.isArray(result.markets) && result.markets.length <= maximum && result.markets.every(validMarket)
+    && (result.nextCursor == null || validCursor(result.nextCursor))
+    && (result.hasMore == null || result.hasMore === (result.nextCursor != null))
+    && new Set(result.markets.map(market => market.id)).size === result.markets.length;
+}
+
+function validWeatherEventMarket(market) {
+  return market.category === 'weather' && market.state === 'open' && marketId(market.eventId);
+}
 
 export function wormQuoteExpired(expiresAt, now = Date.now()) {
   return !Number.isFinite(Date.parse(expiresAt)) || Date.parse(expiresAt) <= now;
@@ -36,7 +48,7 @@ export function createWormPreviewClient({ fetchImpl = globalThis.fetch, timeoutM
     const abort = () => controller.abort();
     signal?.addEventListener('abort', abort, { once: true });
     const timeout = setTimeout(abort, timeoutMs);
-    const publicRead = ['markets', 'market', 'history'].includes(parameters.view);
+    const publicRead = PUBLIC_READS.includes(parameters.view);
     try {
       const response = await fetchImpl(`${ENDPOINT}?${new URLSearchParams(parameters)}`, {
         // Vercel Preview protects the page and the same-origin API with a session cookie.
@@ -82,13 +94,30 @@ export function createWormPreviewClient({ fetchImpl = globalThis.fetch, timeoutM
       const result = await request({ view: 'markets', limit, ...(cursor ? { cursor } : {}),
         ...(category ? { category } : {}), ...(phrase ? { q: phrase } : {}), ...(sort ? { sort } : {}),
         ...(sport ? { sport } : {}), ...(league ? { league } : {}), ...(lang === 'es' ? { lang } : {}) }, signal);
-      if (!Array.isArray(result.markets) || result.markets.length > limit || !result.markets.every(validMarket)
-        || (result.nextCursor != null && !validCursor(result.nextCursor))
-        || (result.hasMore != null && result.hasMore !== (result.nextCursor != null))
-        || new Set(result.markets.map(market => market.id)).size !== result.markets.length) {
+      if (!validMarketPage(result, limit)) {
         throw new Error('La lista de mercados está incompleta. Actualiza la consulta.');
       }
       return result;
+    },
+    async weatherEvents({ signal, cursor = null, limit = 100, lang = 'en' } = {}) {
+      if (!Number.isInteger(limit) || limit < 1 || limit > 100 || (cursor != null && !validCursor(cursor))) {
+        throw new Error('Revisa la página de eventos de clima.');
+      }
+      const result = await request({ view: 'weather_events', limit, ...(cursor ? { cursor } : {}),
+        ...(lang === 'es' ? { lang } : {}) }, signal);
+      if (!validMarketPage(result, limit * 2) || !result.markets.every(validWeatherEventMarket)) {
+        throw new Error('La lista de eventos de clima está incompleta. Actualiza la consulta.');
+      }
+      return result;
+    },
+    async weatherEvent(eventId, { signal, lang = 'en' } = {}) {
+      if (!marketId(eventId)) throw new Error('Selecciona un evento de clima.');
+      const result = await request({ view: 'weather_event', eventId, ...(lang === 'es' ? { lang } : {}) }, signal);
+      if (result.eventId !== eventId || !validMarketPage(result, Infinity)
+        || !result.markets.every(market => validWeatherEventMarket(market) && market.eventId === eventId)) {
+        throw new Error('Los mercados recibidos no corresponden al evento seleccionado.');
+      }
+      return result.markets;
     },
     async market(id, { signal, lang = 'en' } = {}) {
       if (!marketId(id)) throw new Error('Selecciona un mercado de la lista.');

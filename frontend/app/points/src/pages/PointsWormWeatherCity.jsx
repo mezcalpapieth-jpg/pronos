@@ -1,8 +1,8 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useLang } from '@app/lib/i18n.js';
 import { wormMarketPath } from '@app/lib/wormRoutes.js';
-import { useWormCatalog } from '../lib/useWormCatalog.js';
+import { useWormCatalog, wormClient } from '../lib/useWormCatalog.js';
 import { localizeWormMarket, toWormPronosCard } from '../lib/wormDiscovery.js';
 import {
   getWormWeatherCity,
@@ -14,37 +14,47 @@ import {
 import './PointsExternalMarkets.css';
 import './PointsWormWeatherCity.css';
 
+function cityContracts(markets, slug, lang) {
+  const contracts = [];
+  let cityName = '';
+  for (const raw of markets) {
+    const card = toWormPronosCard(raw, { lang });
+    const city = getWormWeatherCity(card, lang);
+    if (city?.slug !== slug) continue;
+    cityName = city.name;
+    const localized = localizeWormMarket(raw, lang);
+    contracts.push({
+      ...card,
+      eventLogo: raw.eventLogo,
+      contractTitle: localized.title,
+      eventLabel: localized.eventTitle,
+    });
+  }
+  return { cityName, contracts };
+}
+
 function WeatherCity({ slug }) {
   const lang = useLang();
   const en = lang === 'en';
   const location = useLocation();
   const [params, setParams] = useSearchParams();
   const lookup = useRef({ key: '', requests: 0 });
+  const [detail, setDetail] = useState(null);
+  const [retryDetail, setRetryDetail] = useState(0);
   const back = location.state?.from;
   const from = typeof back === 'string' && /^\/(?![\/\\])/.test(back) ? back : '/c/weather';
-  const catalog = useWormCatalog({ category: 'weather', sort: 'ending_soon', limit: 100, lang });
+  const events = useWormCatalog({ weatherEvents: true, limit: 100, lang });
+  const eventMatches = useMemo(() => cityContracts(events.markets, slug, lang), [events.markets, slug, lang]);
+  // The markets catalog also contains standalone contracts without Worm events.
+  const useMarketCatalog = !events.pending && !eventMatches.cityName;
+  const markets = useWormCatalog({ category: 'weather', sort: 'ending_soon', limit: 100, lang, enabled: useMarketCatalog });
+  const catalog = useMarketCatalog ? markets : events;
+  const { cityName, contracts } = useMemo(() => useMarketCatalog
+    ? cityContracts(markets.markets, slug, lang) : eventMatches, [markets.markets, slug, lang, eventMatches, useMarketCatalog]);
+  const days = useMemo(() => groupWormWeatherDays(contracts), [contracts]);
   const priceFormat = useMemo(() => new Intl.NumberFormat(lang, {
     style: 'percent', maximumFractionDigits: 1,
   }), [lang]);
-  const { cityName, days } = useMemo(() => {
-    const contracts = [];
-    let cityName = '';
-    for (const raw of catalog.markets) {
-      const card = toWormPronosCard(raw, { lang });
-      const city = getWormWeatherCity(card, lang);
-      if (city?.slug !== slug) continue;
-      cityName = city.name;
-      const localized = localizeWormMarket(raw, lang);
-      contracts.push({
-        ...card,
-        endAt: raw.endAt,
-        eventLogo: raw.eventLogo,
-        contractTitle: localized.title,
-        eventLabel: localized.eventTitle,
-      });
-    }
-    return { cityName, days: groupWormWeatherDays(contracts) };
-  }, [catalog.markets, lang, slug]);
 
   const requestedDay = params.get('day');
   const requestedEvent = params.get('event');
@@ -52,9 +62,27 @@ function WeatherCity({ slug }) {
   const selectedDay = requestedDay ? matchedDay : initialWormWeatherDay(days);
   const matchedEvent = selectedDay?.events.find(event => event.id === requestedEvent);
   const selectedEvent = requestedEvent ? matchedEvent : selectedDay?.events[0];
-  const lookupKey = [lang, requestedDay, requestedEvent].join('/');
+  const lookupKey = [lang, useMarketCatalog, requestedDay, requestedEvent].join('/');
   const missingSelection = Boolean((requestedDay && !matchedDay) || (requestedEvent && !matchedEvent));
   const { loadMore, nextCursor, pending, error } = catalog;
+
+  const eventId = useMarketCatalog ? null : selectedEvent?.id;
+  const detailKey = JSON.stringify([eventId, lang, retryDetail]);
+  useEffect(() => {
+    if (!eventId) return;
+    const controller = new AbortController();
+    wormClient.weatherEvent(eventId, { lang, signal: controller.signal }).then(rows => {
+      if (!controller.signal.aborted) {
+        setDetail({ key: detailKey, contracts: cityContracts(rows, slug, lang).contracts });
+      }
+    }).catch(error => {
+      if (!controller.signal.aborted) setDetail({ key: detailKey, error: error.message });
+    });
+    return () => controller.abort();
+  }, [detailKey, eventId, lang, slug]);
+
+  const selectedDetail = detail?.key === detailKey ? detail : null;
+  const shownContracts = useMarketCatalog ? selectedEvent?.markets : selectedDetail?.contracts;
 
   useEffect(() => {
     if (lookup.current.key !== lookupKey) lookup.current = { key: lookupKey, requests: 0 };
@@ -68,6 +96,7 @@ function WeatherCity({ slug }) {
       const next = new URLSearchParams(previous);
       next.set(key, value);
       if (key === 'day') next.delete('event');
+      if (key === 'event') next.set('day', selectedDay.id);
       return next;
     }, { replace: true, state: location.state });
   }
@@ -117,8 +146,22 @@ function WeatherCity({ slug }) {
           {selectedDay.events.length === 1 && selectedEvent.title && (
             <h2 className="worm-weather-event-title">{selectedEvent.title}</h2>
           )}
-          <ul className="worm-weather-contract-list" aria-label={en ? 'Markets' : 'Mercados'}>
-            {selectedEvent.markets.map(market => (
+          {eventId && !selectedDetail && (
+            <p className="external-empty" role="status">{en ? 'Loading markets…' : 'Cargando mercados…'}</p>
+          )}
+          {selectedDetail?.error && (
+            <>
+              <p className="external-empty" role="alert">{selectedDetail.error}</p>
+              <button type="button" className="filter-btn" onClick={() => setRetryDetail(value => value + 1)}>
+                {en ? 'Retry' : 'Reintentar'}
+              </button>
+            </>
+          )}
+          {shownContracts?.length === 0 && (
+            <p className="external-empty">{en ? 'This event has no open markets.' : 'Este evento no tiene mercados abiertos.'}</p>
+          )}
+          {shownContracts?.length > 0 && <ul className="worm-weather-contract-list" aria-label={en ? 'Markets' : 'Mercados'}>
+            {shownContracts.map(market => (
               <li key={market.id}>
                 <Link
                   to={wormMarketPath(market.id)}
@@ -134,7 +177,7 @@ function WeatherCity({ slug }) {
                 </Link>
               </li>
             ))}
-          </ul>
+          </ul>}
         </>
       )}
       {(catalog.nextCursor || catalog.error) && (

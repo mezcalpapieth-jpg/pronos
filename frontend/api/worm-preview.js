@@ -1,7 +1,10 @@
 import { applyCors } from './_lib/cors.js';
 import { checkoutData } from './_lib/mxn-checkout-data.js';
 import { checkoutError, FEE_CAP_BPS, FX_TTL_MS, TICKETS_MXN, units } from './_lib/mxn-checkout-quote.js';
-import { getWormBook, getWormHistory, getWormMarket, getWormMarkets, getWormTradeEstimate, WORM_HISTORY_WINDOWS, wormCatalogParameters } from './_lib/worm-public.js';
+import {
+  getWormBook, getWormHistory, getWormMarket, getWormMarkets, getWormTradeEstimate, getWormWeatherEvent,
+  getWormWeatherEvents, WORM_HISTORY_WINDOWS, wormCatalogParameters,
+} from './_lib/worm-public.js';
 import { getWormFundingOptions } from './_lib/worm-funding.js';
 import { createWormTranslator } from './_lib/worm-translation.js';
 import { readSession } from './_lib/session.js';
@@ -14,22 +17,28 @@ const POLICY = Object.freeze({
 const KEYS = {
   markets: ['view'],
   market: ['view', 'marketId'],
+  weather_events: ['view'],
+  weather_event: ['view', 'eventId'],
   history: ['view', 'marketId'],
   book: ['view', 'marketId', 'outcome'],
   trade: ['view', 'marketId', 'outcome', 'side', 'mxnAmount'],
   funding: ['view', 'direction', 'mxnAmount'],
 };
 const AMOUNTS = TICKETS_MXN.map(String);
-const CATALOG_CACHE_SECONDS = { markets: 30, market: 30, history: 120 };
+const CATALOG_CACHE_SECONDS = { markets: 30, market: 30, weather_events: 30, weather_event: 30, history: 120 };
 const UNIT = 1_000_000n;
 
 function readQuery(req) {
   const search = new URL(req.url || '/', 'http://localhost').searchParams;
   const query = req.query ?? Object.fromEntries(search);
   const keys = Object.hasOwn(KEYS, query.view) && [...KEYS[query.view]];
-  if ((query.view === 'markets' || query.view === 'market') && Object.hasOwn(query, 'lang')) keys.push('lang');
+  if (['markets', 'market', 'weather_events', 'weather_event'].includes(query.view)
+    && Object.hasOwn(query, 'lang')) keys.push('lang');
   if (query.view === 'markets') {
     for (const key of ['limit', 'cursor', 'category', 'q', 'sort', 'sport', 'league']) if (Object.hasOwn(query, key)) keys.push(key);
+  }
+  if (query.view === 'weather_events') {
+    for (const key of ['limit', 'cursor']) if (Object.hasOwn(query, key)) keys.push(key);
   }
   if (query.view === 'funding' && Object.hasOwn(query, 'usdcAmount')) keys.push('usdcAmount');
   if (query.view === 'history' && Object.hasOwn(query, 'range')) keys.push('range');
@@ -38,8 +47,9 @@ function readQuery(req) {
     || keys.some(key => !Object.hasOwn(query, key) || typeof query[key] !== 'string')) {
     throw checkoutError('invalid_query');
   }
-  const { marketId, outcome, side, direction, mxnAmount, usdcAmount, lang, range, depth } = query;
+  const { marketId, eventId, outcome, side, direction, mxnAmount, usdcAmount, lang, range, depth } = query;
   if ((marketId != null && !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(marketId))
+    || (eventId != null && !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(eventId))
     || (outcome != null && !['yes', 'no'].includes(outcome))
     || (side != null && !['buy', 'sell'].includes(side))
     || (lang != null && !['es', 'en'].includes(lang))
@@ -57,6 +67,11 @@ function readQuery(req) {
       category: query.category ?? null, q: query.q ?? null, sort: query.sort ?? null,
       sport: query.sport ?? null, league: query.league ?? null,
     }) };
+  }
+  if (query.view === 'weather_events') {
+    if (query.limit != null && !/^(?:[1-9]\d?|100)$/.test(query.limit)) throw checkoutError('invalid_query');
+    const { limit, cursor } = wormCatalogParameters({ limit: Number(query.limit ?? 100), cursor: query.cursor });
+    return { ...query, limit, cursor };
   }
   return query;
 }
@@ -103,6 +118,8 @@ export function createWormPreviewHandler({
   localizeMarkets = createWormTranslator({ env, fetchImpl, now }),
   markets = getWormMarkets,
   market = getWormMarket,
+  weatherEvents = getWormWeatherEvents,
+  weatherEvent = getWormWeatherEvent,
   history = getWormHistory,
   book = getWormBook,
   trade = getWormTradeEstimate,
@@ -121,16 +138,19 @@ export function createWormPreviewHandler({
       return res.status(405).json({ ok: false, error: 'read_only_preview' });
     }
     try {
-      const { view, marketId, outcome, side, direction, mxnAmount, usdcAmount, cursor, limit, category,
+      const { view, marketId, eventId, outcome, side, direction, mxnAmount, usdcAmount, cursor, limit, category,
         q, sort, lang, sport, league, range, depth } = readQuery(req);
       const ticket = Number(mxnAmount);
       let data;
       switch (view) {
         case 'markets':
           data = await markets({ fetchImpl, limit, cursor, category, q, sort, sport, league });
-          if (lang === 'es' && Array.isArray(data.markets)) {
-            data = { ...data, markets: await localizeMarkets(data.markets) };
-          }
+          break;
+        case 'weather_events':
+          data = await weatherEvents({ fetchImpl, limit, cursor });
+          break;
+        case 'weather_event':
+          data = await weatherEvent({ fetchImpl, eventId });
           break;
         case 'market':
           data = await market({ marketId, fetchImpl });
@@ -152,6 +172,9 @@ export function createWormPreviewHandler({
           data = await funding({ direction, mxnAmount: ticket, usdcAmount, fetchImpl, env, now, fx,
             allowMeldQuote: env.WORM_MELD_ENABLED === 'true' && Boolean(session(req, res)?.sub) });
           break;
+      }
+      if (lang === 'es' && ['markets', 'weather_events', 'weather_event'].includes(view) && Array.isArray(data.markets)) {
+        data = { ...data, markets: await localizeMarkets(data.markets) };
       }
       const ttl = Object.hasOwn(CATALOG_CACHE_SECONDS, view) ? CATALOG_CACHE_SECONDS[view] : null;
       if (ttl) {

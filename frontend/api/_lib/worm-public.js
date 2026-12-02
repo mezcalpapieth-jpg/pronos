@@ -88,6 +88,8 @@ function rules(value, depth = 0) {
 const CATALOG_CATEGORIES = new Set(['politics', 'sports', 'crypto', 'wtf', 'tech', 'finance', 'weather']);
 const CATALOG_SORTS = new Set(['trending', 'ending_soon']);
 const CATALOG_SPORT_SLUG = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+const EVENT_ID = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const WEATHER_EVENT_RESPONSE_BYTES = 4 * 1024 * 1024;
 
 function cursorToken(value, code = 'invalid_query') {
   if (value == null) return null;
@@ -192,11 +194,11 @@ function normalizedMarket(row) {
   };
 }
 
-async function get(path, query, fetchImpl) {
+async function get(path, query, fetchImpl, options) {
   if (typeof fetchImpl !== 'function') fail('worm_data_unavailable');
   const url = new URL(path, BASE);
   for (const [key, value] of Object.entries(query ?? {})) url.searchParams.set(key, String(value));
-  const envelope = await publicJson(fetchImpl, url.toString());
+  const envelope = await publicJson(fetchImpl, url.toString(), undefined, options);
   if (!object(envelope) || envelope.error != null || !Object.hasOwn(envelope, 'data')) fail('worm_upstream_error');
   return { data: envelope.data, meta: envelope.meta ?? {} };
 }
@@ -223,7 +225,7 @@ export async function getWormMarkets({ fetchImpl = globalThis.fetch, ...input } 
     }
     return market;
   });
-  if (new Set(markets.map(market => market.id)).size !== markets.length) fail('worm_invalid_data');
+  assertUniqueMarketIds(markets);
   const nextCursor = cursorToken(meta.next_cursor, 'worm_invalid_data');
   return { source: 'worm', readOnly: true, observedAt: new Date().toISOString(),
     markets, nextCursor, hasMore: nextCursor != null, pageSize: limit,
@@ -235,6 +237,48 @@ export async function getWormMarket({ marketId, fetchImpl = globalThis.fetch } =
   const { data } = await get(`/markets/${key}/`, null, fetchImpl);
   if (data?.condition_id !== key) fail('worm_invalid_data');
   return normalizedMarket(data);
+}
+
+function weatherEventMarkets(event, limit) {
+  if (!object(event)) fail('worm_invalid_data');
+  if (event.category !== 'weather') return [];
+  if (typeof event.condition_id !== 'string' || !EVENT_ID.test(event.condition_id) || !Array.isArray(event.markets)) {
+    fail('worm_invalid_data');
+  }
+  const parent = { condition_id: event.condition_id, title: text(event.title, 1000), logo: text(event.logo, 2000) };
+  const open = event.markets.filter(row => row?.state === 'open' && row.category === 'weather');
+  return open.slice(0, limit).map(row => {
+    if (row.event?.condition_id != null && row.event.condition_id !== parent.condition_id) fail('worm_invalid_data');
+    return normalizedMarket({ ...row, event: parent });
+  });
+}
+
+function assertUniqueMarketIds(markets) {
+  if (new Set(markets.map(market => market.id)).size !== markets.length) fail('worm_invalid_data');
+}
+
+export async function getWormWeatherEvents({ limit = 100, cursor = null, fetchImpl = globalThis.fetch } = {}) {
+  const parameters = wormCatalogParameters({ limit, cursor, category: 'weather', sort: 'ending_soon' });
+  const { data, meta } = await get('/events/', {
+    state: 'open', category: parameters.category, limit: parameters.limit, sort: parameters.sort,
+    ...(parameters.cursor ? { cursor: parameters.cursor } : {}),
+  }, fetchImpl, { maxBytes: WEATHER_EVENT_RESPONSE_BYTES });
+  if (!Array.isArray(data) || data.length > limit) fail('worm_invalid_data');
+  // The event catalog supplies only short samples of each event's contracts.
+  const markets = data.flatMap(event => weatherEventMarkets(event, 2));
+  assertUniqueMarketIds(markets);
+  const nextCursor = cursorToken(meta.next_cursor, 'worm_invalid_data');
+  return { source: 'worm', readOnly: true, observedAt: new Date().toISOString(),
+    markets, nextCursor, hasMore: nextCursor != null, pageSize: limit };
+}
+
+export async function getWormWeatherEvent({ eventId, fetchImpl = globalThis.fetch } = {}) {
+  if (typeof eventId !== 'string' || !EVENT_ID.test(eventId)) fail('invalid_query');
+  const { data } = await get(`/events/${eventId}/`, null, fetchImpl, { maxBytes: WEATHER_EVENT_RESPONSE_BYTES });
+  if (data?.condition_id !== eventId) fail('worm_invalid_data');
+  const markets = weatherEventMarkets(data);
+  assertUniqueMarketIds(markets);
+  return { source: 'worm', readOnly: true, observedAt: new Date().toISOString(), eventId, markets };
 }
 
 export async function getWormHistory({ marketId, range = '24h', fetchImpl = globalThis.fetch, now = Date.now } = {}) {

@@ -15,14 +15,14 @@ const FIELDS = [
 ];
 const MAX_RESPONSE = 1_048_576;
 
-export async function publicJson(fetchImpl, url, body) {
+export async function publicJson(fetchImpl, url, body, { maxBytes = MAX_RESPONSE } = {}) {
   const options = { redirect: 'error', credentials: 'omit', signal: AbortSignal.timeout(4500) };
   if (body) Object.assign(options, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });
   const response = await fetchImpl(url, options);
   if (!response.ok) throw checkoutError('market_data_unavailable');
-  if (Number(response.headers.get('content-length')) > MAX_RESPONSE || !response.body) {
+  if (Number(response.headers.get('content-length')) > maxBytes || !response.body) {
     throw checkoutError('market_data_unavailable');
   }
   const reader = response.body.getReader();
@@ -33,7 +33,7 @@ export async function publicJson(fetchImpl, url, body) {
     const { done, value } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > MAX_RESPONSE) {
+    if (size > maxBytes) {
       await reader.cancel();
       throw checkoutError('market_data_unavailable');
     }
