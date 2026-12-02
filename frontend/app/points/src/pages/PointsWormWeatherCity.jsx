@@ -95,7 +95,7 @@ function WeatherCity({ slug }) {
       {days.length > 0 && (
         <div className="worm-weather-selectors">
           <label>
-            <span>{en ? 'Date (Mexico City time)' : 'Fecha (hora de Ciudad de México)'}</span>
+            <span>{en ? 'Date' : 'Fecha'}</span>
             <select value={selectedDay?.id ?? ''} onChange={event => select('day', event.target.value)}>
               {!selectedDay && <option value="" disabled>{en ? 'Choose a date' : 'Elige una fecha'}</option>}
               {days.map(day => <option key={day.id} value={day.id}>{wormWeatherDayLabel(day, lang)}</option>)}

@@ -124,9 +124,9 @@ export function wormWeatherDayLabel(day, lang = 'es') {
   const date = new Intl.DateTimeFormat(en ? 'en-US' : 'es-MX', { dateStyle: 'medium', timeZone: TIME_ZONE })
     .format(new Date(day.day + 'T12:00:00Z'));
   const labels = {
-    close: en ? 'Closes' : 'Cierre',
+    close: en ? 'Closes (Mexico City time)' : 'Cierre (hora de Ciudad de México)',
     observation: en ? 'Observation date' : 'Fecha de observación',
-    resolution: en ? 'Expected resolution' : 'Resolución prevista',
+    resolution: en ? 'Expected resolution (Mexico City time)' : 'Resolución prevista (hora de Ciudad de México)',
   };
   const label = labels[day.kind];
   return `${date} · ${label}`;
