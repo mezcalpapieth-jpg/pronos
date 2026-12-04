@@ -36,6 +36,7 @@ import './points-browse.css';
 import { useCardLiveScore } from '../lib/useCardLiveScore.js';
 import { wormCardDateLabel } from '../lib/wormCardDate.js';
 import WormCardBook from './WormCardBook.jsx';
+import WormMarketArtwork from './WormMarketArtwork.jsx';
 
 const STAKE_PREVIEW = 100; // MXNP reference stake for the card payout preview
 
@@ -379,7 +380,7 @@ export default function PointsMarketCard({ market, userPosition, returnState }) 
           gap: cardScore ? 8 : 12,
           marginBottom: 8,
         }}>
-          <MarketThumbnail market={market} />
+          {isWorm ? <WormMarketArtwork market={market} lang={lang} /> : <MarketThumbnail market={market} />}
           <div style={{ minWidth: 0, flex: 1 }}>
             <p className="mock-card-title" style={{ margin: 0 }}>{marketTitle}</p>
             {market.seriesMeta?.subtitle && (

@@ -296,6 +296,9 @@ export function toWormPronosCard(market = {}, { lang = 'es' } = {}) {
     priceSource: lastTradePrice != null ? 'worm_last_trade' : probabilityYes != null ? 'worm_normalized_probability' : null,
     prices, // Never seed 50/50 or manufacture the other side of a stale trade.
     state: text(market.state, 64) || null, resolutionAt: text(market.resolutionAt, 64) || null,
-    logo: text(market.logo, 2000) || null, observedAt: text(market.observedAt, 64) || null,
+    logo: text(market.logo, 2000) || null,
+    eventLogo: text(market.eventLogo ?? market.event?.logo, 2000) || null,
+    eventThumbnail: text(market.eventThumbnail ?? market.event?.thumbnail_url, 2000) || null,
+    observedAt: text(market.observedAt, 64) || null,
   };
 }

@@ -9,6 +9,7 @@ import { wormClient } from '../lib/useWormCatalog.js';
 import { localizeWormMarket, toWormPronosCard, WORM_CATEGORIES } from '../lib/wormDiscovery.js';
 import '@app/pages/WormPreviewPage.css';
 import './PointsExternalMarkets.css';
+import { WormSoccerMarketTeams } from '../components/WormSoccerRows.jsx';
 import './PointsWormMarket.css';
 
 function outcomeLabel(market, outcome, lang) {
@@ -32,7 +33,8 @@ function MarketChart({ id, market, lang }) {
   const active = result?.range === range ? result : null;
   const history = active?.history;
   const series = history?.series.filter(line => line.data.length > 0).map(line => ({
-    ...line, label: outcomeLabel(market, line.key, lang), color: line.key === 'yes' ? 'var(--yes)' : 'var(--no)',
+    ...line, label: outcomeLabel(market, line.key, lang), color: line.key === 'yes' ? 'var(--yes)' : 'var(--red)',
+    strokeDasharray: line.key === 'no' ? '5 3' : undefined,
   }));
   return (
     <section className="external-panel worm-chart" aria-labelledby="worm-chart-heading" aria-busy={!active}>
@@ -54,7 +56,7 @@ function MarketChart({ id, market, lang }) {
             maxGapSeconds={WORM_HISTORY_RANGES[range].intervalSeconds}
           />
           {series.some(line => line.derived) && <p className="external-panel-note">
-            {en ? 'Worm derives the NO history from the YES price.' : 'Worm deriva el historial de No del precio de Sí.'}
+            {en ? 'The No series is calculated as 100% minus the Yes price.' : 'La serie de «No» se calcula como 100% menos el precio de «Sí».'}
           </p>}
         </>
       ) : (
@@ -278,6 +280,7 @@ function WormMarketDetail({ id, lang }) {
           <p className="external-original-title">
             {card.categoryLabel}{geo && ` · ${geo.approximate ? '≈ ' : ''}${geo.name}`}
           </p>
+          {parent && card.category === 'deportes' && <WormSoccerMarketTeams eventId={card.eventId} lang={lang} />}
           {parent && !backToEvent && <Link className="external-market-back worm-detail-parent" to={parent}>
             {en ? 'View all event markets' : 'Ver mercados del evento'} →
           </Link>}

@@ -172,7 +172,7 @@ const SOCCER_TEAMS = [
   ['america', 'América', 'Liga MX', 'México', ['America', 'Club América', 'Club America'], { espnTeamId: 227 }],
   ['atlas', 'Atlas', 'Liga MX', 'México', ['Atlas FC'], { espnTeamId: 216 }],
   ['atletico-san-luis', 'Atlético San Luis', 'Liga MX', 'México', ['Atletico San Luis', 'Atlético de San Luis'], { espnTeamId: 15720 }],
-  ['cruz-azul', 'Cruz Azul', 'Liga MX', 'México', ['Cruz Azul FC'], { espnTeamId: 218 }],
+  ['cruz-azul', 'Cruz Azul', 'Liga MX', 'México', ['Cruz Azul FC', 'CF Cruz Azul'], { espnTeamId: 218 }],
   ['guadalajara', 'Guadalajara', 'Liga MX', 'México', ['Chivas', 'Chivas Guadalajara', 'CD Guadalajara'], { espnTeamId: 219 }],
   ['juarez', 'Juárez', 'Liga MX', 'México', ['Juarez', 'FC Juárez', 'FC Juarez'], { espnTeamId: 17851 }],
   ['leon', 'León', 'Liga MX', 'México', ['Leon', 'Club León', 'Club Leon'], { espnTeamId: 228 }],
@@ -186,7 +186,7 @@ const SOCCER_TEAMS = [
   ['santos-laguna', 'Santos Laguna', 'Liga MX', 'México', ['Santos'], { espnTeamId: 225 }],
   ['tigres-uanl', 'Tigres UANL', 'Liga MX', 'México', ['Tigres', 'UANL'], { espnTeamId: 232 }],
   ['tijuana', 'Tijuana', 'Liga MX', 'México', ['Club Tijuana', 'Xolos'], { espnTeamId: 10125 }],
-  ['toluca', 'Toluca', 'Liga MX', 'México', ['Deportivo Toluca'], { espnTeamId: 223 }],
+  ['toluca', 'Toluca', 'Liga MX', 'México', ['Deportivo Toluca', 'Deportivo Toluca FC'], { espnTeamId: 223 }],
 
   // MLS
   ['atlanta-united-fc', 'Atlanta United FC', 'MLS', 'Estados Unidos', ['Atlanta United', 'ATL UTD']],

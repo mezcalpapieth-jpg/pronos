@@ -15,7 +15,7 @@ import { priceDomain } from './Sparkline.jsx';
  * - Series with no history yet render as a dim flat line at their
  *   current price instead of vanishing
  *
- * @param {{key?:string,label:string,color:string,data:{t:number,p:number}[],targetPct:number}[]} series
+ * @param {{key?:string,label:string,color:string,data:{t:number,p:number}[],targetPct:number,strokeDasharray?:string}[]} series
  * @param {{t:number,count?:number,volume?:number,buyVolume?:number,sellVolume?:number}[][]} activity
  *        One activity array per series; merged into a single band.
  * @param {{t:number,seriesKey?:string,outcomeIndex?:number,label:string}[]} annotations
@@ -145,6 +145,7 @@ export default function MultiSparkline({
       key: s?.key ?? `s${i}`,
       label: s?.label ?? '',
       color: s?.color || 'var(--yes)',
+      strokeDasharray: s?.strokeDasharray,
       points,
       target,
       hasHistory: points.length > 0,
@@ -531,10 +532,12 @@ export default function MultiSparkline({
           {drawn.map(({ line, d }) => (
             <path
               key={`line-${line.key}`}
+              data-series={line.key}
               d={d}
               fill="none"
               stroke={line.color}
               strokeWidth={strokeWidth}
+              strokeDasharray={line.strokeDasharray}
               strokeLinecap="round"
               strokeLinejoin="round"
               vectorEffect="non-scaling-stroke"

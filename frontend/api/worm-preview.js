@@ -2,10 +2,11 @@ import { applyCors } from './_lib/cors.js';
 import { checkoutData } from './_lib/mxn-checkout-data.js';
 import { checkoutError, FEE_CAP_BPS, FX_TTL_MS, TICKETS_MXN, units } from './_lib/mxn-checkout-quote.js';
 import {
-  getWormBook, getWormEvent, getWormHistory, getWormMarket, getWormMarkets, getWormSportsEvent, getWormSportsEvents, getWormTradeEstimate, getWormWeatherEvent,
+  getWormBook, getWormEvent, getWormHistory, getWormMarket, getWormMarkets, getWormSoccerCard, getWormSportsEvent, getWormSportsEvents, getWormTradeEstimate, getWormWeatherEvent,
   getWormWeatherEvents, wormCatalogParameters,
 } from './_lib/worm-public.js';
 import { getWormFundingOptions } from './_lib/worm-funding.js';
+import { getWormSportsCatalog } from './_lib/worm-sports-catalog.js';
 import { createWormTranslator } from './_lib/worm-translation.js';
 import { WORM_HISTORY_RANGES } from '../shared/worm-history.js';
 import { WORM_CARD_BOOK_BATCH_SIZE } from '../shared/worm-card-books.js';
@@ -25,6 +26,8 @@ const KEYS = {
   event: ['view', 'eventId'],
   weather_events: ['view'],
   weather_event: ['view', 'eventId'],
+  sports_catalog: ['view'],
+  soccer_card: ['view', 'eventId'],
   sports_events: ['view', 'sport'],
   sports_event: ['view', 'eventId'],
   history: ['view', 'marketId'],
@@ -41,6 +44,8 @@ const MARKET_LIST_VIEWS = ['markets', 'event', 'weather_events', 'weather_event'
 const CATALOG_CACHE_SECONDS = Object.fromEntries([
   ...[...MARKET_LIST_VIEWS, 'market'].map(view => [view, 30]),
   ['history', 120],
+  ['sports_catalog', 300],
+  ['soccer_card', 30],
 ]);
 const UNIT = 1_000_000n;
 
@@ -51,7 +56,9 @@ function readQuery(req) {
   if ((query.view === 'market' || MARKET_LIST_VIEWS.includes(query.view))
     && Object.hasOwn(query, 'lang')) keys.push('lang');
   if (query.view === 'markets') {
-    for (const key of ['limit', 'cursor', 'category', 'q', 'sort', 'sport', 'league']) if (Object.hasOwn(query, key)) keys.push(key);
+    for (const key of ['limit', 'cursor', 'category', 'q', 'sort', 'sport', 'league', 'tag', 'resolutionAfter']) {
+      if (Object.hasOwn(query, key)) keys.push(key);
+    }
   }
   if (query.view === 'weather_events') {
     for (const key of ['limit', 'cursor']) if (Object.hasOwn(query, key)) keys.push(key);
@@ -91,10 +98,12 @@ function readQuery(req) {
   }
   if (query.view === 'markets') {
     if (query.limit != null && !/^(?:[1-9]\d?|100)$/.test(query.limit)) throw checkoutError('invalid_query');
+    if (query.resolutionAfter != null && !/^[1-9]\d{0,11}$/.test(query.resolutionAfter)) throw checkoutError('invalid_query');
     return { ...query, ...wormCatalogParameters({
       ...(query.limit != null ? { limit: Number(query.limit) } : {}), cursor: query.cursor ?? null,
       category: query.category ?? null, q: query.q ?? null, sort: query.sort ?? null,
       sport: query.sport ?? null, league: query.league ?? null,
+      tag: query.tag, resolutionAfter: query.resolutionAfter == null ? null : Number(query.resolutionAfter),
     }) };
   }
   if (query.view === 'weather_events' || query.view === 'sports_events') {
@@ -154,6 +163,8 @@ export function createWormPreviewHandler({
   event = getWormEvent,
   weatherEvents = getWormWeatherEvents,
   weatherEvent = getWormWeatherEvent,
+  sportsCatalog = getWormSportsCatalog,
+  soccerCard = getWormSoccerCard,
   sportsEvents = getWormSportsEvents,
   sportsEvent = getWormSportsEvent,
   history = getWormHistory,
@@ -178,12 +189,13 @@ export function createWormPreviewHandler({
     }
     try {
       const { view, marketId, marketIds, eventId, outcome, side, direction, mxnAmount, usdcAmount, cursor, limit, category,
-        q, sort, lang, sport, league, range, depth, live, only } = readQuery(req);
+        q, sort, lang, sport, league, tag, resolutionAfter, range, depth, live, only } = readQuery(req);
       const ticket = Number(mxnAmount);
       let data;
       switch (view) {
         case 'markets':
-          data = await markets({ fetchImpl, limit, cursor, category, q, sort, sport, league });
+          data = await markets({ fetchImpl, limit, cursor, category, q, sort, sport, league,
+            ...(tag ? { tag } : {}), ...(resolutionAfter != null ? { resolutionAfter } : {}) });
           break;
         case 'event':
           data = await event({ fetchImpl, eventId });
@@ -193,6 +205,12 @@ export function createWormPreviewHandler({
           break;
         case 'weather_event':
           data = await weatherEvent({ fetchImpl, eventId });
+          break;
+        case 'sports_catalog':
+          data = await sportsCatalog({ fetchImpl });
+          break;
+        case 'soccer_card':
+          data = await soccerCard({ eventId, fetchImpl, now });
           break;
         case 'sports_events':
           data = await sportsEvents({ fetchImpl, limit, cursor, sport, league, sort });

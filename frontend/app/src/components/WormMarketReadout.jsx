@@ -59,7 +59,7 @@ export function MarketHistory({ client, market, lang = 'es' }) {
       {open && series?.[0]?.data.length > 0 && (
         <MultiSparkline height={195} domainMin={0} domainMax={100} showActivity={false}
           series={series.map(line => ({ ...line, label: market.outcomes.find(outcome => outcome.is_yes === (line.key === 'yes'))?.text,
-            color: line.key === 'yes' ? 'var(--yes)' : 'var(--no)' }))} />
+            color: line.key === 'yes' ? 'var(--yes)' : 'var(--red)', strokeDasharray: line.key === 'no' ? '5 3' : undefined }))} />
       )}
     </details>
   );

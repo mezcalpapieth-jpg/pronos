@@ -4,10 +4,12 @@ import { useLang } from '@app/lib/i18n.js';
 import { validWormEventId, wormMarketPath } from '@app/lib/wormRoutes.js';
 import { odds } from '@app/components/WormMarketReadout.jsx';
 import WormCardBook from '../components/WormCardBook.jsx';
+import WormSoccerRows from '../components/WormSoccerRows.jsx';
 import { wormClient } from '../lib/useWormCatalog.js';
 import { classifyWormMarket, localizeWormMarket } from '../lib/wormDiscovery.js';
 import { wormCardDateLabel } from '../lib/wormCardDate.js';
 import { formatWormEventDate, wormEventSchedule } from '../lib/wormEvents.js';
+import { wormSoccerMatchRows } from '../lib/wormSoccerMatch.js';
 import './PointsExternalMarkets.css';
 import './PointsWormEvent.css';
 
@@ -103,9 +105,10 @@ function WormEventDetail({ eventId }) {
     ? event?.localizedTitle || event?.markets.find(market => market.translations?.es?.eventTitle)?.translations.es.eventTitle || event?.title
     : event?.title;
   const markets = event?.markets ?? [];
-  // Worm's three-way match opens with home, draw, away. Keep provider order for the full list.
-  const collapsedMatch = sports && kickoff && markets.length > 3 && /^draw$/i.test(markets[1].title);
-  const visibleMarkets = collapsedMatch && !expanded ? markets.slice(0, 3) : markets;
+  const primaryRows = wormSoccerMatchRows(event?.matchOutcomes);
+  const primaryIds = new Set(primaryRows.map(row => row.marketId));
+  const otherMarkets = markets.filter(market => !primaryIds.has(market.id));
+  const canExpand = primaryRows.length > 0 && otherMarkets.length > 0;
 
   return (
     <main className="external-markets external-market-detail worm-event-page" data-worm-event={eventId}>
@@ -138,14 +141,19 @@ function WormEventDetail({ eventId }) {
       )}
       {event?.markets.length > 0 && (
         <>
-          <ul id="worm-event-contracts" className="worm-event-contracts" aria-label={en ? 'Markets in this event' : 'Mercados de este evento'}>
-            {visibleMarkets.map(market => <EventContract key={market.id} market={market} lang={lang} returnState={returnState} />)}
-          </ul>
-          {collapsedMatch && <button type="button" className="filter-btn worm-event-more" aria-expanded={expanded}
+          {primaryRows.length > 0 && <WormSoccerRows rows={primaryRows} lang={lang} league={event.league}
+            eventLogo={event.logo} returnState={returnState} />}
+          {canExpand && <button type="button" className="filter-btn worm-event-more" aria-expanded={expanded}
             aria-controls="worm-event-contracts" onClick={() => setExpanded(value => !value)}>
             {expanded ? (en ? 'Show fewer markets' : 'Ver menos mercados')
               : (en ? `Show all ${markets.length} markets` : `Ver los ${markets.length} mercados`)}
           </button>}
+          {otherMarkets.length > 0 && <ul id="worm-event-contracts" className="worm-event-contracts"
+            hidden={canExpand && !expanded} aria-label={canExpand
+              ? (en ? 'Other markets' : 'Otros mercados') : (en ? 'Markets in this event' : 'Mercados de este evento')}>
+            {(!canExpand || expanded) && otherMarkets.map(market =>
+              <EventContract key={market.id} market={market} lang={lang} returnState={returnState} />)}
+          </ul>}
         </>
       )}
     </main>

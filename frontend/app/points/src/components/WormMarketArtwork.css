@@ -1,0 +1,48 @@
+.worm-card-artwork {
+  box-sizing: border-box;
+  width: 46px;
+  height: 46px;
+  flex: 0 0 46px;
+  border: 1px solid var(--border);
+  border-radius: var(--points-radius-sm);
+  background: var(--surface2);
+  object-fit: cover;
+}
+
+.worm-card-artwork--league,
+.worm-card-artwork--snapshot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 3px;
+  text-align: center;
+  line-height: 1.05;
+}
+
+.worm-card-artwork--league {
+  color: #f0fff7;
+  background: linear-gradient(145deg, #17603d, #10251d);
+}
+
+.worm-card-artwork small {
+  font-size: 8px;
+  opacity: .8;
+}
+
+.worm-card-artwork strong {
+  max-width: 100%;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 10px;
+}
+
+.worm-card-artwork--league strong {
+  -webkit-line-clamp: 3;
+  font-size: 8.5px;
+  line-height: 1.15;
+}

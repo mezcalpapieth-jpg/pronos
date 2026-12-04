@@ -1,9 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getWormBook, getWormHistory, getWormMarket, getWormMarkets, getWormTradeEstimate } from '../api/_lib/worm-public.js';
+import { getWormBook, getWormEvent, getWormHistory, getWormMarket, getWormMarkets, getWormSoccerCard,
+  getWormTradeEstimate } from '../api/_lib/worm-public.js';
 
 const ID = '11111111111111111111111111111111';
 const OTHER = '22222222222222222222222222222222';
+const FIXTURE = '4yop6Vvk1qfBkEnvUcNFUcewZkdcxmqKFDNA9Mg4gVcd';
+const TOTTENHAM = 'GZBWJUEzFhhh7QYgFfeNArbuEVnLE4WmT75stqWSra1j';
+const DRAW = 'bTPHXQQ1Qu1NdcKhvVhYASUR8xA3Cx5wFuUmAoa8iNC';
+const ARSENAL = '4unikJVGrXhgHUCVNjd7CCc3uXNWcPZzKYW99bYtPABk';
+const EPL_LOGO = 'https://cdn.worm.wtf/events/logos/sports/epl.png';
+const DRAW_LOGO = 'https://cdn.worm.wtf/draw.png';
 const market = (extra = {}) => ({ condition_id: ID, title: 'Example outcome', description: 'Original source description',
   state: 'open', category: 'sports', event: { title: 'Example fixture' }, logo: null, last_trade_price: '0.5',
   outcomes: [{ is_yes: true, text: 'Home wins' }, { is_yes: false, text: 'Home does not win' }],
@@ -21,7 +28,7 @@ const estimate = (extra = {}) => ({ average_price: '0.51', total_shares: '19.60'
   liquidation_price: null, ...extra });
 
 function fake({ detail = market(), depth = book(), preview = estimate(), listing = [market()], error = null,
-  search, meta = { next_cursor: 'next-page' } } = {}) {
+  search, event, meta = { next_cursor: 'next-page' } } = {}) {
   const calls = [];
   const fetchImpl = async (input, options) => {
     const url = new URL(input);
@@ -30,6 +37,7 @@ function fake({ detail = market(), depth = book(), preview = estimate(), listing
     if (url.pathname === '/markets/') data = listing;
     else if (url.pathname === '/search/') data = search ?? listing.map(summary => ({ result_type: 'market', summary }));
     else if (url.pathname === `/markets/${ID}/`) data = detail;
+    else if (url.pathname === `/events/${FIXTURE}/`) data = event;
     else if (url.pathname === `/markets/${ID}/book/`) data = depth;
     else if (url.pathname === '/margin/positions/estimate/') data = preview;
     else assert.fail(`Unexpected public endpoint ${url.pathname}`);
@@ -43,6 +51,62 @@ function fake({ detail = market(), depth = book(), preview = estimate(), listing
   };
   return { fetchImpl, calls };
 }
+
+function soccerFixture() {
+  const title = 'Tottenham Hotspur FC vs. Arsenal FC';
+  const outcomes = [{ is_yes: true, text: 'Yes' }, { is_yes: false, text: 'No' }];
+  const child = (condition_id, title, last_trade_price, extra = {}) => market({ condition_id, title, last_trade_price,
+    config: null, logo: EPL_LOGO, event: { condition_id: FIXTURE }, outcomes, ...extra });
+  return { condition_id: FIXTURE, title, category: 'sports', logo: EPL_LOGO, markets: [
+    child(TOTTENHAM, 'Tottenham Hotspur FC', '0.225'),
+    child(ID, 'O/U 2.5', '0.6', { outcomes: [{ is_yes: true, text: 'Over' }, { is_yes: false, text: 'Under' }] }),
+    child(DRAW, 'Draw', '0.271525', { logo: DRAW_LOGO }),
+    child(ARSENAL, 'Arsenal FC', '0.496645'),
+    child(OTHER, 'Arsenal FC', '0.4', {
+      venues: [{ venue: 'polymarket', settlement_rules: ['If Arsenal FC wins within the first 45 minutes...'] }],
+    }),
+  ] };
+}
+
+test('soccer cards read a single exact event and expose its match outcomes with independent last-trade references', async () => {
+  const upstream = fake({ event: soccerFixture() });
+  const card = await getWormSoccerCard({ eventId: FIXTURE, fetchImpl: upstream.fetchImpl, now: () => 1_800_000_000_000 });
+  assert.equal(card.eventId, FIXTURE);
+  assert.equal(card.priceSource, 'last_trade');
+  assert.equal(card.observedAt, new Date(1_800_000_000_000).toISOString());
+  assert.equal(card.league, null);
+  assert.equal(upstream.calls.length, 1);
+  assert.deepEqual(card.outcomes.map(({ role, marketId, yesPrice, noPrice, logo }) => [role, marketId, yesPrice, noPrice, logo]), [
+    ['home', TOTTENHAM, 0.225, 0.775, null],
+    ['draw', DRAW, 0.271525, 0.728475, DRAW_LOGO],
+    ['away', ARSENAL, 0.496645, 0.503355, null],
+  ]);
+  const detail = await getWormEvent({ eventId: FIXTURE, fetchImpl: upstream.fetchImpl });
+  assert.deepEqual(detail.matchOutcomes, card.outcomes);
+  assert.equal(detail.markets.length, 5);
+});
+
+test('soccer cards preserve missing prices and reject incomplete or ambiguous match outcome groups', async () => {
+  const event = soccerFixture();
+  event.title = 'Tottenham Hotspur FC v Arsenal FC';
+  event.markets[2].title = 'Tie';
+  event.markets[2].last_trade_price = null;
+  event.markets[3].last_trade_price = '1.000';
+  const upstream = fake({ event });
+  const card = await getWormSoccerCard({ eventId: FIXTURE, fetchImpl: upstream.fetchImpl });
+  assert.deepEqual(card.outcomes.map(({ title, yesPrice, noPrice }) => [title, yesPrice, noPrice]), [
+    ['Tottenham Hotspur FC', 0.225, 0.775], ['Tie', null, null], ['Arsenal FC', 1, 0],
+  ]);
+  for (const bad of [
+    { ...event, sport: 'hockey' },
+    { ...event, markets: event.markets.slice(0, 3) },
+    { ...event, markets: event.markets.filter(row => row.condition_id !== ARSENAL) },
+    { ...event, markets: [event.markets[0], { ...event.markets[0], condition_id: ID }, ...event.markets.slice(2)] },
+  ]) {
+    const sample = fake({ event: bad });
+    assert.deepEqual((await getWormSoccerCard({ eventId: FIXTURE, fetchImpl: sample.fetchImpl })).outcomes, []);
+  }
+});
 
 test('bounded catalog requests only open market summaries', async () => {
   const { fetchImpl, calls } = fake();
@@ -84,6 +148,29 @@ test('search runs on the provider across open market results rather than filteri
   });
   assert.equal(result.markets[0].title, 'Mexico City temperature');
   assert.deepEqual(result.filters, { category: 'weather', q: 'Mexico City' });
+});
+
+test('topic browsing uses server-side event tags, forwards the next cursor and caps child samples', async () => {
+  const series = { condition_id: FIXTURE, title: 'Bitcoin Up or Down 5m', category: 'crypto', created: 1_799_000_000,
+    markets: [market(), market({ condition_id: DRAW, state: 'resolved' }),
+      market({ condition_id: OTHER }), market({ condition_id: TOTTENHAM })],
+    live: { kind: 'crypto_series', market_spec: { schedule: { expires_at: 1_800_000_000 }, condition: { period: 'm5' } } } };
+  const { fetchImpl, calls } = fake({ search: [{ result_type: 'event', summary: series }] });
+  const input = { fetchImpl, limit: 1, category: 'crypto', tag: 'bitcoin', q: 'Bitcoin', sort: 'ending_soon', resolutionAfter: 1_799_999_700 };
+  const first = await getWormMarkets(input);
+  await getWormMarkets({ ...input, cursor: first.nextCursor });
+  assert.ok(calls.every(call => call.url.pathname === '/search/'));
+  assert.deepEqual(Object.fromEntries(calls[0].url.searchParams), {
+    state: 'open', limit: '1', category: 'crypto', tag: 'bitcoin', q: 'Bitcoin', mode: 'keyword',
+    result_type: 'event', sort: 'ending_soon', resolution_time_gt: '1799999700',
+  });
+  assert.deepEqual(Object.fromEntries(calls[1].url.searchParams), { ...Object.fromEntries(calls[0].url.searchParams), cursor: 'next-page' });
+  assert.deepEqual(first.markets.map(row => [row.id, row.category, row.eventId, row.crypto5min]),
+    [[ID, 'crypto', FIXTURE, true], [OTHER, 'crypto', FIXTURE, true]]);
+  assert.equal(first.markets[0].endAt, new Date(1_800_000_000_000).toISOString());
+  assert.equal(first.filters.tag, 'bitcoin');
+  await assert.rejects(getWormMarkets({ ...input, category: 'finance' }), { code: 'invalid_query' });
+  assert.equal(calls.length, 2);
 });
 
 test('scoped sports and league reach catalog and search and fill missing sports metadata', async () => {

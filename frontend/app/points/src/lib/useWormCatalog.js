@@ -4,22 +4,26 @@ import { createWormPreviewClient } from '@app/lib/wormPreview.js';
 export const wormClient = createWormPreviewClient();
 const emptyPage = { markets: [], nextCursor: null, pending: true, error: '' };
 
-export function useWormCatalog({ category, q, limit = 24, sort, sport, league, lang,
+export function useWormCatalog({ category, q, limit = 24, sort, sport, league, tag, lang,
   sportsEvents = false, weatherEvents = false, enabled = true } = {}) {
   const [page, setPage] = useState(emptyPage);
   const [retry, setRetry] = useState(0);
   const request = useRef(null);
+  const resolutionAfter = useRef();
   const consumedCursors = useRef(new Set());
   const loadCatalog = sportsEvents ? wormClient.sportsEvents : weatherEvents ? wormClient.weatherEvents : wormClient.markets;
-  const queryKey = JSON.stringify([category, q, limit, sort, sport, league, lang, sportsEvents, weatherEvents, enabled, retry]);
+  const queryKey = JSON.stringify([category, q, limit, sort, sport, league, tag, lang, sportsEvents, weatherEvents, enabled, retry]);
 
   useEffect(() => {
     if (!enabled) return;
     const controller = new AbortController();
     request.current = controller;
     consumedCursors.current.clear();
+    // Keep the cutoff fixed across continuations. Five-minute buckets allow public cache reuse.
+    resolutionAfter.current = tag ? Math.floor(Date.now() / 300_000) * 300 : undefined;
     setPage({ ...emptyPage, queryKey });
-    loadCatalog({ category, q, limit, sort, sport, league, lang, signal: controller.signal }).then(data => {
+    loadCatalog({ category, q, limit, sort, sport, league, tag, resolutionAfter: resolutionAfter.current, lang,
+      signal: controller.signal }).then(data => {
       if (request.current !== controller) return;
       setPage({ ...data, queryKey, pending: false, error: '' });
     }).catch(error => {
@@ -31,7 +35,7 @@ export function useWormCatalog({ category, q, limit = 24, sort, sport, league, l
       request.current?.abort();
       request.current = null;
     };
-  }, [category, q, limit, sort, sport, league, lang, loadCatalog, enabled, queryKey]);
+  }, [category, q, limit, sort, sport, league, tag, lang, loadCatalog, enabled, queryKey]);
 
   const current = !enabled ? { ...emptyPage, pending: false } : page.queryKey === queryKey ? page : emptyPage;
 
@@ -42,7 +46,8 @@ export function useWormCatalog({ category, q, limit = 24, sort, sport, league, l
     request.current = controller;
     setPage(previous => ({ ...previous, pending: true, error: '' }));
     try {
-      const data = await loadCatalog({ category, q, limit, sort, sport, league, lang, cursor, signal: controller.signal });
+      const data = await loadCatalog({ category, q, limit, sort, sport, league, tag, resolutionAfter: resolutionAfter.current,
+        lang, cursor, signal: controller.signal });
       if (request.current !== controller) return;
       consumedCursors.current.add(cursor);
       const nextCursor = consumedCursors.current.has(data.nextCursor) ? null : data.nextCursor;

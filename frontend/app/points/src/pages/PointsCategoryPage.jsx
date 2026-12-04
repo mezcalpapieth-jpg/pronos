@@ -31,6 +31,7 @@ import {
   marketInCategory,
   marketInGeo,
   marketInTopic,
+  marketInWormTopic,
 } from '../lib/pointsCategoryFilters.js';
 import { AICM_HUB_PATH, isAicmDelayMarket } from '../lib/aicmMarkets.js';
 import PointsMarketCard from '../components/PointsMarketCard.jsx';
@@ -38,11 +39,13 @@ import WormEventCard from '../components/WormEventCard.jsx';
 import WormWeatherCityCard from '../components/WormWeatherCityCard.jsx';
 import { groupWormEventCards } from '../lib/wormEvents.js';
 import { groupWormWeatherCards } from '../lib/wormWeatherCities.js';
-import { useWormCatalog } from '../lib/useWormCatalog.js';
+import { useWormCatalog, wormClient } from '../lib/useWormCatalog.js';
 import { interleaveWormMarkets, toWormPronosCard, WORM_CATEGORIES } from '../lib/wormDiscovery.js';
+import { mergeWormSoccerLeagues } from '../lib/wormSoccerLeagues.js';
 import PointsMarketSort from '../components/PointsMarketSort.jsx';
 import { orderPointsMarkets, resolvePointsMarketSort } from '@app/lib/pointsMarketOrdering.js';
 import { MarketGridSkeleton } from '../components/PointsSkeleton.jsx';
+import { WORM_TOPIC_FILTERS, wormTopicFilter } from '../../../../shared/worm-topic-filters.js';
 
 // Slug → i18n key for the page header. Falls back to the category
 // itself when missing (so adding a new /c/foo route "just works").
@@ -269,15 +272,37 @@ export default function PointsCategoryPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [wormSoccerLeagues, setWormSoccerLeagues] = useState(null);
   const featuredTeamKeys = useFeaturedTeamKeys();
 
   const searchQuery = (searchParams.get('q') || '').trim();
   const sport = searchParams.get('sport') || 'all';
+  const showWormSoccerLeagues = slug === 'deportes' && sport === 'soccer'
+    && import.meta.env.VITE_WORM_PREVIEW_ENABLED === 'true';
+  useEffect(() => {
+    if (!showWormSoccerLeagues) return undefined;
+    const controller = new AbortController();
+    wormClient.sportsCatalog({ signal: controller.signal }).then(({ sports }) => {
+      if (!controller.signal.aborted) {
+        setWormSoccerLeagues(sports.find(item => item.slug === 'soccer')?.leagues ?? []);
+      }
+    }).catch(() => {
+      if (!controller.signal.aborted) setWormSoccerLeagues(previous => previous ?? false);
+    });
+    return () => controller.abort();
+  }, [showWormSoccerLeagues]);
+  const soccerTabs = useMemo(() => showWormSoccerLeagues
+    ? mergeWormSoccerLeagues(SOCCER_LEAGUES, WORM_LEAGUE_FILTERS.get('soccer'), wormSoccerLeagues)
+    : SOCCER_LEAGUES, [showWormSoccerLeagues, wormSoccerLeagues]);
   const leagueTabs = sport === 'baseball' ? BASEBALL_LEAGUES
     : sport === 'combate' ? COMBATE_LEAGUES
-      : sport === 'soccer' ? SOCCER_LEAGUES : [];
+      : sport === 'soccer' ? soccerTabs : [];
   const requestedLeague = searchParams.get('league');
-  const league = leagueTabs.some(tab => tab.key === requestedLeague) ? requestedLeague : 'all';
+  const leagueTab = leagueTabs.find(tab => tab.key === requestedLeague);
+  const wormLeagueName = leagueTab?.wormLeague ? (leagueTab.tKey ? t(leagueTab.tKey) : leagueTab.label) : null;
+  // Wait for the league index before querying a provider-only bookmark.
+  const leaguePending = showWormSoccerLeagues && wormSoccerLeagues == null && Boolean(requestedLeague) && !leagueTab;
+  const league = leagueTab?.key ?? (leaguePending ? requestedLeague : 'all');
   // Category narrower for /c/resueltos: 'all' shows every resolved
   // market; otherwise scopes to a single category and lets the
   // existing sport / crypto-type sub-filters work inside it.
@@ -295,12 +320,16 @@ export default function PointsCategoryPage() {
   const wormSportFilter = scopeWormSport ? WORM_SPORT_FILTERS.get(sport) : undefined;
   const leagueFilters = WORM_LEAGUE_FILTERS.get(sport);
   const selectedWormLeague = scopeWormSport && leagueFilters && league !== 'all' ? league : null;
-  const wormLeague = selectedWormLeague ? leagueFilters.get(selectedWormLeague) : wormSportFilter?.league;
+  const wormLeague = selectedWormLeague
+    ? (sport === 'soccer' ? leagueTab?.wormLeague : leagueFilters.get(selectedWormLeague))
+    : wormSportFilter?.league;
   const wormSport = wormSportFilter?.sport;
   const supportedWormSport = !scopeWormSport || (wormSport && (!selectedWormLeague || wormLeague));
   const wormDiscovery = import.meta.env.VITE_WORM_PREVIEW_ENABLED === 'true'
     && (Boolean(wormCategory) || WORM_UNFILTERED_SLUGS.has(slug));
   const wormEnabled = wormDiscovery && Boolean(supportedWormSport);
+  const wormTopicTabs = wormEnabled ? WORM_TOPIC_FILTERS[wormCategory] : undefined;
+  const selectedWormTopic = wormTopicTabs ? wormTopicFilter(wormCategory, searchParams.get('tag')) : undefined;
   const defaultSort = wormDiscovery ? 'closing' : 'trending';
   const sort = resolvePointsMarketSort(searchParams.get('sort'), defaultSort);
   const wormSort = sort === 'closing' ? 'ending_soon' : undefined;
@@ -310,6 +339,7 @@ export default function PointsCategoryPage() {
     category: wormCategory,
     sport: wormSport,
     league: wormLeague,
+    tag: selectedWormTopic?.tag,
     q: wormSearch,
     sportsEvents: wormSport === 'soccer' && !wormSearch,
     limit: 48, sort: wormSort, lang,
@@ -324,7 +354,8 @@ export default function PointsCategoryPage() {
     const byId = new Map([...wormCatalog.markets, ...regionalWeather.markets].map(market => [market.id, market]));
     return [...byId.values()].map(market => {
       const card = toWormPronosCard(market, { lang });
-      if (!card || !wormSport) return card;
+      if (!card) return null;
+      if (!wormSport) return market.crypto5min === true ? { ...card, crypto5min: true } : card;
       if (market.sport !== wormSport || (wormLeague && market.league !== wormLeague)) return null;
       return { ...card, sport, league: selectedWormLeague ?? card.league };
     }).filter(Boolean);
@@ -458,19 +489,23 @@ export default function PointsCategoryPage() {
     if (supportsTopicFilters && topic !== 'all') {
       out = out.filter(m => marketInTopic(m, topic));
     }
+    if (selectedWormTopic) {
+      out = out.filter(m => marketInWormTopic(m, selectedWormTopic));
+    }
 
     if (q) {
-      out = out.filter(m => matchesMarketSearch(m, q));
+      out = out.filter(m => (m.source === 'worm' && selectedWormTopic && wormSearch) || matchesMarketSearch(m, q));
     }
 
     const external = out.filter(m => m.source === 'worm');
     const native = out.filter(m => m.source !== 'worm');
     const mixed = interleaveWormMarkets(native, external);
     return orderPointsMarkets(prioritizeFeaturedMarkets(mixed, featuredTeamKeys), sort, now);
-  }, [markets, loading, wormCards, slug, categoryFilter, isNewMarketsShelf, nowMs, sport, league, resueltosCat, cryptoType, geo, topic, supportsGeoFilters, supportsTopicFilters, searchQuery, featuredTeamKeys, sort]);
+  }, [markets, loading, wormCards, slug, categoryFilter, isNewMarketsShelf, nowMs, sport, league, resueltosCat, cryptoType,
+    geo, topic, supportsGeoFilters, supportsTopicFilters, selectedWormTopic, searchQuery, wormSearch, featuredTeamKeys, sort]);
 
   const browseCards = useMemo(() => groupWormEventCards(groupWormWeatherCards(filtered, lang)), [filtered, lang]);
-  const wormPending = wormCatalog.pending || regionalWeather.pending;
+  const wormPending = leaguePending || wormCatalog.pending || regionalWeather.pending;
   const wormPages = [wormCatalog, regionalWeather].filter(page => page.nextCursor || page.error);
   const wormCanLoadMore = wormPages.some(page => page.nextCursor);
   const gridLoading = !filtered.length && (loading || (wormPending && !wormCanLoadMore));
@@ -526,6 +561,13 @@ export default function PointsCategoryPage() {
     const params = new URLSearchParams(searchParams);
     if (next === 'all') params.delete('topic');
     else params.set('topic', next);
+    setSearchParams(params, { replace: true });
+  }
+
+  function setWormTopic(tag) {
+    const params = new URLSearchParams(searchParams);
+    if (tag) params.set('tag', tag);
+    else params.delete('tag');
     setSearchParams(params, { replace: true });
   }
 
@@ -704,6 +746,27 @@ export default function PointsCategoryPage() {
         </div>
       )}
 
+      {wormTopicTabs && (
+        <div
+          role="group"
+          aria-label={lang === 'en' ? 'Market topics' : 'Temas de mercado'}
+          style={{ display: 'flex', flexWrap: isMobile ? 'nowrap' : 'wrap', gap: 8, overflowX: 'auto', marginBottom: 16, paddingBottom: 4 }}
+        >
+          {[{ tag: '', es: 'Todos', en: 'All topics' }, ...wormTopicTabs].map(item => (
+            <button
+              key={item.tag}
+              type="button"
+              className={`filter-btn${(selectedWormTopic?.tag ?? '') === item.tag ? ' active' : ''}`}
+              aria-pressed={(selectedWormTopic?.tag ?? '') === item.tag}
+              style={{ flexShrink: 0 }}
+              onClick={() => setWormTopic(item.tag)}
+            >
+              {lang === 'en' ? item.en : item.es}
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Body: soccer view gets a left sidebar; everything else is a
           single column. On phones the sidebar collapses above the
           grid (full-width row of league pills) so we don't lose half
@@ -725,6 +788,8 @@ export default function PointsCategoryPage() {
             top: isMobile ? undefined : 120,
             minWidth: 0,
             overflowX: isMobile ? 'auto' : undefined,
+            overflowY: !isMobile && showWormSoccerLeagues ? 'auto' : undefined,
+            maxHeight: !isMobile && showWormSoccerLeagues ? 'calc(100dvh - 144px)' : undefined,
             paddingBottom: isMobile ? 4 : undefined,
           }}>
             <div style={{
@@ -741,6 +806,8 @@ export default function PointsCategoryPage() {
             {leagueTabs.map(l => (
               <button
                 key={l.key}
+                type="button"
+                aria-pressed={league === l.key}
                 onClick={() => setLeague(l.key)}
                 style={{
                   flexShrink: 0,
@@ -756,7 +823,7 @@ export default function PointsCategoryPage() {
                   cursor: 'pointer',
                 }}
               >
-                {t(l.tKey)}
+                {l.tKey ? t(l.tKey) : l.label}
               </button>
             ))}
           </aside>
@@ -765,6 +832,7 @@ export default function PointsCategoryPage() {
             error={gridError}
             defaultSort={defaultSort}
             browseCards={browseCards}
+            wormLeagueName={wormLeagueName}
             positionByMarket={positionByMarket}
             emptyKey={slug === 'porresolver' ? 'points.home.emptyPending' : 'points.home.empty'}
             searchQuery={searchQuery}
@@ -883,16 +951,16 @@ function AicmInfrastructureHubCard() {
   );
 }
 
-function MarketsGrid({ loading, error, browseCards, positionByMarket, defaultSort, emptyKey, searchQuery, t, before = null }) {
+function MarketsGrid({ loading, error, browseCards, wormLeagueName, positionByMarket, defaultSort, emptyKey, searchQuery, t, before = null }) {
   return (
     <div style={{ minWidth: 0 }}>
       <PointsMarketSort defaultSort={defaultSort} />
-      <MarketGridResults {...{ loading, error, browseCards, positionByMarket, emptyKey, searchQuery, t, before }} />
+      <MarketGridResults {...{ loading, error, browseCards, wormLeagueName, positionByMarket, emptyKey, searchQuery, t, before }} />
     </div>
   );
 }
 
-function MarketGridResults({ loading, error, browseCards, positionByMarket, emptyKey, searchQuery, t, before }) {
+function MarketGridResults({ loading, error, browseCards, wormLeagueName, positionByMarket, emptyKey, searchQuery, t, before }) {
   if (loading) {
     return <MarketGridSkeleton count={before ? 5 : 6} before={before} />;
   }
@@ -933,7 +1001,7 @@ function MarketGridResults({ loading, error, browseCards, positionByMarket, empt
       {browseCards.map(m => m.weatherCity
         ? <WormWeatherCityCard key={m.id} market={m} />
         : m.wormEventId
-          ? <WormEventCard key={m.id} market={m} />
+          ? <WormEventCard key={m.id} market={m} leagueName={wormLeagueName} />
           : <PointsMarketCard key={m.id} market={m} userPosition={m.source === 'worm' ? undefined : positionByMarket[m.id]} />
       )}
     </div>

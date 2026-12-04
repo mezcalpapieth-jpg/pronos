@@ -50,3 +50,14 @@ export function marketInTopic(m, topic) {
   if (target === 'deportes' && isLatamSportsFallback(m)) return true;
   return normalizedTags(m?.topicTags).includes(target);
 }
+
+export function marketInWormTopic(market, filter) {
+  if (!filter || market.source === 'worm') return true;
+  const title = [market.title, market.question].filter(Boolean).join(' ')
+    .normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const tag = filter.tag;
+  const taxonomy = [...normalizedTags(market.categoryTags), ...normalizedTags(market.topicTags)];
+  if (taxonomy.includes(tag)) return true;
+  if (filter.nativeGeo === 'mexico' && !marketInGeo(market, 'mexico') && !/\b(?:mexico|mexican\w*)\b/.test(title)) return false;
+  return filter.native.test(title);
+}

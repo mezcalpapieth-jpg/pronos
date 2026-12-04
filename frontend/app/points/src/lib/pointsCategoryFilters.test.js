@@ -1,16 +1,32 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { wormTopicFilter } from '../../../../shared/worm-topic-filters.js';
 
 import {
   PUBLIC_GEO_FILTERS,
   marketInCategory,
   marketInGeo,
   marketInTopic,
+  marketInWormTopic,
 } from './pointsCategoryFilters.js';
 
 test('matches public category membership through primary category or category tags', () => {
   assert.equal(marketInCategory({ category: 'politica', categoryTags: ['mexico'] }, 'mexico'), true);
   assert.equal(marketInCategory({ category: 'crypto', categoryTags: ['crypto'] }, 'mexico'), false);
+});
+
+test('Worm topic selection keeps matching native tags or bilingual titles and trusts provider search membership', () => {
+  const filter = wormTopicFilter('finance', 'treasuries');
+  assert.equal(marketInWormTopic({ title: 'Rendimiento del Tesoro a 7 años' }, filter), true);
+  assert.equal(marketInWormTopic({ title: '5.10% o más', source: 'worm' }, filter), true);
+  assert.equal(marketInWormTopic({ title: 'Tasa sube o baja', topicTags: ['treasuries'] }, filter), true);
+  assert.equal(marketInWormTopic({ title: 'Precio de la plata' }, filter), false);
+
+  const mexico = wormTopicFilter('politics', 'mexico-election');
+  assert.equal(marketInWormTopic({ title: 'Elecciones en Campeche', geoTags: ['mexico'] }, mexico), true);
+  assert.equal(marketInWormTopic({ title: 'Elecciones en México' }, mexico), true);
+  assert.equal(marketInWormTopic({ title: 'Election in Colombia' }, mexico), false);
+  assert.equal(wormTopicFilter('politics', 'bitcoin'), undefined);
 });
 
 test('new markets public slug does not alias legacy world-cup category rows', () => {

@@ -1,4 +1,5 @@
 import { WORM_HISTORY_RANGES } from '../../../shared/worm-history.js';
+import { validWormTopicCutoff, wormTopicFilter } from '../../../shared/worm-topic-filters.js';
 import { validWormEventId } from './wormRoutes.js';
 
 const ENDPOINT = '/api/worm-preview';
@@ -27,7 +28,7 @@ const CATEGORIES = new Set(['politics', 'sports', 'crypto', 'wtf', 'tech', 'fina
 const CATALOG_SORTS = new Set(['trending', 'ending_soon']);
 const sportSlug = value => typeof value === 'string' && /^[a-z0-9][a-z0-9._-]{0,63}$/.test(value);
 const validCursor = value => typeof value === 'string' && value.length <= 2000 && /^[\x21-\x7e]+$/.test(value);
-const PUBLIC_READS = ['markets', 'market', 'history', 'weather_events', 'weather_event', 'sports_events', 'sports_event', 'event', 'snapshot', 'stream'];
+const PUBLIC_READS = ['markets', 'market', 'history', 'weather_events', 'weather_event', 'sports_catalog', 'soccer_card', 'sports_events', 'sports_event', 'event', 'snapshot', 'stream'];
 const validSnapshot = (result, id) => result?.source === 'worm' && result.readOnly === true
   && result.marketId === id && result.quoteOutcome === 'yes' && Number.isFinite(Date.parse(result.observedAt))
   && result.price && result.liquidity && result.movement && Array.isArray(result.sparkline);
@@ -87,20 +88,24 @@ export function createWormPreviewClient({ fetchImpl = globalThis.fetch, timeoutM
   }
 
   return {
-    async markets({ signal, cursor = null, limit = 20, category = null, q = null, sort = null, sport = null, league = null, lang = 'en' } = {}) {
+    async markets({ signal, cursor = null, limit = 20, category = null, q = null, sort = null,
+      sport = null, league = null, tag = null, resolutionAfter = null, lang = 'en' } = {}) {
       const phrase = typeof q === 'string' ? q.replace(/\s+/gu, ' ').trim() || null : null;
       if (!Number.isInteger(limit) || limit < 1 || limit > 100 || (cursor != null && !validCursor(cursor))
         || (category != null && !CATEGORIES.has(category)) || (sort != null && !CATALOG_SORTS.has(sort))
         || (sport != null && (category !== 'sports' || !sportSlug(sport)))
         || (league != null && (!sport || !sportSlug(league)))
+        || (tag != null && !wormTopicFilter(category, tag))
+        || (resolutionAfter != null && (!tag || !validWormTopicCutoff(resolutionAfter)))
         || (q != null && typeof q !== 'string')
         || (phrase != null && (phrase.length < 2 || phrase.length > 200 || /[\x00-\x1f\x7f]/.test(phrase)))) {
         throw new Error('Revisa los filtros y la página de mercados.');
       }
       const result = await request({ view: 'markets', limit, ...(cursor ? { cursor } : {}),
         ...(category ? { category } : {}), ...(phrase ? { q: phrase } : {}), ...(sort ? { sort } : {}),
-        ...(sport ? { sport } : {}), ...(league ? { league } : {}), ...(lang === 'es' ? { lang } : {}) }, signal);
-      if (!validMarketPage(result, limit)) {
+        ...(sport ? { sport } : {}), ...(league ? { league } : {}), ...(tag ? { tag } : {}),
+        ...(resolutionAfter != null ? { resolutionAfter } : {}), ...(lang === 'es' ? { lang } : {}) }, signal);
+      if (!validMarketPage(result, tag ? limit * 2 : limit)) {
         throw new Error('La lista de mercados está incompleta. Actualiza la consulta.');
       }
       return result;
@@ -124,6 +129,31 @@ export function createWormPreviewClient({ fetchImpl = globalThis.fetch, timeoutM
         throw new Error('Los mercados recibidos no corresponden al evento seleccionado.');
       }
       return result.markets;
+    },
+    async sportsCatalog({ signal } = {}) {
+      const result = await request({ view: 'sports_catalog' }, signal);
+      const isNamed = row => sportSlug(row?.slug) && typeof row.name === 'string' && row.name.trim();
+      if (result.source !== 'worm' || result.readOnly !== true || !Array.isArray(result.sports)
+        || !result.sports.every(sport => isNamed(sport) && Array.isArray(sport.leagues) && sport.leagues.every(isNamed))) {
+        throw new Error('No se pudo verificar el catálogo de ligas.');
+      }
+      return result;
+    },
+    async soccerCard(eventId, { signal } = {}) {
+      if (!validWormEventId(eventId)) throw new Error('Selecciona un partido de la lista.');
+      const result = await request({ view: 'soccer_card', eventId }, signal);
+      const roles = ['home', 'draw', 'away'];
+      const isPrice = price => price === null || (Number.isFinite(price) && price >= 0 && price <= 1);
+      const outcomes = result.outcomes;
+      if (result.eventId !== eventId || result.source !== 'worm' || result.readOnly !== true
+        || result.priceSource !== 'last_trade' || !Array.isArray(outcomes)
+        || (outcomes.length > 0 && (outcomes.length !== roles.length
+          || !outcomes.every((row, i) => row?.role === roles[i] && marketId(row.marketId)
+            && typeof row.title === 'string' && row.title.trim() && isPrice(row.yesPrice) && isPrice(row.noPrice))
+          || new Set(outcomes.map(row => row.marketId)).size !== roles.length))) {
+        throw new Error('Los mercados recibidos no corresponden al partido seleccionado.');
+      }
+      return result;
     },
     async sportsEvents({ signal, sport, league, sort, cursor = null, limit = 48, lang = 'en' } = {}) {
       if (!sportSlug(sport) || (league != null && !sportSlug(league)) || (sort != null && !CATALOG_SORTS.has(sort))

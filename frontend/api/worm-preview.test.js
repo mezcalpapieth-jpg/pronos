@@ -33,6 +33,10 @@ test('Worm has an independent read-only gate and validates before reading provid
     'view=markets&lang=fr', 'view=markets&lang=es&lang=en',
     'view=markets&category=crypto&sport=soccer', 'view=markets&category=sports&league=nfl',
     'view=markets&cursor=a&cursor=b',
+    'view=markets&tag=bitcoin', 'view=markets&category=finance&tag=bitcoin',
+    'view=markets&category=crypto&tag=bitcoin,bnb', 'view=markets&category=crypto&tag=bitcoin&tag=bnb',
+    'view=markets&category=crypto&resolutionAfter=1799999700',
+    'view=markets&category=crypto&tag=bitcoin&resolutionAfter=1e9',
     'view=weather_events&limit=101', 'view=weather_events&cursor=', 'view=weather_events&cursor=a&cursor=b',
     'view=weather_events&category=sports', 'view=weather_events&sort=trending', 'view=weather_events&lang=pt',
     'view=weather_event', 'view=weather_event&eventId=../markets',
@@ -231,6 +235,10 @@ test('catalog accepts bounded optional filters, preserves opaque cursor, and ret
   assert.equal(calls[2].sort, 'trending');
   await request(handler, 'view=markets&category=sports&sport=football&league=nfl');
   assert.deepEqual([calls[3].sport, calls[3].league], ['football', 'nfl']);
+  const tagged = await request(handler, 'view=markets&category=politics&tag=mexico-election&resolutionAfter=1799999700&cursor=next%2Bpage');
+  assert.equal(tagged.code, 200);
+  assert.deepEqual([calls[4].category, calls[4].tag, calls[4].resolutionAfter, calls[4].cursor],
+    ['politics', 'mexico-election', 1_799_999_700, 'next+page']);
 });
 
 test('Spanish catalog and detail use localized overlays while preserving Worm source and deadline', async () => {
@@ -424,4 +432,47 @@ test('sports event detail reads all open contracts by provider event ID and loca
   assert.equal((await request(handler, 'view=sports_event&eventId=../markets')).code, 400);
   event.markets[1].event = { condition_id: ID.slice(0, -1) + '1' };
   assert.equal((await request(handler, `view=sports_event&eventId=${ID}`)).code, 502);
+});
+
+test('sports catalog forwards the documented read-only taxonomy and preserves exact filter slugs', async () => {
+  const calls = [];
+  const handler = createWormPreviewHandler({ env: ENABLED, fetchImpl: async (target, options) => {
+    calls.push(target);
+    assert.equal(options.credentials, 'omit');
+    assert.equal(options.method ?? 'GET', 'GET');
+    return Response.json({ error: null, data: [{ slug: 'soccer', name: ' Soccer ', leagues: [
+      { slug: 'bra.1', name: ' Brazil Serie A ' },
+      { slug: 'bra.1', name: 'Duplicate title' },
+      { slug: 'esp.copa_del_rey', name: 'Copa del Rey' },
+      { slug: '../sports', name: 'Bad slug' },
+    ] }] });
+  } });
+  assert.equal((await request(handler, 'view=sports_catalog&sport=soccer')).code, 400);
+  assert.equal((await request(handler, 'view=sports_catalog', 'POST')).code, 405);
+  const result = await request(handler, 'view=sports_catalog');
+  assert.equal(result.code, 200);
+  assert.deepEqual(result.body.data, { source: 'worm', readOnly: true, sports: [
+    { slug: 'soccer', name: 'Soccer', leagues: [
+      { slug: 'bra.1', name: 'Brazil Serie A' },
+      { slug: 'esp.copa_del_rey', name: 'Copa del Rey' },
+    ] },
+  ] });
+  assert.equal(result.headers['Vercel-CDN-Cache-Control'], 'public, s-maxage=300, stale-while-revalidate=300');
+  assert.deepEqual(calls, ['https://api.worm.wtf/sports/']);
+});
+
+test('soccer card data is optional read-only metadata scoped to a single verified event', async () => {
+  const calls = [];
+  const handler = createWormPreviewHandler({ env: ENABLED, soccerCard: async ({ eventId }) => {
+    calls.push(eventId);
+    return { eventId, priceSource: 'last_trade', outcomes: [], readOnly: true };
+  } });
+  for (const query of ['view=soccer_card', 'view=soccer_card&eventId=../markets', `view=soccer_card&eventId=${ID}&sport=soccer`]) {
+    assert.equal((await request(handler, query)).code, 400);
+  }
+  const result = await request(handler, `view=soccer_card&eventId=${ID}`);
+  assert.equal(result.code, 200);
+  assert.equal(result.body.data.eventId, ID);
+  assert.equal(result.headers['Vercel-CDN-Cache-Control'], 'public, s-maxage=30, stale-while-revalidate=30');
+  assert.deepEqual(calls, [ID]);
 });

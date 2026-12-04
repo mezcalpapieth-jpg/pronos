@@ -74,6 +74,23 @@ test('catalog malformed input is rejected before fetching, and invalid continuat
   }
 });
 
+test('tagged catalog requests preserve scope and accept two samples per parent', async () => {
+  const calls = [];
+  const cursor = 'opaque-topic+page';
+  const client = createWormPreviewClient({ fetchImpl: async (target) => {
+    calls.push(Object.fromEntries(new URL(target, 'https://pronos.example').searchParams));
+    return response({ markets: [market, { ...market, id: '22222222222222222222222222222222' }], nextCursor: cursor });
+  } });
+  const input = { limit: 1, category: 'finance', tag: 'treasuries', resolutionAfter: 1_799_999_700, lang: 'es' };
+  const first = await client.markets(input);
+  await client.markets({ ...input, cursor: first.nextCursor });
+  assert.equal(first.markets.length, 2);
+  assert.deepEqual(calls, [{ view: 'markets', limit: '1', category: 'finance', tag: 'treasuries', resolutionAfter: '1799999700', lang: 'es' },
+    { ...calls[0], cursor }]);
+  await assert.rejects(client.markets({ ...input, tag: 'bitcoin' }), /filtros y la página/);
+  assert.equal(calls.length, 2);
+});
+
 test('weather hubs discover dates separately from the selected event contracts', async () => {
   const eventId = '8e1uQHd6GeXbcdDgLnii2ojp5dUiyzHERH2B6c1fTBAp';
   const forecast = { ...market, state: 'open', category: 'weather', eventId };
@@ -297,4 +314,33 @@ test('generic event preserves the supplied binary children and verifies their pa
   assert.deepEqual(await client.event(eventId, { lang: 'es' }), event);
   event.markets[0].eventId = marketId;
   await assert.rejects(client.event(eventId, { lang: 'es' }), /no corresponden al evento seleccionado/);
+});
+
+test('sports catalog passes the provider league slug through unchanged', async () => {
+  const payload = { source: 'worm', readOnly: true, sports: [
+    { slug: 'soccer', name: 'Soccer', leagues: [{ slug: 'esp.copa_del_rey', name: 'Copa del Rey' }] },
+  ] };
+  const client = createWormPreviewClient({ fetchImpl: async (url, options) => {
+    assert.equal(url, '/api/worm-preview?view=sports_catalog');
+    assert.equal(options.method, 'GET');
+    assert.equal(options.cache, 'default');
+    return response(payload);
+  } });
+  assert.deepEqual(await client.sportsCatalog(), payload);
+});
+
+test('soccer card accepts a verified three-way card and rejects a different fixture', async () => {
+  const payload = { eventId: marketId, source: 'worm', readOnly: true, priceSource: 'last_trade', outcomes:
+    ['home', 'draw', 'away'].map((role, index) => ({
+      role, title: role, marketId: marketId.slice(0, -1) + (index + 1), yesPrice: index ? 0.4 : 0, noPrice: index ? 0.6 : 1,
+    })),
+  };
+  const client = createWormPreviewClient({ fetchImpl: async (url, options) => {
+    assert.equal(url, `/api/worm-preview?view=soccer_card&eventId=${marketId}`);
+    assert.equal(options.method, 'GET');
+    return response(payload);
+  } });
+  assert.deepEqual(await client.soccerCard(marketId), payload);
+  payload.eventId = 'A'.repeat(43);
+  await assert.rejects(client.soccerCard(marketId), /no corresponden/);
 });
