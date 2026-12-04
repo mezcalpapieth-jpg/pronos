@@ -47,10 +47,14 @@ export function wormOutcomeOptions(market = {}, lang = 'es') {
     const providerLabel = supplied.find(option => option?.is_yes === isYes)?.text;
     const label = !providerLabel || /^(?:yes|sí|no)$/i.test(providerLabel)
       ? (isYes ? (lang === 'en' ? 'Yes' : 'Sí') : 'No') : providerLabel;
-    const raw = isYes ? market.probabilityYes : market.probabilityNo;
-    const price = (typeof raw === 'number' || typeof raw === 'string' && /^\d+(?:\.\d+)?$/.test(raw)) ? Number(raw) : NaN;
-    return { side, label, reference: Number.isFinite(price) && price >= 0 && price <= 1 ? price : null };
+    return { side, label };
   });
+}
+
+export function wormOutcomeBuyPrice(quote) {
+  const ask = quote?.bestAsk;
+  const price = (typeof ask === 'number' || typeof ask === 'string' && /^\d+(?:\.\d+)?$/.test(ask)) ? Number(ask) : NaN;
+  return Number.isFinite(price) && price >= 0 && price <= 1 ? price : null;
 }
 
 export function wormOutcomePath(marketId, side) {

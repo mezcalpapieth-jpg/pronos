@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import { useLang } from '@app/lib/i18n.js';
 import { validWormEventId, wormMarketPath } from '@app/lib/wormRoutes.js';
-import { odds } from '@app/components/WormMarketReadout.jsx';
 import WormCardBook from '../components/WormCardBook.jsx';
 import WormSoccerRows, { WormMarketTeams } from '../components/WormSoccerRows.jsx';
 import { wormClient } from '../lib/useWormCatalog.js';
@@ -23,12 +22,9 @@ const STATES = {
 
 function EventContract({ market, lang, returnState }) {
   const ref = useRef(null);
-  const en = lang === 'en';
   const localized = localizeWormMarket(market, lang);
   const state = STATES[market.state]?.[lang];
   const date = wormCardDateLabel({ ...market, source: 'worm' }, lang);
-  const lastTrade = Number(market.lastTradePrice);
-  const lastTradeLabel = market.lastTradePrice != null && lastTrade >= 0 && lastTrade <= 1 ? odds(lastTrade, lang) : null;
 
   return (
     <li ref={ref} data-worm-event-market={market.id}>
@@ -40,11 +36,6 @@ function EventContract({ market, lang, returnState }) {
           {(state || date) && <span className="worm-event-contract-meta">{[state, date].filter(Boolean).join(' · ')}</span>}
           <WormCardBook marketId={market.id} cardRef={ref} lang={lang} market={localized}
             live={market.state === 'open'} returnState={returnState} linkOutcomes />
-          {lastTradeLabel && (
-            <span className="worm-event-contract-meta">
-              {en ? 'Last trade' : 'Último precio negociado'} · {lastTradeLabel}
-            </span>
-          )}
         </div>
       </div>
     </li>

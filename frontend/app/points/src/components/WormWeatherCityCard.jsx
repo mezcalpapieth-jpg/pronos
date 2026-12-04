@@ -13,10 +13,7 @@ export default function WormWeatherCityCard({ market }) {
   const cardRef = useRef(null);
   const cityPath = wormWeatherCityPath(market.weatherCity);
   const cityState = { from: location.pathname + location.search };
-  const count = market.marketCount;
-  const label = lang === 'en'
-    ? (count === 1 ? '1 market' : `${count} markets`)
-    : (count === 1 ? '1 mercado' : `${count} mercados`);
+  const en = lang === 'en';
   return (
     <article ref={cardRef} className="mock-card points-market-card points-ui-card"
       data-market-source="worm" data-weather-city={market.weatherCity}>
@@ -37,18 +34,17 @@ export default function WormWeatherCityCard({ market }) {
           />
           <div>
             <p className="mock-card-title" style={{ margin: 0 }}>{market.displayTitle}</p>
-            <p className="points-card-subtitle">{label}</p>
           </div>
         </Link>
         {market.sample && (
           <WormCardBook marketId={market.sample.id} cardRef={cardRef} lang={lang} market={market.sample}
             label={market.sample.displayTitle || market.sample.contractTitle}
-            returnState={{ from: cityPath, returnState: cityState }} linkOutcomes />
+            returnState={cityState} linkOutcomes />
         )}
       </div>
       <div className="mock-card-footer">
         <Link className="worm-event-card-link mock-card-deadline" to={cityPath} state={cityState}>
-          {lang === 'en' ? 'View markets' : 'Ver mercados'} →
+          {en ? 'View markets' : 'Ver mercados'} →
         </Link>
       </div>
     </article>

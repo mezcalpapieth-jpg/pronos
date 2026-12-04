@@ -32,7 +32,7 @@ test('uses Pronos categories and preserves weather, Other and raw provider categ
   assert.deepEqual(new Set(WORM_CATEGORIES.map(value => value.providerCategory)),
     new Set(['sports', 'crypto', 'politics', 'finance', 'weather', 'tech', 'wtf']));
   const expected = { sports: 'deportes', crypto: 'crypto', politics: 'politica', finance: 'finanzas',
-    weather: 'weather', entertainment: 'musica', ai: 'ai', tech: 'other', wtf: 'other', science: 'other', unfamiliar: 'other' };
+    weather: 'weather', entertainment: 'musica', ai: 'ai', tech: 'other', wtf: 'neta', science: 'other', unfamiliar: 'other' };
   for (const [providerCategory, category] of Object.entries(expected)) {
     const result = classifyWormMarket({ category: providerCategory }, { lang: 'en' });
     assert.equal(result.category, category);
@@ -43,6 +43,8 @@ test('uses Pronos categories and preserves weather, Other and raw provider categ
   assert.equal(classifyWormMarket({ category: 'tech' }, { lang: 'en' }).categoryLabel, 'Other');
   assert.equal(WORM_CATEGORIES.find(category => category.providerCategory === 'tech').label.en, 'Technology');
   assert.equal(classifyWormMarket({ category: 'weather' }, { lang: 'en' }).categoryLabel, 'Weather');
+  assert.equal(classifyWormMarket({ category: 'wtf' }).categoryLabel, 'Neta?');
+  assert.equal(marketInCategory(classifyWormMarket({ category: 'tech' }), 'neta'), false);
   assert.equal(classifyWormMarket({ category: 'unknown' }, { lang: 'en' }).categoryLabel, 'Other');
   assert.equal(WORM_CATEGORIES.find(category => category.providerCategory === 'weather').tKey, 'points.topic.weather');
   assert.ok(marketInTopic(classifyWormMarket({ category: 'weather' }), 'weather'));

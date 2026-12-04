@@ -796,6 +796,7 @@ const STRINGS = {
   'points.cat.trending':      { es: 'Trending',               en: 'Trending' },
   'points.cat.worldCup':      { es: 'Nuevos mercados',        en: 'New markets' },
   'points.cat.esports':       { es: 'Esports',                en: 'Esports' },
+  'points.cat.neta':          { es: 'Neta?',                  en: 'Neta?' },
   'points.cat.deportes':      { es: 'Deportes',               en: 'Sports' },
   'points.cat.musica':        { es: 'Entretenimiento',        en: 'Entertainment' },
   'points.cat.navigation': { es: 'Categorías de mercado', en: 'Market categories' },

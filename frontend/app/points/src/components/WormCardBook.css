@@ -4,13 +4,6 @@
   border-top: 1px solid var(--border);
 }
 
-.worm-outcome-preview .worm-book-preview-caption,
-.worm-book-preview-reference {
-  display: block;
-  font-size: var(--text-xs, 12px);
-  color: var(--text-secondary);
-}
-
 .worm-book-preview-list {
   display: grid;
   gap: 4px;
@@ -43,29 +36,4 @@
   overflow: visible;
   white-space: normal;
   overflow-wrap: anywhere;
-}
-
-.worm-book-preview-price {
-  display: grid;
-  align-content: center;
-  justify-items: end;
-  min-width: min(60px, 22%);
-  padding: 4px 6px;
-  border-radius: var(--points-radius-sm);
-  background: var(--points-control);
-  color: var(--text-primary);
-  font-weight: 700;
-  line-height: 1.15;
-  white-space: nowrap;
-}
-
-.worm-book-preview-price > span {
-  color: var(--text-secondary);
-  font-weight: 500;
-  font-size: 0.9em;
-}
-
-.worm-book-preview-reference {
-  flex-basis: 100%;
-  text-align: end;
 }

@@ -36,7 +36,9 @@ test('points category bar shows Infrastructure while preserving the main categor
 });
 
 test('points categories share a pill and selected-page state with small feature indicators', () => {
-  assert.match(source, /className="points-category-pill"/);
+  assert.match(source, /'points-category-pill'/);
+  assert.match(source, /WORM_DISCOVERY \? \[\s*\{ slug: 'neta', tKey: 'points.cat.neta' \},\s*\{ slug: 'weather', tKey: 'points.topic.weather' \}/);
+  assert.match(marketCss, /\.points-category-pill--neta \{\s*background: linear-gradient/);
   assert.match(source, /aria-current=\{active === cat.slug \? 'page' : undefined\}/);
   assert.match(source, /cat.news && <span className="points-category-news-dot"/);
   assert.match(source, /cat.highlight && <Sparkles/);

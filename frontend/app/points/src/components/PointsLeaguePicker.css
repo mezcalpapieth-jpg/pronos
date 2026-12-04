@@ -1,17 +1,12 @@
 .points-league-picker {
   display: grid;
-  gap: 12px;
+  gap: 5px;
   width: 100%;
   min-width: 0;
 }
 
-.points-league-picker > div {
-  display: grid;
-  gap: 6px;
-  min-width: 0;
-}
-
-.points-league-picker label {
+.points-league-picker__label {
+  margin-block-end: 3px;
   color: var(--text-secondary);
   font-family: var(--font-mono);
   font-size: 11px;
@@ -19,29 +14,78 @@
   text-transform: uppercase;
 }
 
-.points-league-picker select {
+.points-league-picker button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
   width: 100%;
   min-width: 0;
-  min-height: 44px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 8px 10px;
+  padding: 7px 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: 500 13px/1.35 var(--font-body);
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.points-league-picker .points-league-picker__region {
+  min-height: 38px;
+  border-color: var(--border);
   background: var(--surface1);
   color: var(--text-primary);
-  font: 500 14px var(--font-body);
 }
 
-.points-league-picker select:focus-visible {
+.points-league-picker__region svg {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.points-league-picker__region[aria-expanded="true"] svg {
+  color: currentColor;
+  transform: rotate(180deg);
+}
+
+.points-league-picker button:hover {
+  border-color: var(--border);
+  background: var(--surface2);
+  color: var(--text-primary);
+}
+
+.points-league-picker button[aria-pressed="true"],
+.points-league-picker .points-league-picker__region[data-active="true"] {
+  border-color: color-mix(in srgb, var(--orange) 44%, transparent);
+  background: color-mix(in srgb, var(--orange) 12%, var(--surface1));
+  color: var(--orange);
+}
+
+.points-league-picker button:focus-visible {
   outline: 2px solid var(--orange);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 
-@media (max-width: 600px) {
-  .points-league-picker {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+.points-league-picker__options:not([hidden]) {
+  display: grid;
+  gap: 2px;
+  max-block-size: min(370px, 42vh);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  margin: 4px 0 3px 8px;
+  padding-inline-start: 5px;
+  border-inline-start: 1px solid var(--border);
+}
+
+@media (width <= 768px) {
+  .points-league-picker button,
+  .points-league-picker .points-league-picker__region {
+    min-height: 44px;
   }
 
-  .points-league-picker select {
-    font-size: 16px;
+  .points-league-picker__options:not([hidden]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-block-size: min(230px, 34vh);
   }
 }

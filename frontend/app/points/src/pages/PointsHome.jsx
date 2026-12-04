@@ -196,7 +196,7 @@ export default function PointsHome({ onOpenLogin }) {
     enabled: wormDiscovery && trendingView === 'markets',
   });
   const { markets: wormWeatherMarkets, pending: wormWeatherPending, error: wormWeatherError } = useWormCatalog({
-    category: 'weather', limit: 100, lang, enabled: wormDiscovery && trendingView === 'map',
+    weatherEvents: true, limit: 48, lang, enabled: wormDiscovery && trendingView === 'map',
   });
 
   useEffect(() => {

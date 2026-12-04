@@ -248,9 +248,10 @@ export default function PointsMarketCard({ market, userPosition, returnState }) 
   const cardTargetPath = isAicmDelayCard && !isResolved
     ? AICM_HUB_PATH
     : marketDetailPath;
+  const wormState = isWorm ? { from: location.pathname + location.search, returnState } : undefined;
   const navigateToCardTarget = () => {
     if (isWorm) {
-      navigate(cardTargetPath, { state: { from: location.pathname + location.search, returnState } });
+      navigate(cardTargetPath, { state: wormState });
       return;
     }
     trackInterest({
@@ -260,8 +261,6 @@ export default function PointsMarketCard({ market, userPosition, returnState }) 
     navigate(cardTargetPath);
   };
   const volume = displayedMarketVolume(market);
-  const wormPercent = isWorm ? new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 2 }) : null;
-  const lastTrade = isWorm && market.lastTradePrice != null ? wormPercent.format(Number(market.lastTradePrice)) : null;
   const wormDate = isWorm ? wormCardDateLabel(market, lang) : null;
   const hasOutcomePrices = !isWorm;
 
@@ -382,7 +381,11 @@ export default function PointsMarketCard({ market, userPosition, returnState }) 
         }}>
           {isWorm ? <WormMarketArtwork market={market} lang={lang} /> : <MarketThumbnail market={market} />}
           <div style={{ minWidth: 0, flex: 1 }}>
-            <p className="mock-card-title" style={{ margin: 0 }}>{marketTitle}</p>
+            {isWorm ? (
+              <Link className="worm-event-card-link" to={marketDetailPath} state={wormState} onClick={event => event.stopPropagation()}>
+                <p className="mock-card-title" style={{ margin: 0 }}>{marketTitle}</p>
+              </Link>
+            ) : <p className="mock-card-title" style={{ margin: 0 }}>{marketTitle}</p>}
             {market.seriesMeta?.subtitle && (
               <div className="points-card-subtitle">
                 {market.seriesMeta.subtitle}
@@ -491,20 +494,15 @@ export default function PointsMarketCard({ market, userPosition, returnState }) 
 
       {isWorm && (
         <WormCardBook marketId={market.id} cardRef={cardRef} lang={lang} market={market} live={market.status === 'active'}
-          returnState={{ from: location.pathname + location.search, returnState }} linkOutcomes />
+          returnState={wormState} linkOutcomes />
       )}
       <div className="mock-card-footer">
         {isWorm ? (
-          <>
-            <span className="mock-card-vol">
-              {lastTrade != null && <>{lang === 'en' ? 'Last traded' : 'Último precio'} <span className="points-ui-number">{lastTrade}</span></>}
-            </span>
-            <Link className="worm-event-card-link" to={marketDetailPath}
-              aria-label={`${lang === 'en' ? 'View market' : 'Ver mercado'} · ${marketTitle}`}
-              state={{ from: location.pathname + location.search, returnState }} onClick={event => event.stopPropagation()}>
-              <span className="mock-card-deadline">{wormDate ?? (lang === 'en' ? 'View market' : 'Ver mercado')} →</span>
-            </Link>
-          </>
+          <Link className="worm-event-card-link" to={marketDetailPath}
+            aria-label={`${lang === 'en' ? 'View market' : 'Ver mercado'} · ${marketTitle}`}
+            state={wormState} onClick={event => event.stopPropagation()}>
+            <span className="mock-card-deadline">{wormDate ?? (lang === 'en' ? 'View market' : 'Ver mercado')} →</span>
+          </Link>
         ) : (
           <>
             <span className="mock-card-vol">

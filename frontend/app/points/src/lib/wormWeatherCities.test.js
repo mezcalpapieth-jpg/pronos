@@ -37,6 +37,25 @@ test('one city card compacts multiple dates without changing the order of other 
   assert.equal(getWormWeatherCity(weather('en'), 'en').name, 'Mexico City');
 });
 
+test('city cards prefer the published observation for today, then the earliest upcoming date', () => {
+  const title = day => `Highest temperature in Mexico City on December ${day}, 2026?`;
+  const contract = (id, day, state = 'open') => weather(id, { eventTitle: title(day), state, contractTitle: '24°C' });
+  const now = Date.parse('2026-12-05T03:00:00Z'); // Still December 4 in CDMX.
+  const yesterday = { ...contract('yesterday', 3), resolutionAt: '2026-12-05T05:30:00Z' };
+  const future = contract('later', 6);
+  const tomorrow = contract('tomorrow', 5);
+  const today = { ...contract('today', 4), resolutionAt: '2026-12-05T18:00:00Z' };
+
+  const [sampled] = groupWormWeatherCards([future, yesterday, tomorrow, today], 'es', now);
+  assert.equal(sampled.sample.id, 'today');
+  assert.equal(sampled.sampleDay, '2026-12-04');
+
+  const [next] = groupWormWeatherCards([future, yesterday, tomorrow, contract('closed', 4, 'closed')], 'es', now);
+  assert.equal(next.sample.id, 'tomorrow');
+
+  assert.equal(groupWormWeatherCards([yesterday], 'es', now)[0].sample, null);
+});
+
 test('weather without a verified city uses its individual market card', () => {
   const country = weather('national', { geoLocations: [{ ...mexico, granularity: 'country' }] });
   const unknown = weather('global', { geoStatus: 'unknown', geoLocations: [] });

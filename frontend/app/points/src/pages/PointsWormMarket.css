@@ -21,11 +21,89 @@
   padding-inline: 9px;
 }
 
-.worm-chart .worm-chart-status {
+.external-market-detail.worm-catalog-detail {
+  width: min(100%, 1500px);
+  --worm-detail-gutter: clamp(12px, 2vw, 28px);
+  padding-inline-start: max(var(--worm-detail-gutter), env(safe-area-inset-left, 0px));
+  padding-inline-end: max(var(--worm-detail-gutter), env(safe-area-inset-right, 0px));
+}
+
+@media (width > 740px) {
+  .external-detail-grid.worm-catalog-readouts {
+    grid-template-columns: minmax(0, 1fr) clamp(272px, 25vw, 344px);
+  }
+}
+
+.worm-chart {
+  min-width: 0;
+  border: 1px solid var(--border);
+  background: var(--surface1);
+}
+
+.worm-chart-header h2 {
+  margin: 0;
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.worm-chart .points-ui-tabs {
+  max-width: 100%;
+}
+
+.worm-chart .points-ui-tabs button {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.worm-chart-body {
+  padding: 14px clamp(8px, 1vw, 14px) 12px;
+}
+
+.worm-chart-close {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+  font: 500 11px/1.3 var(--font-body);
+}
+
+.worm-chart [tabindex]:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.worm-chart-status {
   display: grid;
   place-items: center;
   min-height: 240px;
+  margin: 0;
+  color: var(--text-secondary);
+  font: 500 13px/1.4 var(--font-body);
   text-align: center;
+}
+
+.worm-chart-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 12px;
+}
+
+.worm-chart-footer > .points-ui-tabs {
+  margin-inline-start: auto;
+}
+
+.worm-chart-notes {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.worm-chart-footer small {
+  color: var(--text-secondary);
+  font: 500 11px/1.4 var(--font-body);
 }
 
 .worm-quotes table {
@@ -101,4 +179,26 @@
 
 .worm-snapshot .external-panel-note {
   margin-top: 16px;
+}
+
+.worm-fee-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--points-space-2);
+  margin-top: var(--points-space-3);
+}
+
+.worm-fee-controls .points-ui-tabs {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.worm-fee-breakdown dl {
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  column-gap: var(--points-space-4);
+}
+
+.worm-fee-breakdown .external-panel-note {
+  margin-top: var(--points-space-3);
 }

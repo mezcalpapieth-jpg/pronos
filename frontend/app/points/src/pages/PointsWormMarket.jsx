@@ -4,12 +4,15 @@ import { useLang } from '@app/lib/i18n.js';
 import { WORM_HISTORY_RANGES } from '../../../../shared/worm-history.js';
 import { validWormEventId, wormEventPath } from '@app/lib/wormRoutes.js';
 import MultiSparkline from '@app/components/MultiSparkline.jsx';
+import { priceDomain } from '@app/components/Sparkline.jsx';
 import { MarketRules, WormMarketSchedule, odds, time } from '@app/components/WormMarketReadout.jsx';
 import { wormClient } from '../lib/useWormCatalog.js';
 import { localizeWormMarket, toWormPronosCard, WORM_CATEGORIES } from '../lib/wormDiscovery.js';
+import { Card, Tabs } from '../ui/index.jsx';
 import '@app/pages/WormPreviewPage.css';
 import './PointsExternalMarkets.css';
 import { WormMarketTeams } from '../components/WormSoccerRows.jsx';
+import WormFeeEstimate from '../components/WormFeeEstimate.jsx';
 import './PointsWormMarket.css';
 
 function outcomeLabel(market, outcome, lang) {
@@ -17,9 +20,12 @@ function outcomeLabel(market, outcome, lang) {
   return market?.outcomes.find(option => option.is_yes === isYes)?.text || (isYes ? (lang === 'en' ? 'Yes' : 'Sí') : 'No');
 }
 
-function MarketChart({ id, market, lang }) {
+const CHART_TIME_ZONE = 'America/Mexico_City';
+
+function MarketChart({ id, market, lang, initialOutcome }) {
   const en = lang === 'en';
   const [range, setRange] = useState('7d');
+  const [outcome, setOutcome] = useState(initialOutcome || 'yes');
   const [result, setResult] = useState(null);
   useEffect(() => {
     const controller = new AbortController();
@@ -32,41 +38,66 @@ function MarketChart({ id, market, lang }) {
   }, [id, range]);
   const active = result?.range === range ? result : null;
   const history = active?.history;
-  const series = history?.series.filter(line => line.data.length > 0).map(line => ({
-    ...line, label: outcomeLabel(market, line.key, lang), color: line.key === 'yes' ? 'var(--yes)' : 'var(--red)',
-    strokeDasharray: line.key === 'no' ? '5 3' : undefined,
-  }));
+  const selectedSeries = history?.series.find(line => line.key === outcome);
+  const label = outcomeLabel(market, outcome, lang);
+  const color = outcome === 'yes' ? 'var(--yes)' : 'var(--red)';
+  const intervalSeconds = WORM_HISTORY_RANGES[range].intervalSeconds;
+  // Worm timestamps buckets at their start. Plot each close when the bucket ends.
+  const points = selectedSeries?.data.map(point => ({ ...point, t: point.t + intervalSeconds }));
+  const latest = points?.at(-1);
+  const hasGaps = points?.some((point, index) => index > 0 && point.t - points[index - 1].t > intervalSeconds);
+  const locale = en ? 'en-US' : 'es-MX';
+  const percent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 });
+  const formatPrice = value => percent.format(value / 100);
+  const closedAt = latest && new Date(latest.t * 1000);
+  const domain = latest && priceDomain(points.map(point => point.p));
+
   return (
-    <section className="external-panel worm-chart" aria-labelledby="worm-chart-heading" aria-busy={!active}>
-      <header className="worm-panel-heading">
-        <h2 id="worm-chart-heading">{en ? 'Odds history' : 'Historial de probabilidades'}</h2>
-        <div className="external-market-filters worm-history-ranges" role="group" aria-label={en ? 'Time range' : 'Periodo'}>
-          {Object.entries(WORM_HISTORY_RANGES).map(([period, { label }]) => (
-            <button type="button" key={period} aria-pressed={range === period} onClick={() => setRange(period)}>
-              {en ? label.en : label.es}
-            </button>
-          ))}
+    <Card className="worm-chart" aria-labelledby="worm-chart-heading" aria-busy={!active}>
+      <header className="points-market-chart-header worm-chart-header">
+        <div>
+          <h2 id="worm-chart-heading">{en ? 'Odds history' : 'Historial de probabilidades'}</h2>
+          {closedAt && (
+            <p className="worm-chart-close">
+              {en ? 'Last candle close' : 'Último cierre'} ·{' '}
+              <time dateTime={closedAt.toISOString()}>{closedAt.toLocaleString(locale, {
+                timeZone: CHART_TIME_ZONE, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+              })}</time>
+            </p>
+          )}
         </div>
+        <Tabs label={en ? 'Outcome' : 'Resultado'} value={outcome} onChange={setOutcome}
+          options={['yes', 'no'].map(value => ({ value, label: outcomeLabel(market, value, lang) }))} />
       </header>
-      {series?.length ? (
-        <>
+      <div className="worm-chart-body">
+        {latest ? (
           <MultiSparkline
-            series={series} height={260} domainMin={0} domainMax={100} showActivity={false}
-            timeZone="America/Mexico_City" timeMin={history.startTime} timeMax={history.endTime}
-            maxGapSeconds={WORM_HISTORY_RANGES[range].intervalSeconds}
+            key={outcome} series={[{ key: outcome, label, color, data: points }]}
+            height={240} strokeWidth={2} domainMin={domain.min} domainMax={domain.max}
+            showActivity={false} showLegend={false} showEndValue formatValue={formatPrice}
+            inspectionLabel={en ? 'Price history. Use the arrow keys to inspect prices.' : 'Historial de precios. Usa las flechas para consultar los precios.'}
+            timeZone={CHART_TIME_ZONE} timeMin={history.startTime} timeMax={history.endTime}
+            maxGapSeconds={intervalSeconds} connectGaps
           />
-          {series.some(line => line.derived) && <p className="external-panel-note">
-            {en ? 'The No series is calculated as 100% minus the Yes price.' : 'La serie de «No» se calcula como 100% menos el precio de «Sí».'}
-          </p>}
-        </>
-      ) : (
-        <p className="worm-chart-status" role={active?.error ? 'alert' : 'status'}>
-          {!active ? (en ? 'Loading odds history…' : 'Cargando historial…')
-            : active.error ? (en ? 'Worm history is temporarily unavailable.' : 'El historial de Worm no está disponible por ahora.')
-              : (en ? 'Worm has no price history for this period.' : 'Worm no publicó historial de precios para este periodo.')}
-        </p>
-      )}
-    </section>
+        ) : (
+          <p className="worm-chart-status" role={active?.error ? 'alert' : 'status'}>
+            {!active ? (en ? 'Loading odds history…' : 'Cargando historial…')
+              : active.error ? (en ? 'Worm history is temporarily unavailable.' : 'El historial de Worm no está disponible por ahora.')
+                : (en ? 'Worm has no price history for this period.' : 'Worm no publicó historial de precios para este periodo.')}
+          </p>
+        )}
+        <footer className="worm-chart-footer">
+          {latest && (hasGaps || selectedSeries.derived) && (
+            <div className="worm-chart-notes">
+              {hasGaps && <small>{en ? 'Faint segments carry forward the last close.' : 'Los tramos tenues conservan el cierre anterior.'}</small>}
+              {selectedSeries.derived && <small>{label} = 100% − {outcomeLabel(market, 'yes', lang)}</small>}
+            </div>
+          )}
+          <Tabs label={en ? 'Time range' : 'Periodo'} value={range} onChange={setRange}
+            options={Object.entries(WORM_HISTORY_RANGES).map(([value, { label }]) => ({ value, label: en ? label.en : label.es }))} />
+        </footer>
+      </div>
+    </Card>
   );
 }
 
@@ -291,26 +322,32 @@ function WormMarketDetail({ id, lang }) {
       )}
       {!error && (
         <div className="external-detail-grid worm-catalog-readouts">
-          <MarketChart id={id} market={localized} lang={lang} />
-          <OrderBook id={id} market={localized} lang={lang} initialOutcome={selectedOutcome} />
-          {card && (
-            <>
-              {market.state === 'open' && <SnapshotPanel id={id} market={localized} lang={lang} />}
-              <MarketRules market={localized} lang={lang} inline />
-              <section className="external-panel worm-market-facts" aria-labelledby="worm-facts-heading">
-                <h2 id="worm-facts-heading">{en ? 'Market details' : 'Datos del mercado'}</h2>
-                <dl>
-                  <WormMarketSchedule market={market} lang={lang} />
-                  {card.lastTradePrice != null && (
-                    <div><dt>{en ? 'Last trade price' : 'Último precio negociado'}</dt>
-                      <dd>{odds(card.lastTradePrice, lang)}</dd></div>
-                  )}
-                  {market.provider && <div><dt>{en ? 'Default venue' : 'Plataforma predeterminada'}</dt>
-                    <dd>{market.provider}</dd></div>}
-                </dl>
-              </section>
-            </>
-          )}
+          <div className="external-detail-primary">
+            <MarketChart key={id} id={id} market={localized} lang={lang} initialOutcome={selectedOutcome} />
+            {card && (
+              <>
+                {market.state === 'open' && <SnapshotPanel id={id} market={localized} lang={lang} />}
+                <section className="external-panel worm-market-facts" aria-labelledby="worm-facts-heading">
+                  <h2 id="worm-facts-heading">{en ? 'Market details' : 'Datos del mercado'}</h2>
+                  <dl>
+                    <WormMarketSchedule market={market} lang={lang} />
+                    {card.lastTradePrice != null && (
+                      <div><dt>{en ? 'Last trade price' : 'Último precio negociado'}</dt>
+                        <dd>{odds(card.lastTradePrice, lang)}</dd></div>
+                    )}
+                    {market.provider && <div><dt>{en ? 'Default venue' : 'Plataforma predeterminada'}</dt>
+                      <dd>{market.provider}</dd></div>}
+                  </dl>
+                </section>
+                {market.state === 'open' && <WormFeeEstimate key={selectedOutcome} market={localized}
+                  lang={lang} initialOutcome={selectedOutcome} />}
+              </>
+            )}
+          </div>
+          <aside className="external-detail-secondary">
+            <OrderBook id={id} market={localized} lang={lang} initialOutcome={selectedOutcome} />
+            {card && <MarketRules market={localized} lang={lang} inline />}
+          </aside>
         </div>
       )}
     </main>

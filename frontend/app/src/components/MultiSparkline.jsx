@@ -62,6 +62,7 @@ function axisTicks(min, max, target = 4) {
 }
 
 const clampPct = (v) => Math.max(0, Math.min(100, v));
+const formatWholePercent = (value) => `${Math.round(value)}%`;
 
 // Last point at or before `time` — the price the market was actually
 // showing then, since a series holds flat between trades.
@@ -86,6 +87,10 @@ export default function MultiSparkline({
   emptyLabel = 'Sin actividad todavía',
   emptySubLabel = 'El precio se moverá con el primer trade.',
   showEmptyState = true,
+  showLegend = true,
+  showEndValue = false,
+  formatValue = formatWholePercent,
+  inspectionLabel,
   legendNote = null,
   annotations = [],
   domainMin,
@@ -96,6 +101,7 @@ export default function MultiSparkline({
   xMode = 'time',
   jumpShape = 'step',
   maxGapSeconds,
+  connectGaps = false,
   style = {},
 }) {
   const uid = useId().replace(/:/g, '');
@@ -186,7 +192,7 @@ export default function MultiSparkline({
   const padX = 3;
   const padY = 4;
   const chartWidth = measuredWidth > 0 ? measuredWidth : Math.max(20, width);
-  const yAxisGutter = Math.min(38, Math.max(30, chartWidth * 0.06));
+  const yAxisGutter = showEndValue ? 60 : Math.min(38, Math.max(30, chartWidth * 0.06));
   const xAxisHeight = useMovementAxis ? 0 : 18;
   const plotRight = Math.max(20, chartWidth - yAxisGutter);
   const plotBottom = Math.max(16, height - xAxisHeight);
@@ -234,7 +240,6 @@ export default function MultiSparkline({
   };
 
   const yTicks = useMemo(() => axisTicks(domain.min, domain.max), [domain]);
-  const visibleYTicks = yTicks.filter(tick => yForValue(tick) < plotBottom - padY - 6);
 
   const xTicks = useMemo(() => {
     if (useMovementAxis || !timeBounds) return [];
@@ -286,12 +291,17 @@ export default function MultiSparkline({
     const last = coords[coords.length - 1];
     if (line.hasHistory && Number.isFinite(maxGapSeconds)) {
       const segments = [[coords[0]]];
+      const bridges = [];
       for (let i = 1; i < coords.length; i++) {
-        if (pts[i].t - pts[i - 1].t > maxGapSeconds) segments.push([]);
+        if (pts[i].t - pts[i - 1].t > maxGapSeconds) {
+          if (connectGaps) bridges.push(linePath([coords[i - 1], coords[i]]));
+          segments.push([]);
+        }
         segments.at(-1).push(coords[i]);
       }
       return {
         d: segments.map(linePath).filter(Boolean).join(' '),
+        gapPath: bridges.join(' '),
         end: last,
         markers: segments.filter(segment => segment.length === 1).map(([point]) => point),
       };
@@ -303,6 +313,8 @@ export default function MultiSparkline({
   };
 
   const drawn = lines.map(line => ({ line, ...pathFor(line) }));
+  const endValue = showEndValue && drawn.length === 1 && drawn[0].line.hasHistory ? drawn[0] : null;
+  const visibleYTicks = yTicks.filter(tick => yForValue(tick) < plotBottom - padY - 6);
 
   const eventAnnotations = useMemo(() => {
     if (useMovementAxis || !timeBounds || !Array.isArray(annotations)) return [];
@@ -379,7 +391,7 @@ export default function MultiSparkline({
     return [...set].sort((a, b) => a - b);
   }, [lines]);
 
-  function handleMouseMove(e) {
+  function inspectPointer(e) {
     if (useMovementAxis) return;
     if (snapTimes.length === 0) return;
     const rect = e.currentTarget.getBoundingClientRect();
@@ -392,6 +404,24 @@ export default function MultiSparkline({
       if (distance < bestDistance) { bestDistance = distance; best = candidate; }
     }
     setHoveredTime(best);
+  }
+
+  const canInspect = Boolean(inspectionLabel && !useMovementAxis && snapTimes.length);
+
+  function inspectKey(event) {
+    const last = snapTimes.length - 1;
+    const current = snapTimes.indexOf(hoveredTime);
+    let next;
+    switch (event.key) {
+      case 'ArrowLeft': next = current < 0 ? last : Math.max(0, current - 1); break;
+      case 'ArrowRight': next = Math.min(last, current + 1); break;
+      case 'Home': next = 0; break;
+      case 'End': next = last; break;
+      case 'Escape': setHoveredTime(null); return;
+      default: return;
+    }
+    event.preventDefault();
+    setHoveredTime(snapTimes[next]);
   }
 
   const hoverX = hoveredTime != null ? xForTime(hoveredTime) : null;
@@ -427,7 +457,7 @@ export default function MultiSparkline({
     <div style={{ width: '100%', ...style }}>
       {/* Legend — the only place each line is named, since on a shared
           axis a left-hand row label would point at nothing. */}
-      <div style={{
+      {showLegend && <div style={{
         display: 'flex',
         flexWrap: 'wrap',
         gap: '6px 16px',
@@ -470,19 +500,30 @@ export default function MultiSparkline({
                 fontVariantNumeric: 'tabular-nums',
                 fontWeight: 700,
               }}>
-                {Math.round(shown)}%
+                {formatValue(shown)}
               </strong>
             </span>
           );
         })}
         {legendNote}
-      </div>
+      </div>}
 
       <div
         ref={plotRef}
-        style={{ position: 'relative', width: '100%', height }}
-        onMouseMove={handleMouseMove}
-        onMouseLeave={() => setHoveredTime(null)}
+        style={{ position: 'relative', width: '100%', height, touchAction: canInspect ? 'pan-y' : undefined }}
+        role={canInspect ? 'group' : undefined}
+        aria-label={canInspect ? inspectionLabel : undefined}
+        tabIndex={canInspect ? 0 : undefined}
+        onKeyDown={canInspect ? inspectKey : undefined}
+        onBlur={canInspect ? () => setHoveredTime(null) : undefined}
+        onPointerDown={canInspect ? inspectPointer : undefined}
+        onPointerMove={canInspect ? inspectPointer : undefined}
+        onPointerLeave={canInspect ? event => {
+          if (event.pointerType !== 'touch') setHoveredTime(null);
+        } : undefined}
+        onPointerCancel={canInspect ? () => setHoveredTime(null) : undefined}
+        onMouseMove={canInspect ? undefined : inspectPointer}
+        onMouseLeave={canInspect ? undefined : () => setHoveredTime(null)}
       >
         <svg
           width="100%"
@@ -528,6 +569,21 @@ export default function MultiSparkline({
               })}
             </g>
           )}
+
+          {drawn.map(({ line, gapPath }) => gapPath && (
+            <path
+              key={`gap-${line.key}`}
+              data-gap-series={line.key}
+              d={gapPath}
+              fill="none"
+              stroke={line.color}
+              strokeWidth={strokeWidth}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              vectorEffect="non-scaling-stroke"
+              opacity={0.45}
+            />
+          ))}
 
           {drawn.map(({ line, d }) => (
             <path
@@ -648,6 +704,7 @@ export default function MultiSparkline({
           const v = hoverReadouts?.[i];
           if (v == null) return null;
           const labelY = hoverLabelY?.[i] ?? yForValue(v);
+          const anchorLeft = canInspect && hoverX > chartWidth / 2;
           return (
             <div
               key={`hover-label-${line.key}`}
@@ -655,8 +712,8 @@ export default function MultiSparkline({
                 position: 'absolute',
                 left: `${(hoverX / chartWidth) * 100}%`,
                 top: `${(labelY / height) * 100}%`,
-                transform: 'translate(9px, -50%)',
-                display: 'flex',
+                transform: anchorLeft ? 'translate(calc(-100% - 9px), -50%)' : 'translate(9px, -50%)',
+                display: canInspect ? 'block' : 'flex',
                 alignItems: 'stretch',
                 background: 'var(--surface2)',
                 border: '1px solid var(--border)',
@@ -668,17 +725,20 @@ export default function MultiSparkline({
                 fontWeight: 700,
                 color: 'var(--text-primary)',
                 whiteSpace: 'nowrap',
+                maxWidth: canInspect ? '44%' : undefined,
+                overflow: canInspect ? 'hidden' : undefined,
+                textOverflow: canInspect ? 'ellipsis' : undefined,
                 pointerEvents: 'none',
                 fontVariantNumeric: 'tabular-nums',
                 zIndex: 11,
               }}
             >
-              {line.label} {Math.round(v)}%
+              {line.label} {formatValue(v)}
             </div>
           );
         })}
 
-        {visibleYTicks.map((tick) => (
+        {visibleYTicks.filter(tick => !endValue || Math.abs(yForValue(tick) - endValue.end.y) >= 17).map((tick) => (
           <span
             key={`ylabel-${tick}`}
             aria-hidden="true"
@@ -691,8 +751,8 @@ export default function MultiSparkline({
               textAlign: 'right',
               fontFamily: 'var(--font-mono)',
               fontSize: 10.5,
-              color: 'var(--text-muted)',
-              opacity: 0.65,
+              color: canInspect ? 'var(--text-secondary)' : 'var(--text-muted)',
+              opacity: canInspect ? 1 : 0.65,
               pointerEvents: 'none',
               fontVariantNumeric: 'tabular-nums',
             }}
@@ -700,6 +760,27 @@ export default function MultiSparkline({
             {tick}%
           </span>
         ))}
+
+        {endValue && (
+          <strong
+            data-end-value
+            style={{
+              position: 'absolute',
+              right: 0,
+              top: endValue.end.y,
+              transform: 'translateY(-50%)',
+              padding: '3px 5px',
+              borderRadius: 4,
+              background: 'var(--surface2)',
+              color: endValue.line.color,
+              font: '700 14px/1.2 var(--font-mono)',
+              fontVariantNumeric: 'tabular-nums',
+              pointerEvents: 'none',
+            }}
+          >
+            {formatValue(endValue.line.points.at(-1).p)}
+          </strong>
+        )}
 
         {xTicks.map((tick, i) => (
           <span
@@ -714,8 +795,8 @@ export default function MultiSparkline({
                 : (i === xTicks.length - 1 ? 'translateX(-100%)' : 'translateX(-50%)'),
               fontFamily: 'var(--font-mono)',
               fontSize: 10,
-              color: 'var(--text-muted)',
-              opacity: 0.6,
+              color: canInspect ? 'var(--text-secondary)' : 'var(--text-muted)',
+              opacity: canInspect ? 1 : 0.6,
               whiteSpace: 'nowrap',
               pointerEvents: 'none',
               fontVariantNumeric: 'tabular-nums',
@@ -781,6 +862,14 @@ export default function MultiSparkline({
           >
             {formatTimestamp(hoveredTime, timeFormatter)}
           </div>
+        )}
+        {canInspect && (
+          <span aria-live="polite" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)' }}>
+            {hoverReadouts && [
+              formatTimestamp(hoveredTime, timeFormatter),
+              ...drawn.map(({ line }, i) => hoverReadouts[i] == null ? '' : `${line.label} ${formatValue(hoverReadouts[i])}`),
+            ].filter(Boolean).join(', ')}
+          </span>
         )}
       </div>
     </div>

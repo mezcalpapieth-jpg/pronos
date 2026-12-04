@@ -44,6 +44,21 @@
   flex: 0 0 auto;
 }
 
+.points-category-bar button.points-category-pill--neta {
+  background: linear-gradient(170deg, #ffc178 0%, #ff8e43 46%, #ff630e 100%);
+  color: #281304;
+  box-shadow: inset 0 0 0 1px #ffae72, inset 0 1px 1px #fff3, 0 2px 6px #ff630e33;
+}
+
+.points-category-bar button.points-category-pill--neta:hover {
+  background: linear-gradient(170deg, #ffd09b 0%, #ffa459 46%, #ff7725 100%);
+  color: #281304;
+}
+
+.points-category-bar button.points-category-pill--neta[aria-current='page'] {
+  box-shadow: inset 0 0 0 2px #783006, inset 0 0 0 3px #ffd2ad, 0 2px 6px #ff630e33;
+}
+
 .points-category-news-dot {
   flex: none;
   width: var(--points-space-2);

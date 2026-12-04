@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useLang, useT } from '@app/lib/i18n.js';
-import { wormEventPath } from '@app/lib/wormRoutes.js';
+import { wormEventPath, wormMarketPath } from '@app/lib/wormRoutes.js';
 import { wormClient } from '../lib/useWormCatalog.js';
 import { formatWormEventDate, wormEventSchedule } from '../lib/wormEvents.js';
 import { wormPrimaryTeamMarket, wormTeamMatch, wormTeamScope } from '../lib/wormOutcomePreview.js';
@@ -80,12 +80,14 @@ export default function WormEventCard({ market, leagueName }) {
     </div>
   );
   const sports = market.category === 'deportes' || market.category === 'esports';
-  const matchWinner = sports && wormPrimaryTeamMarket(market.contracts, bookSample.eventTitle);
+  const matchWinner = sports && wormPrimaryTeamMarket(market.contracts, bookSample?.eventTitle);
   const previews = matchWinner ? [matchWinner] : market.contracts.slice(0, 2);
+  const directContract = !soccer && previews.length === 1 ? previews[0] : null;
+  const cardPath = directContract ? wormMarketPath(directContract.id) : eventPath;
+  const footerLabel = directContract ? (en ? 'View market' : 'Ver mercado') : (en ? 'View markets' : 'Ver mercados');
   const winnerNamesAppearInRows = matchWinner && wormTeamMatch(matchWinner).length === 2
     && matchWinner.outcomeOptions?.length === 2
     && matchWinner.outcomeOptions.every(option => option?.text && !/^(?:yes|no|sí)$/i.test(option.text));
-  const footer = <span className="mock-card-deadline">{en ? 'View markets' : 'Ver mercados'} →</span>;
 
   return (
     <article
@@ -101,7 +103,7 @@ export default function WormEventCard({ market, leagueName }) {
         </div>
       </div>
       <div className="mock-card-body">
-        <Link className="worm-event-card-link" to={eventPath} state={eventState}>{title}</Link>
+        <Link className="worm-event-card-link" to={cardPath} state={eventState}>{title}</Link>
         {sports && !soccer && !winnerNamesAppearInRows && (
           <WormMarketTeams market={bookSample} lang={lang} />
         )}
@@ -109,16 +111,22 @@ export default function WormEventCard({ market, leagueName }) {
           <WormSoccerRows rows={primaryRows} lang={lang} league={detail.card.league || bookSample.league}
             eventLogo={detail.card.logo || bookSample.logo} returnState={childState} />
         )}
-        {primaryRows.length === 0 && previews.map(contract => (
+        {primaryRows.length === 0 && (!soccer || detail) && previews.map(contract => (
           <WormCardBook key={contract.id} marketId={contract.id} cardRef={cardRef} lang={lang} market={contract}
-            live={contract.state === 'open'} label={contract === matchWinner ? undefined : contract.contractTitle}
-            returnState={childState} linkOutcomes />
+            live={contract.state === 'open'}
+            label={contract === matchWinner || label === contract.contractTitle ? undefined : contract.contractTitle}
+            returnState={directContract ? eventState : childState} linkOutcomes />
         ))}
       </div>
-      {primaryRows.length > 0 && <WormCardBook marketId={primaryRows[0].marketId} cardRef={cardRef} lang={lang}
-        live={primaryRows[0].state === 'open'} label={primaryRows[0].title} returnState={childState} linkOutcomes />}
       <div className="mock-card-footer">
-        <Link className="worm-event-card-link" to={eventPath} state={eventState} aria-label={`${en ? 'View markets' : 'Ver mercados'} · ${label}`}>{footer}</Link>
+        <Link className="worm-event-card-link" to={cardPath} state={eventState} aria-label={`${footerLabel} · ${label}`}>
+          <span className="mock-card-deadline">{footerLabel} →</span>
+        </Link>
+        {directContract && market.contracts.length > 1 && (
+          <Link className="worm-event-card-link" to={eventPath} state={eventState}>
+            <span className="mock-card-deadline">{en ? 'More markets' : 'Más mercados'} →</span>
+          </Link>
+        )}
       </div>
     </article>
   );

@@ -28,6 +28,10 @@ const WORM_DISCOVERY = import.meta.env.VITE_WORM_PREVIEW_ENABLED === 'true';
 export const CATEGORY_TABS = [
   { slug: 'noticias',    tKey: 'points.cat.noticias',   news: true },
   { slug: 'all',         tKey: 'points.cat.trending'    },
+  ...(WORM_DISCOVERY ? [
+    { slug: 'neta', tKey: 'points.cat.neta' },
+    { slug: 'weather', tKey: 'points.topic.weather' },
+  ] : []),
   ...(stocksEnabled ? [{ slug: 'stocks', tKey: 'points.cat.stocks' }] : []),
   { slug: 'nuevos-mercados', tKey: 'points.cat.worldCup', highlight: true },
   { slug: 'mexico',      tKey: 'points.cat.mexico'      },
@@ -38,7 +42,6 @@ export const CATEGORY_TABS = [
   { slug: 'ai',          tKey: 'points.cat.ai'           },
   { slug: 'crypto',      tKey: 'points.cat.crypto'      },
   { slug: 'finanzas',    tKey: 'points.cat.finanzas'    },
-  ...(WORM_DISCOVERY ? [{ slug: 'weather', tKey: 'points.topic.weather' }] : []),
   { slug: 'infraestructura', tKey: 'points.cat.infraestructura' },
   { slug: 'porresolver', tKey: 'points.cat.porresolver' },
   { slug: 'resueltos',   tKey: 'points.cat.resueltos'   },
@@ -105,7 +108,7 @@ export default function PointsCategoryBar() {
               as="button"
               type="button"
               key={cat.slug}
-              className="points-category-pill"
+              className={cat.slug === 'neta' ? 'points-category-pill points-category-pill--neta' : 'points-category-pill'}
               aria-current={active === cat.slug ? 'page' : undefined}
               onClick={() => handleClick(cat.slug)}
             >

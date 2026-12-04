@@ -53,6 +53,7 @@ import { WORM_TOPIC_FILTERS, wormTopicFilter } from '../../../../shared/worm-top
 const SLUG_TO_TITLE_KEY = {
   deportes:    'points.cat.deportes',
   esports:     'points.cat.esports',
+  neta:        'points.cat.neta',
   musica:      'points.cat.musica',
   mexico:      'points.cat.mexico',
   infraestructura: 'points.cat.infraestructura',
@@ -236,7 +237,7 @@ function canonicalCategorySlug(value) {
   return CATEGORY_SLUG_ALIASES[value] || value;
 }
 
-const GEO_FILTER_EXCLUDED_CATEGORIES = new Set(['all', 'crypto', 'ai', 'esports', 'world-cup', 'nuevos-mercados', 'porresolver', 'resueltos', 'noticias']);
+const GEO_FILTER_EXCLUDED_CATEGORIES = new Set(['all', 'crypto', 'ai', 'esports', 'neta', 'world-cup', 'nuevos-mercados', 'porresolver', 'resueltos', 'noticias']);
 
 function isPromotedAicmChildMarket(m) {
   return !isAicmDelayMarket(m)
@@ -359,13 +360,13 @@ export default function PointsCategoryPage() {
     limit: wormSport ? 100 : 48, sort: wormSort, lang,
     enabled: wormEnabled,
   });
-  // The regional category also includes local weather events. Leave that
-  // request scoped to weather so global sports and crypto cannot bury them.
-  const regionalWeather = useWormCatalog({
-    category: 'weather', limit: 100, sort: wormSort, lang, enabled: wormEnabled && slug === 'mexico' && topic === 'all',
+  const weatherShelf = wormCategory === 'weather';
+  const weatherCatalog = useWormCatalog({
+    weatherEvents: true, limit: 48, lang,
+    enabled: wormEnabled && !wormSearch && (weatherShelf || (slug === 'mexico' && topic === 'all')),
   });
   const wormCards = useMemo(() => {
-    const byId = new Map([...wormCatalog.markets, ...regionalWeather.markets].map(market => [market.id, market]));
+    const byId = new Map([...wormCatalog.markets, ...weatherCatalog.markets].map(market => [market.id, market]));
     return [...byId.values()].map(market => {
       const card = toWormPronosCard(market, { lang });
       if (!card) return null;
@@ -373,7 +374,7 @@ export default function PointsCategoryPage() {
       if (market.sport !== wormSport || (wormLeague && market.league !== wormLeague)) return null;
       return { ...card, sport: isEsports ? 'esports' : sport, league: isBoxing ? 'boxing' : selectedWormLeague ?? card.league };
     }).filter(Boolean);
-  }, [wormCatalog.markets, regionalWeather.markets, lang, sport, isEsports, isBoxing, selectedWormLeague, wormSport, wormLeague]);
+  }, [wormCatalog.markets, weatherCatalog.markets, lang, sport, isEsports, isBoxing, selectedWormLeague, wormSport, wormLeague]);
 
   useEffect(() => {
     if (routeSlug !== slug) {
@@ -518,12 +519,16 @@ export default function PointsCategoryPage() {
   }, [markets, loading, wormCards, slug, categoryFilter, isNewMarketsShelf, nowMs, sport, league, resueltosCat, cryptoType,
     geo, topic, supportsGeoFilters, supportsTopicFilters, selectedWormTopic, searchQuery, wormSearch, featuredTeamKeys, sort]);
 
-  const browseCards = useMemo(() => groupWormEventCards(groupWormWeatherCards(filtered, lang)), [filtered, lang]);
-  const wormPending = leaguePending || wormCatalog.pending || regionalWeather.pending;
-  const wormPages = [wormCatalog, regionalWeather].filter(page => page.nextCursor || page.error);
+  const browseCards = useMemo(() => {
+    const cards = groupWormEventCards(groupWormWeatherCards(filtered, lang));
+    if (!weatherShelf) return cards;
+    return [...cards.filter(card => card.weatherCity), ...cards.filter(card => !card.weatherCity)];
+  }, [filtered, lang, weatherShelf]);
+  const wormPending = leaguePending || wormCatalog.pending || weatherCatalog.pending;
+  const wormPages = [wormCatalog, weatherCatalog].filter(page => page.nextCursor || page.error);
   const wormCanLoadMore = wormPages.some(page => page.nextCursor);
   const gridLoading = !filtered.length && (loading || (wormPending && !wormCanLoadMore));
-  const gridError = !filtered.length && (error || wormCatalog.error || regionalWeather.error);
+  const gridError = !filtered.length && (error || wormCatalog.error || weatherCatalog.error);
 
   function setSport(next) {
     const params = new URLSearchParams(searchParams);

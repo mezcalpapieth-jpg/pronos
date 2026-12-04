@@ -33,7 +33,8 @@ export function getWormWeatherCity(market, lang = 'es') {
   return { slug, name, location };
 }
 
-export function groupWormWeatherCards(markets, lang = 'es') {
+export function groupWormWeatherCards(markets, lang = 'es', now = Date.now()) {
+  const today = calendarDay(new Date(now).toISOString());
   const groups = new Map();
   const cards = [];
   for (const market of markets) {
@@ -42,26 +43,35 @@ export function groupWormWeatherCards(markets, lang = 'es') {
       cards.push(market);
       continue;
     }
-    const group = groups.get(city.slug);
-    if (group) {
-      group.marketCount += 1;
-      if (!group.sample && market.state === 'open' && market.contractTitle) group.sample = market;
-      continue;
+    let card = groups.get(city.slug);
+    if (!card) {
+      card = {
+        id: 'worm-weather-city-' + city.slug,
+        source: 'worm',
+        surface: 'worm',
+        category: 'weather',
+        categoryLabel: market.categoryLabel,
+        displayTitle: city.name,
+        weatherCity: city.slug,
+        marketCount: 0,
+        sample: null,
+        sampleDay: null,
+        geoLocations: [city.location],
+      };
+      groups.set(city.slug, card);
+      cards.push(card);
     }
-    const card = {
-      id: 'worm-weather-city-' + city.slug,
-      source: 'worm',
-      surface: 'worm',
-      category: 'weather',
-      categoryLabel: market.categoryLabel,
-      displayTitle: city.name,
-      weatherCity: city.slug,
-      marketCount: 1,
-      sample: market.state === 'open' && market.contractTitle ? market : null,
-      geoLocations: [city.location],
-    };
-    groups.set(city.slug, card);
-    cards.push(card);
+    card.marketCount += 1;
+    if (market.state !== 'open' || !market.contractTitle) continue;
+    // The provider's observation date belongs to the underlying event. Its
+    // resolution timestamp can be after midnight and refer to the next day.
+    const day = observationDay(market.eventTitle, market.eventLogo)
+      ?? calendarDay(market.endAt) ?? calendarDay(market.resolutionAt);
+    if (day && day < today) continue;
+    if (!card.sample || (day && (!card.sampleDay || day < card.sampleDay))) {
+      card.sample = market;
+      card.sampleDay = day;
+    }
   }
   return cards;
 }

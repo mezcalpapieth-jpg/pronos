@@ -9,7 +9,7 @@ export const WORM_CATEGORIES = Object.freeze([
   { providerCategory: 'finance', category: 'finanzas', tKey: 'points.cat.finanzas', label: { es: 'Finanzas', en: 'Finance' } },
   { providerCategory: 'weather', category: 'weather', tKey: 'points.topic.weather', label: { es: 'Clima', en: 'Weather' } },
   { providerCategory: 'tech', category: 'other', tKey: null, label: { es: 'Tecnología', en: 'Technology' } },
-  { providerCategory: 'wtf', category: 'other', tKey: null, label: { es: 'Otros', en: 'Other' } },
+  { providerCategory: 'wtf', category: 'neta', tKey: 'points.cat.neta', label: { es: 'Neta?', en: 'Neta?' } },
 ].map(item => Object.freeze({ ...item, label: Object.freeze(item.label) })));
 
 // These classifications may appear in an unfiltered response but are not part
