@@ -31,7 +31,7 @@ const CATEGORIES = new Set(['politics', 'sports', 'crypto', 'wtf', 'tech', 'fina
 const CATALOG_SORTS = new Set(['trending', 'ending_soon', 'created', 'total_volume']);
 const sportSlug = value => typeof value === 'string' && /^[a-z0-9][a-z0-9._-]{0,63}$/.test(value);
 const validCursor = value => typeof value === 'string' && value.length <= 2000 && /^[\x21-\x7e]+$/.test(value);
-const PUBLIC_READS = ['markets', 'market', 'history', 'weather_events', 'weather_event', 'sports_catalog', 'soccer_card', 'sports_events', 'sports_event', 'event', 'snapshot', 'stream', 'card_books'];
+const PUBLIC_READS = ['markets', 'featured', 'market', 'history', 'weather_events', 'weather_event', 'sports_catalog', 'soccer_card', 'sports_events', 'sports_event', 'event', 'snapshot', 'stream', 'card_books'];
 const validSnapshot = (result, id) => result?.source === 'worm' && result.readOnly === true
   && result.marketId === id && result.quoteOutcome === 'yes' && Number.isFinite(Date.parse(result.observedAt))
   && result.price && result.liquidity && result.movement && Array.isArray(result.sparkline);
@@ -108,6 +108,14 @@ export function createWormPreviewClient({ fetchImpl = globalThis.fetch, timeoutM
   }
 
   return {
+    async featured({ signal, lang = 'en' } = {}) {
+      const result = await request({ view: 'featured', ...(lang === 'es' ? { lang } : {}) }, signal);
+      if (result.source !== 'worm' || result.readOnly !== true || !validMarketPage(result, 80)
+        || !Array.isArray(result.pins) || !result.pins.every(pin => ['event', 'market'].includes(pin?.kind) && marketId(pin.id))) {
+        throw new Error('No se pudieron verificar los mercados destacados.');
+      }
+      return result;
+    },
     async markets({ signal, cursor = null, limit = 20, category = null, q = null, sort = null,
       sport = null, league = null, tag = null, group = null, resolutionAfter = null, lang = 'en' } = {}) {
       const phrase = typeof q === 'string' ? q.replace(/\s+/gu, ' ').trim() || null : null;

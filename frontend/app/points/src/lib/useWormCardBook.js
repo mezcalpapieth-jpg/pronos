@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { createWormPreviewClient } from '@app/lib/wormPreview.js';
-import { WORM_CARD_BOOK_BATCH_SIZE, WORM_CARD_BOOK_FRESH_MS } from '../../../../shared/worm-card-books.js';
+import { WORM_CARD_BOOK_BATCH_SIZE } from '../../../../shared/worm-card-books.js';
+import { wormQuoteCache } from './wormQuoteCache.js';
+import { useWormQuoteView } from './useWormQuoteView.js';
 
 const client = createWormPreviewClient({ timeoutMs: 8_000 });
 const queue = new Map();
@@ -26,11 +28,12 @@ async function flushBookRequests() {
   if (!marketIds.length) return;
 
   draining = true;
-  let books = [];
   try {
     if (!hidden) {
       const result = await client.cardBooks({ marketIds });
-      books = result.books;
+      wormQuoteCache.record(result.books.map(book => ({
+        marketId: book.marketId, outcomes: book.outcomes ?? { yes: book }, stale: book.stale,
+      })));
       if (result.retryAfterMs != null) retryAt = Date.now() + result.retryAfterMs;
     }
   } catch (error) {
@@ -39,8 +42,7 @@ async function flushBookRequests() {
     for (const id of marketIds) {
       const listeners = queue.get(id);
       queue.delete(id);
-      const book = books.find(row => row.marketId === id) ?? null;
-      listeners?.forEach(listener => listener(book));
+      listeners?.forEach(listener => listener());
     }
     draining = false;
     scheduleBookRequests();
@@ -50,14 +52,14 @@ async function flushBookRequests() {
 function requestCardBook(marketId, signal) {
   return new Promise(resolve => {
     const listeners = queue.get(marketId) ?? new Set();
-    const finish = (book) => {
+    const finish = () => {
       signal.removeEventListener('abort', abort);
-      resolve(book);
+      resolve();
     };
     const abort = () => {
       listeners.delete(finish);
       if (!listeners.size && queue.get(marketId) === listeners) queue.delete(marketId);
-      finish(null);
+      finish();
     };
     listeners.add(finish);
     queue.set(marketId, listeners);
@@ -66,26 +68,9 @@ function requestCardBook(marketId, signal) {
   });
 }
 
-function latestObservation(previous, incoming, isStale, now) {
-  if (typeof incoming?.observedAt !== 'string') return previous;
-  const timestamp = Date.parse(incoming.observedAt);
-  if (!Number.isFinite(timestamp) || timestamp > now + 5_000) return previous;
-  const previousTimestamp = Date.parse(previous?.observedAt);
-  if (timestamp < previousTimestamp) return previous;
-  const stale = isStale === true || incoming.stale === true;
-  if (timestamp === previousTimestamp && previous?.stale === true && !stale) return previous;
-  return { ...incoming, stale };
-}
-
-function freshUntil(quote) {
-  if (!quote || quote.stale) return 0;
-  return Date.parse(quote.observedAt) + WORM_CARD_BOOK_FRESH_MS;
-}
-
 export function useWormCardBook(marketId, cardRef) {
   const [visible, setVisible] = useState(false);
-  const [snapshot, setSnapshot] = useState(null);
-  const [checkedAt, setCheckedAt] = useState(Date.now);
+  const view = useWormQuoteView(marketId);
 
   useEffect(() => {
     if (!marketId) return undefined;
@@ -105,19 +90,8 @@ export function useWormCardBook(marketId, cardRef) {
     async function refresh() {
       if (loading || controller.signal.aborted || document.visibilityState === 'hidden') return;
       loading = true;
-      const book = await requestCardBook(marketId, controller.signal);
+      await requestCardBook(marketId, controller.signal);
       loading = false;
-      if (!book || controller.signal.aborted) return;
-
-      const now = Date.now();
-      setSnapshot(previous => {
-        const matching = previous?.marketId === marketId ? previous : null;
-        return {
-          marketId,
-          yes: latestObservation(matching?.yes ?? null, book.outcomes?.yes ?? book, book.stale, now),
-          no: latestObservation(matching?.no ?? null, book.outcomes?.no, book.stale, now),
-        };
-      });
     }
     refresh();
     const timer = setInterval(refresh, REFRESH_MS);
@@ -129,26 +103,5 @@ export function useWormCardBook(marketId, cardRef) {
     };
   }, [marketId, visible]);
 
-  const active = snapshot?.marketId === marketId ? snapshot : null;
-  const now = Math.max(checkedAt, Date.now());
-  const yesUntil = freshUntil(active?.yes);
-  const noUntil = freshUntil(active?.no);
-  const yesFresh = yesUntil > now;
-  const noFresh = noUntil > now;
-  const expiresAt = Math.min(yesFresh ? yesUntil : Infinity, noFresh ? noUntil : Infinity);
-
-  useEffect(() => {
-    if (!Number.isFinite(expiresAt)) return undefined;
-    const timer = setTimeout(() => setCheckedAt(Date.now()), Math.max(0, expiresAt - Date.now()));
-    return () => clearTimeout(timer);
-  }, [expiresAt]);
-
-  if (!active) return null;
-  const outcomes = { yes: yesFresh ? active.yes : null, no: noFresh ? active.no : null };
-  return {
-    marketId,
-    observedAt: yesFresh && (!noFresh || yesUntil <= noUntil) ? active.yes.observedAt : outcomes.no?.observedAt,
-    outcomes,
-    references: { yes: yesFresh ? null : active.yes, no: noFresh ? null : active.no },
-  };
+  return view;
 }

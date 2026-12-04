@@ -45,8 +45,9 @@ import WormEventCard from '../components/WormEventCard.jsx';
 import WormWeatherCityCard from '../components/WormWeatherCityCard.jsx';
 import { groupWormEventCards } from '../lib/wormEvents.js';
 import { groupWormWeatherCards } from '../lib/wormWeatherCities.js';
-import { useWormCatalog } from '../lib/useWormCatalog.js';
+import { useWormCatalog, wormClient } from '../lib/useWormCatalog.js';
 import { interleaveWormMarkets, toWormPronosCard } from '../lib/wormDiscovery.js';
+import { orderWormTrendingCards } from '../lib/wormTrending.js';
 import PointsMarketSort from '../components/PointsMarketSort.jsx';
 import { orderPointsMarkets, resolvePointsMarketSort } from '@app/lib/pointsMarketOrdering.js';
 import PointsActivityCarousel from '../components/PointsActivityCarousel.jsx';
@@ -185,18 +186,31 @@ export default function PointsHome({ onOpenLogin }) {
   // in the URL keeps deep-links work and lets the nav share state without
   // a React context.
   const searchQuery = searchParams.get('q') || '';
-  const defaultSort = wormDiscovery ? 'closing' : 'trending';
-  const sort = resolvePointsMarketSort(searchParams.get('sort'), defaultSort);
+  const sort = resolvePointsMarketSort(searchParams.get('sort'));
   const wormQuery = searchQuery.trim().replace(/\s+/gu, ' ');
   const canSearchWorm = wormQuery.length >= 2 && wormQuery.length <= 120;
+  const curateWorm = wormDiscovery && trendingView === 'markets' && sort === 'trending' && !wormQuery;
+  const [featuredWorm, setFeaturedWorm] = useState(null);
+  const wormSort = { volume: 'total_volume', closing: 'ending_soon', new: 'created' }[sort];
   const wormCatalog = useWormCatalog({
-    q: canSearchWorm ? wormQuery : undefined, sort: sort === 'closing' ? 'ending_soon' : undefined, limit: 64, lang,
+    q: canSearchWorm ? wormQuery : undefined, sort: wormSort, limit: 64, lang,
     enabled: wormDiscovery && trendingView === 'markets',
   });
   const { markets: wormMarkets, pending: wormMarketPending, error: wormMarketError } = wormCatalog;
   const { markets: wormWeatherMarkets, pending: wormWeatherPending, error: wormWeatherError } = useWormCatalog({
     weatherEvents: true, limit: 48, lang, enabled: wormDiscovery && trendingView === 'map',
   });
+
+  useEffect(() => {
+    if (!curateWorm) return;
+    const controller = new AbortController();
+    const load = () => wormClient.featured({ signal: controller.signal, lang })
+      .then(data => { if (!controller.signal.aborted) setFeaturedWorm(data); })
+      .catch(() => { /* Keep the last featured list while the feed recovers. */ });
+    load();
+    const timer = window.setInterval(() => { if (!document.hidden) load(); }, 60_000);
+    return () => { controller.abort(); window.clearInterval(timer); };
+  }, [curateWorm, lang]);
 
   useEffect(() => {
     let cancelled = false;
@@ -310,13 +324,23 @@ export default function PointsHome({ onOpenLogin }) {
   const filtered = useMemo(() => {
     const native = mapMarkets.filter(m => onchain || shouldShowOnHome(m, featuredTeamKeys));
     const query = normalizeSearchText(wormQuery);
-    const external = wormMarkets.map(market => toWormPronosCard(market, { lang }))
+    const allExternal = new Map(wormMarkets.map(market => [market.id, market]));
+    const now = Date.now();
+    if (curateWorm) for (const market of featuredWorm?.markets ?? []) {
+      if (!allExternal.has(market.id) && [market.endAt, market.resolutionAt].every(value => !(Date.parse(value) <= now))) {
+        allExternal.set(market.id, market);
+      }
+    }
+    const external = [...allExternal.values()].map(market => toWormPronosCard(market, { lang }))
       .filter(market => market?.state === 'open' && (!query || canSearchWorm || matchesWormSearch(market, query)));
     if (sort === 'trending') return interleaveWormMarkets(native, prioritizeDistinctEvents(external));
     return orderPointsMarkets([...native, ...external], sort);
-  }, [mapMarkets, featuredTeamKeys, onchain, sort, wormMarkets, lang, wormQuery, canSearchWorm]);
+  }, [mapMarkets, featuredTeamKeys, onchain, sort, wormMarkets, lang, wormQuery, canSearchWorm, curateWorm, featuredWorm]);
 
-  const browseCards = useMemo(() => groupWormEventCards(groupWormWeatherCards(filtered, lang)), [filtered, lang]);
+  const browseCards = useMemo(() => {
+    const cards = groupWormEventCards(groupWormWeatherCards(filtered, lang));
+    return curateWorm ? orderWormTrendingCards(cards, filtered, featuredWorm?.pins ?? []) : cards;
+  }, [filtered, lang, curateWorm, featuredWorm]);
 
   const carouselMarkets = useMemo(() => (
     sortMarketsByLiveThenEndDate(mapMarkets.filter(m => onchain ? m.executionReady : shouldShowOnHome(m, featuredTeamKeys)))
@@ -629,7 +653,7 @@ export default function PointsHome({ onOpenLogin }) {
             {t('points.home.loadError')}
           </div>
         )}
-        {trendingView === 'markets' && <PointsMarketSort defaultSort={defaultSort} />}
+        {trendingView === 'markets' && <PointsMarketSort />}
         {!gridLoading && !gridError && !showResults && (
           <div style={{
             textAlign: 'center',

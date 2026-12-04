@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { teamProfilePath } from '../../../src/lib/teamProfiles.js';
 import { wormSoccerCrest, wormSoccerMatchRows, wormSoccerTeamProfile } from './wormSoccerMatch.js';
 
 const leagueLogo = 'https://cdn.worm.wtf/events/logos/sports/epl.png';
@@ -35,6 +36,38 @@ test('Worm Liga MX names resolve to the existing Pronos crests', () => {
     const team = wormSoccerTeamProfile(row, 'mex.1');
     assert.equal(wormSoccerCrest(row, team, {}, leagueLogo), `https://a.espncdn.com/i/teamlogos/soccer/500/${espnId}.png`);
   }
+});
+
+test('full Worm club names find the native crest and team route', () => {
+  const teams = [
+    ['PSG', 'fra.1', 'psg', 160],
+    ['Paris Saint-Germain FC', 'fra.1', 'psg', 160],
+    ['Paris Saint-Germain', 'fra.1', 'psg', 160],
+    ['Paris FC', 'fra.1', 'paris-fc', 6851],
+    ['Parma Calcio 1907', 'ita.1', 'parma', 115],
+    ['Frosinone Calcio', 'ita.2', 'frosinone', 4057],
+    ['Brighton & Hove Albion FC', 'eng.1', 'brighton', 331],
+    ['RC Deportivo A Coruña', 'esp.2', 'deportivo', 90],
+    ['Venezia FC', 'ita.1', 'venezia', 17530],
+    ['Kyoto Sanga FC', undefined, 'kyoto-sanga', 21361],
+  ];
+  for (const [title, league, slug, espnId] of teams) {
+    const row = { ...arsenal, title };
+    const team = wormSoccerTeamProfile(row, league);
+    assert.equal(teamProfilePath(team), `/teams/soccer/${slug}`, title);
+    assert.equal(wormSoccerCrest(row, team, {}, leagueLogo),
+      `https://a.espncdn.com/i/teamlogos/soccer/500/${espnId}.png`, title);
+  }
+});
+
+test('soccer crest aliases do not match substrings or cross domestic associations', () => {
+  const row = title => ({ ...arsenal, title });
+  assert.equal(wormSoccerTeamProfile(row('Paris Saint-Germain FC'), 'ita.1'), null);
+  assert.equal(wormSoccerTeamProfile(row('Parma Calcio 1907 U19'), 'ita.1'), null);
+  assert.equal(wormSoccerTeamProfile(row('Frosinone Calcio Reserves'), 'ita.2'), null);
+  assert.equal(wormSoccerTeamProfile(row('Paris Saint-Germain'), 'uefa.wchampions')?.espnTeamId, '19258');
+  assert.equal(wormSoccerTeamProfile(row('Paris Saint-Germain FC'), 'uefa.wchampions'), null);
+  assert.equal(wormSoccerTeamProfile(row('Paris FC'), undefined), null);
 });
 
 test('the provider fallback skips event and league artwork', () => {

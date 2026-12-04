@@ -18,8 +18,12 @@ import { ensurePointsSchema } from '../../_lib/points-schema.js';
 import { requirePointsAdmin } from '../../_lib/points-admin.js';
 import { withTransaction } from '../../_lib/db-tx.js';
 import { attachPointsOpeningLiquidity } from '../../_lib/market-pricing.js';
+import { changeWormAdminFeature, sendWormAdminFailure } from '../../_lib/worm-admin.js';
 
-const sql = neon(process.env.DATABASE_URL);
+function nativeId(value) {
+  if (typeof value === 'string' && /^\d+$/.test(value)) value = Number(value);
+  return Number.isSafeInteger(value) && value > 0 ? value : null;
+}
 
 export async function updatePendingTournamentFeature(client, pendingId, tournamentFeatured) {
   const selected = await client.query('SELECT * FROM points_pending_markets WHERE id = $1 FOR UPDATE', [pendingId]);
@@ -36,32 +40,48 @@ export async function updatePendingTournamentFeature(client, pendingId, tourname
   return updated.rows;
 }
 
-export default async function handler(req, res) {
+export async function toggleAdminFeatured(req, res, {
+  env = process.env, sqlFor = neon, ensureSchema = ensurePointsSchema, adminFor = requirePointsAdmin,
+  fetchImpl = globalThis.fetch, now = Date.now,
+} = {}) {
   try {
     const cors = applyCors(req, res, { methods: 'POST, OPTIONS', credentials: true });
     if (cors) return cors;
     if (req.method !== 'POST') return res.status(405).json({ error: 'method_not_allowed' });
 
-    const admin = requirePointsAdmin(req, res);
+    const admin = adminFor(req, res);
     if (!admin) return;
 
-    const { marketId, pendingId, featured, tournamentFeatured } = req.body || {};
+    const body = req.body || {};
+    if (body.provider === 'worm') {
+      res.setHeader('Cache-Control', 'no-store');
+      try {
+        const sql = (...args) => sqlFor(env.DATABASE_URL)(...args);
+        return res.status(200).json(await changeWormAdminFeature({ body, admin, sql, env, fetchImpl, now }));
+      } catch (error) {
+        return sendWormAdminFailure(res, error);
+      }
+    }
+    if (body.provider != null && body.provider !== 'pronos') {
+      return res.status(400).json({ error: 'invalid_market_provider' });
+    }
+
+    const { marketId, pendingId, featured, tournamentFeatured } = body;
     const hasFeatured = typeof featured === 'boolean';
     const hasTournamentFeatured = typeof tournamentFeatured === 'boolean';
     if (hasFeatured === hasTournamentFeatured) {
       return res.status(400).json({ error: 'supply_exactly_one_feature_flag' });
     }
-    const mid = Number.parseInt(marketId, 10);
-    const pid = Number.parseInt(pendingId, 10);
-    const hasMarket  = Number.isInteger(mid) && mid > 0;
-    const hasPending = Number.isInteger(pid) && pid > 0;
-    if (hasMarket === hasPending) {
+    const mid = nativeId(marketId);
+    const pid = nativeId(pendingId);
+    if ((marketId != null && mid == null) || (pendingId != null && pid == null) || (mid == null) === (pid == null)) {
       return res.status(400).json({ error: 'supply_exactly_one_of_marketId_pendingId' });
     }
 
-    await ensurePointsSchema(sql);
+    const sql = sqlFor(env.DATABASE_URL);
+    await ensureSchema(sql);
 
-    if (hasMarket) {
+    if (mid != null) {
       if (hasTournamentFeatured) {
         const rows = await sql`
           UPDATE points_markets
@@ -136,4 +156,8 @@ export default async function handler(req, res) {
       detail: e?.message?.slice(0, 240) || null,
     });
   }
+}
+
+export default function handler(req, res) {
+  return toggleAdminFeatured(req, res);
 }

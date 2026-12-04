@@ -1,6 +1,6 @@
-import { findTeamByName } from '../../../src/lib/teamProfiles.js';
 import { wormMarketPath } from '../../../src/lib/wormRoutes.js';
 import { wormSoccerArtworkScope } from '../../../../shared/worm-soccer-artwork.js';
+import { findWormTeamProfile } from './wormSoccerMatch.js';
 
 const badgeScopes = new Map([
   ['nba', ['basketball', 'nba']], ['nfl', ['football', 'nfl']], ['nhl', ['hockey', 'nhl']],
@@ -27,7 +27,7 @@ export function wormTeamMatch(market = {}) {
   const candidateSports = sport ? [sport] : teamSports;
   const matches = new Map();
   for (const candidate of candidateSports) {
-    const teams = names.map(name => findTeamByName(candidate, name, league));
+    const teams = names.map(name => findWormTeamProfile(candidate, name, league));
     if (teams.every(Boolean) && teams[0].slug !== teams[1].slug) {
       matches.set(teams.map(team => `${team.sport}/${team.slug}`).join(':'), teams);
     }

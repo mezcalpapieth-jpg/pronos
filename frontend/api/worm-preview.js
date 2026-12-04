@@ -16,6 +16,7 @@ import { createWormStreamService } from './_lib/worm-stream.js';
 import { readSession } from './_lib/session.js';
 import { createWormSharedStore } from './_lib/worm-shared-store.js';
 import { createWormBudgetFetch, createWormSharedReads, wormSharedStoreUnavailable } from './_lib/worm-shared-reads.js';
+import { getWormFeaturedFeed } from './_lib/worm-featured-feed.js';
 
 const POLICY = Object.freeze({
   mode: 'read_only', tradingEnabled: false, fundingEnabled: false, leverage: 1,
@@ -24,6 +25,7 @@ const POLICY = Object.freeze({
 });
 const KEYS = {
   markets: ['view'],
+  featured: ['view'],
   market: ['view', 'marketId'],
   event: ['view', 'eventId'],
   weather_events: ['view'],
@@ -42,7 +44,7 @@ const KEYS = {
 };
 const MARKET_ID = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const AMOUNTS = TICKETS_MXN.map(String);
-const MARKET_LIST_VIEWS = ['markets', 'event', 'weather_events', 'weather_event', 'sports_events', 'sports_event'];
+const MARKET_LIST_VIEWS = ['markets', 'featured', 'event', 'weather_events', 'weather_event', 'sports_events', 'sports_event'];
 const CATALOG_CACHE_SECONDS = Object.fromEntries([
   ...[...MARKET_LIST_VIEWS, 'market'].map(view => [view, 30]),
   ['history', 120],
@@ -201,6 +203,7 @@ export function createWormPreviewHandler({
   snapshot,
   stream,
   sharedStore,
+  featuredPins,
 } = {}) {
   let store = sharedStore;
   let requiresStore = env.VERCEL === '1';
@@ -225,6 +228,8 @@ export function createWormPreviewHandler({
       case 'markets':
         return markets({ fetchImpl: pagesFetch, now, limit, cursor, category, q, sort, sport, league,
           ...(tag ? { tag } : {}), ...(group ? { group } : {}), ...(resolutionAfter != null ? { resolutionAfter } : {}) });
+      case 'featured':
+        return getWormFeaturedFeed({ env, featuredPins, market, event, fetchImpl: pagesFetch, readShared, now });
       case 'event':
         return event({ fetchImpl: pagesFetch, eventId });
       case 'weather_events':

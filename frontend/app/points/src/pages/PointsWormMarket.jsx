@@ -7,6 +7,8 @@ import MultiSparkline from '@app/components/MultiSparkline.jsx';
 import { priceDomain } from '@app/components/Sparkline.jsx';
 import { MarketRules, WormMarketSchedule, odds, time } from '@app/components/WormMarketReadout.jsx';
 import { wormClient } from '../lib/useWormCatalog.js';
+import { useWormQuoteView } from '../lib/useWormQuoteView.js';
+import { wormDisplayedQuote, wormQuoteCache } from '../lib/wormQuoteCache.js';
 import { localizeWormMarket, toWormPronosCard, WORM_CATEGORIES } from '../lib/wormDiscovery.js';
 import { Card, Tabs } from '../ui/index.jsx';
 import '@app/pages/WormPreviewPage.css';
@@ -198,32 +200,51 @@ function SnapshotPanel({ id, market, lang }) {
   );
 }
 
+function QuoteCell({ quote, side, lang }) {
+  const en = lang === 'en';
+  return (
+    <td>
+      {odds(quote?.price, lang)}
+      {quote?.reference && <small className="worm-book-reference" title={time(quote.observedAt, lang)}>
+        {side === 'buy' ? (en ? 'Last buy quote' : 'Última compra observada') : (en ? 'Last sell quote' : 'Última venta observada')}
+      </small>}
+    </td>
+  );
+}
+
 function OrderBook({ id, market, lang, initialOutcome }) {
   const en = lang === 'en';
   const [refresh, setRefresh] = useState(0);
   const [books, setBooks] = useState({});
   const isClosed = market != null && market.state !== 'open';
+  const view = useWormQuoteView(isClosed ? null : id);
+  const outcomes = ['yes', 'no'];
   useEffect(() => {
     if (isClosed) return undefined;
     const controller = new AbortController();
     for (const outcome of ['yes', 'no']) {
       wormClient.book({ marketId: id, outcome }, { signal: controller.signal, depth: 5 }).then(book => {
-        if (!controller.signal.aborted) setBooks(previous => ({ ...previous, [outcome]: { book } }));
+        if (controller.signal.aborted) return;
+        wormQuoteCache.record([{ marketId: id, outcomes: { [outcome]: book } }]);
+        setBooks(previous => ({ ...previous, [outcome]: { book, refresh } }));
       }).catch(() => {
-        if (!controller.signal.aborted) setBooks(previous => ({ ...previous, [outcome]: { error: true } }));
+        if (controller.signal.aborted) return;
+        setBooks(previous => ({ ...previous, [outcome]: { ...previous[outcome], error: true, refresh } }));
       });
     }
     return () => controller.abort();
   }, [id, isClosed, refresh]);
-  const loading = !books.yes || !books.no;
-  const observedAt = [books.yes?.book?.observedAt, books.no?.book?.observedAt].filter(Boolean).sort()[0];
-  const hasQuote = [books.yes, books.no].some(item => item?.book?.bestAsk != null || item?.book?.bestBid != null);
+  const loading = outcomes.some(outcome => books[outcome]?.refresh !== refresh);
+  const error = outcomes.some(outcome => books[outcome]?.error);
+  const depthBooks = Object.fromEntries(outcomes.map(outcome => [outcome,
+    view?.outcomes[outcome]?.observedAt === books[outcome]?.book?.observedAt && !books[outcome]?.error ? books[outcome] : null,
+  ]));
+  const hasDepth = outcomes.some(outcome => depthBooks[outcome]?.book?.asks.length || depthBooks[outcome]?.book?.bids.length);
   return (
     <section className="external-panel worm-quotes" aria-labelledby="worm-quotes-heading" aria-busy={!isClosed && loading}>
       <header className="worm-panel-heading">
         <h2 id="worm-quotes-heading">{en ? 'Order book' : 'Libro de órdenes'}</h2>
         {!isClosed && <button className="filter-btn" type="button" disabled={loading} onClick={() => {
-          setBooks({});
           setRefresh(value => value + 1);
         }}>{en ? 'Refresh' : 'Actualizar'}</button>}
       </header>
@@ -235,28 +256,25 @@ function OrderBook({ id, market, lang, initialOutcome }) {
                 <th scope="col">{en ? 'Sell' : 'Venta'}</th></tr>
             </thead>
             <tbody>
-              {['yes', 'no'].map(outcome => {
-                const book = books[outcome]?.book;
-                return (
-                  <tr key={outcome} data-outcome={outcome}>
-                    <th scope="row">{outcomeLabel(market, outcome, lang)}</th>
-                    <td>{odds(book?.bestAsk, lang)}</td>
-                    <td>{odds(book?.bestBid, lang)}</td>
-                  </tr>
-                );
-              })}
+              {outcomes.map(outcome => (
+                <tr key={outcome} data-outcome={outcome}>
+                  <th scope="row">{outcomeLabel(market, outcome, lang)}</th>
+                  <QuoteCell quote={wormDisplayedQuote(view, outcome, 'bestAsk')} side="buy" lang={lang} />
+                  <QuoteCell quote={wormDisplayedQuote(view, outcome, 'bestBid')} side="sell" lang={lang} />
+                </tr>
+              ))}
             </tbody>
           </table>
           {loading && <p role="status">{en ? 'Loading quotes…' : 'Cargando precios…'}</p>}
-          {!loading && !hasQuote && !books.yes.error && !books.no.error && <p role="status">{en
-            ? 'Worm has no bid or ask for this market right now.' : 'Worm no muestra precios de compra o venta para este mercado.'}</p>}
-          {!loading && (books.yes.error || books.no.error) && <p role="status">{en
+          {!loading && !view?.observedAt && !error && <p role="status">{en
+            ? 'Worm has no recent bid or ask for this market.' : 'Worm no muestra precios recientes de compra o venta para este mercado.'}</p>}
+          {!loading && error && <p role="status">{en
             ? 'Some book data could not be loaded.' : 'Parte del libro no se pudo consultar.'}</p>}
-          {hasQuote && <p className="external-panel-note">
+          {view?.observedAt && <p className="external-panel-note">
             {en ? 'Best prices shown by Worm. Snapshot only.' : 'Mejores precios visibles en Worm. Pueden cambiar.'}
-            {observedAt && <> {en ? 'Fetched' : 'Consulta'} {time(observedAt, lang)}.</>}
+            {' '}{en ? 'Fetched' : 'Consulta'} {time(view.observedAt, lang)}.
           </p>}
-          {!loading && hasQuote && <BookDepth key={initialOutcome} books={books} market={market} lang={lang} initialOutcome={initialOutcome} />}
+          {hasDepth && <BookDepth key={initialOutcome} books={depthBooks} market={market} lang={lang} initialOutcome={initialOutcome} />}
         </>
       )}
     </section>

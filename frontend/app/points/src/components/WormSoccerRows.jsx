@@ -6,7 +6,8 @@ import { wormMarketPath } from '@app/lib/wormRoutes.js';
 import { useWormCardBook } from '../lib/useWormCardBook.js';
 import { wormClient } from '../lib/useWormCatalog.js';
 import { wormSoccerCrest, wormSoccerMatchRows, wormSoccerTeamProfile } from '../lib/wormSoccerMatch.js';
-import { wormOutcomeBuyPrice, wormOutcomePath, wormTeamMatch, wormTeamScope } from '../lib/wormOutcomePreview.js';
+import { wormOutcomePath, wormTeamMatch, wormTeamScope } from '../lib/wormOutcomePreview.js';
+import WormCardQuote from './WormCardQuote.jsx';
 import './WormSoccerRows.css';
 
 let directoryCache;
@@ -48,7 +49,8 @@ function SoccerCrest({ logo, label }) {
 }
 
 function useSoccerTeamCrests(rows, league, eventLogo) {
-  const teams = rows.map(row => wormSoccerTeamProfile(row, league));
+  const scope = wormTeamScope({ sport: 'soccer', league, eventLogo });
+  const teams = rows.map(row => wormSoccerTeamProfile(row, scope.league));
   const logos = useWormTeamDirectory(teams);
   return rows.map((row, index) => {
     const team = teams[index];
@@ -85,7 +87,8 @@ export function WormMarketTeams({ market, eventId, lang }) {
   }, [eventId, needsSoccerFallback]);
   const fixture = detail?.eventId === eventId ? detail : null;
   const rows = wormSoccerMatchRows(fixture?.outcomes).filter(row => row.role !== 'draw');
-  const backup = useSoccerTeamCrests(rows, fixture?.league, fixture?.logo).filter(({ team, logo }) => team || logo);
+  const backup = useSoccerTeamCrests(rows, fixture?.league || market?.league, fixture?.logo || market?.eventLogo)
+    .filter(({ team, logo }) => team || logo);
   const teams = direct.length > 0 ? direct.map(team => ({ team, row: { marketId: team.slug },
     logo: team.logoUrl || directory[`${team.sport}:${team.slug}`] })) : backup;
   if (!teams.length) return null;
@@ -108,8 +111,6 @@ function WormSoccerMatchRow({ row, team, logo, lang, formatPrice, returnState, c
   const book = useWormCardBook(row.state === 'open' ? row.marketId : null, cardRef);
   const en = lang === 'en';
   const title = row.role === 'draw' ? (en ? 'Draw' : 'Empate') : team?.name || row.title;
-  const yesPrice = wormOutcomeBuyPrice(book?.outcomes?.yes);
-  const noPrice = wormOutcomeBuyPrice(book?.outcomes?.no);
   return (
     <li className="worm-soccer-row-layout" data-worm-event-market={row.marketId} data-match-outcome={row.role}>
       {team ? <WormTeamCrestLink team={team} logo={logo} lang={lang} /> : <SoccerCrest key={logo} logo={logo} />}
@@ -117,11 +118,11 @@ function WormSoccerMatchRow({ row, team, logo, lang, formatPrice, returnState, c
         <Link className="points-card-outcome-label" to={wormMarketPath(row.marketId)} state={returnState}>{title}</Link>
         <Link className="points-card-odds points-ui-number is-yes" data-outcome="yes"
           to={wormOutcomePath(row.marketId, 'yes')} state={returnState}>
-          <span>{en ? 'Yes' : 'Sí'}</span><span>{formatPrice(yesPrice)}</span>
+          <span>{en ? 'Yes' : 'Sí'}</span><WormCardQuote book={book} outcome="yes" lang={lang} format={formatPrice} />
         </Link>
         <Link className="points-card-odds points-ui-number is-no" data-outcome="no"
           to={wormOutcomePath(row.marketId, 'no')} state={returnState}>
-          <span>No</span><span>{formatPrice(noPrice)}</span>
+          <span>No</span><WormCardQuote book={book} outcome="no" lang={lang} format={formatPrice} />
         </Link>
       </div>
     </li>

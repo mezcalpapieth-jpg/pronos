@@ -258,6 +258,27 @@ export async function getWormMarkets({ fetchImpl = globalThis.fetch, now = Date.
     filters: { category, q, ...sportsFilters, ...(tag ? { tag } : {}), ...(group ? { group } : {}) }, sort, detailRequired: true };
 }
 
+export async function searchWormAdminEvents({ fetchImpl = globalThis.fetch, now = Date.now, ...input } = {}) {
+  const { limit, cursor, category, q } = wormCatalogParameters(input);
+  const { data, meta } = await get('/search/', {
+    state: 'open', limit, mode: 'keyword', result_type: 'event',
+    ...(q ? { q } : { sort: 'trending' }), ...(cursor ? { cursor } : {}), ...(category ? { category } : {}),
+    resolution_time_gt: catalogResolutionCutoff(null, now()),
+  }, fetchImpl, { maxBytes: EVENT_RESPONSE_BYTES });
+  if (!Array.isArray(data) || data.length > limit) fail('worm_invalid_data');
+  const events = data.flatMap(hit => {
+    const raw = searchSummary(hit, 'event');
+    const parent = eventParent(raw);
+    const markets = raw.markets.filter(row => row?.state === 'open');
+    if (!parent.title || !markets.length) return [];
+    return [{ eventId: parent.condition_id, title: parent.title, category: text(raw.category, 128),
+      ...wormSportsSchedule({ category: raw.category, event: parent }),
+      markets: markets.map(row => ({ id: id(row.condition_id), title: text(row.title, 1000),
+        state: row.state, resolutionAt: secondsDate(row.resolution_date) })) }];
+  });
+  return { events, nextCursor: cursorToken(meta.next_cursor, 'worm_invalid_data') };
+}
+
 export async function getWormMarket({ marketId, fetchImpl = globalThis.fetch, includeEventSchedule = true } = {}) {
   const key = id(marketId);
   const { data } = await get(`/markets/${key}/`, null, fetchImpl);

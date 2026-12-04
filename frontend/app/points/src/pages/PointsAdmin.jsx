@@ -6,6 +6,7 @@ import AdminOnchainSettlement from '../components/AdminOnchainSettlement.jsx';
 import AdminOnchainResolution from '../components/AdminOnchainResolution.jsx';
 import { AdminResolutionReview } from '../components/ResolutionReview.jsx';
 import AdminCasePanel from '../components/AdminCasePanel.jsx';
+import PointsAdminWormMarkets from './PointsAdminWormMarkets.jsx';
 import { approvalIssueLabels, checkProposalApproval, ProposalApproval, ResolverStatus, SettlementReview } from './PointsAdminOperations.jsx';
 /**
  * Admin panel for the points-app.
@@ -510,7 +511,8 @@ export default function PointsAdmin({ isAdmin }) {
       {tab === 'overview' && <AdminOverview counts={adminTaskCounts} loading={overviewLoading} onRefresh={refreshAdminTaskCounts} />}
       {tab === 'create' && <CreateMarketForm prefill={createPrefill} />}
       {tab === 'pending' && <PendingMarketsTable onQueueChange={refreshAdminTaskCounts} generator={generator} />}
-      {(tab === 'markets' || tab === 'resolution') && <MarketsTable onQueueChange={refreshAdminTaskCounts} />}
+      {tab === 'markets' && <MarketManager onQueueChange={refreshAdminTaskCounts} />}
+      {tab === 'resolution' && <MarketsTable onQueueChange={refreshAdminTaskCounts} />}
       {tab === 'social' && <SocialTasksQueue onQueueChange={refreshAdminTaskCounts} />}
       {tab === 'strategies' && <StrategiesPanel />}
       {tab === 'risk' && <RiskPanel key={params.get('user') || ''} initialUsername={params.get('user') || ''} />}
@@ -3398,6 +3400,27 @@ function ParallelLegEarlyNoControls({ market, workingLegId, onResolveNo }) {
 }
 
 // ─── Markets table ───────────────────────────────────────────────────────────
+function MarketManager({ onQueueChange }) {
+  const [params, setParams] = useSearchParams();
+  const enabled = import.meta.env.VITE_WORM_PREVIEW_ENABLED === 'true';
+  const provider = enabled && params.get('provider') === 'worm' ? 'worm' : 'pronos';
+  return <>
+    {enabled && <div className="pb-admin-panel pb-admin-toolbar">
+      <AdminFilterGroup label="Proveedor" value={provider}
+        options={[{ key: 'pronos', label: 'Pronos' }, { key: 'worm', label: 'Worm' }]}
+        onChange={value => {
+          if (value === provider) return;
+          const next = new URLSearchParams(params);
+          if (value === 'worm') next.set('provider', value);
+          else next.delete('provider');
+          next.delete('item');
+          setParams(next, { preventScrollReset: true });
+        }} />
+    </div>}
+    {provider === 'worm' ? <PointsAdminWormMarkets /> : <MarketsTable onQueueChange={onQueueChange} />}
+  </>;
+}
+
 function MarketsTable({ onQueueChange }) {
   const queue = useAdminQueueFilters();
   const filter = queue.status;

@@ -90,7 +90,7 @@ export function createWormSharedReads({ store, now }) {
       // Another instance may have finished between the first read and acquisition.
       previous = await storeCall('read', key) ?? previous;
       if (reusable(previous)) return previous;
-      const data = await load();
+      const data = await load(previous?.staleUntil > now() ? previous.data : null);
       const fetchedAt = now();
       const record = { data, freshUntil: fetchedAt + freshMs, staleUntil: fetchedAt + retentionMs };
       released = await storeCall('publish', key, owner, record, retentionMs).catch(() => false);

@@ -376,7 +376,8 @@ export function AdminMarketQueue({ rows, queue, proposal = false, loading, error
   const detail = useRef(null);
   const activeRow = useRef(null);
   const selectedId = params.get('item');
-  const selected = rows?.find(row => String(row.id) === selectedId);
+  const rowKey = row => String(row.queueId ?? row.id);
+  const selected = rows?.find(row => rowKey(row) === selectedId);
   const displayed = selected || rows?.[0];
   const shouldFocusDetail = useRef(false);
   const returnToRow = useRef(null);
@@ -428,11 +429,12 @@ export function AdminMarketQueue({ rows, queue, proposal = false, loading, error
           {rows.map(row => {
             const actions = renderRowActions?.(row);
             const details = renderRowDetails?.(row);
-            const pressed = row.id === displayed.id;
+            const key = rowKey(row);
+            const pressed = key === rowKey(displayed);
             return (
-              <div key={row.id} className="pb-admin-queue-row" data-selected={pressed} data-has-details={details ? true : undefined}>
-                <button className="pb-admin-row" type="button" onClick={() => select(row.id)}
-                  ref={String(row.id) === returnToRow.current ? activeRow : null} aria-pressed={pressed}
+              <div key={key} className="pb-admin-queue-row" data-selected={pressed} data-has-details={details ? true : undefined}>
+                <button className="pb-admin-row" type="button" onClick={() => select(key)}
+                  ref={key === returnToRow.current ? activeRow : null} aria-pressed={pressed}
                   aria-controls="pb-admin-queue-detail">
                   <span>
                     <strong>{row.question}</strong>

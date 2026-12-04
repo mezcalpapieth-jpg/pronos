@@ -1,10 +1,20 @@
 import { mirrorWormBookTop } from './worm-public.js';
 
 const CACHE_MS = 20_000;
-const RETENTION_MS = 120_000;
+const RETENTION_MS = 15 * 60_000;
 const RETRY_MS = 8_000;
 const MAX_ENTRIES = 256;
 const MISSING = Object.freeze({ bestBid: null, bestAsk: null, observedAt: null });
+const missingCard = marketId => ({ marketId, ...MISSING, outcomes: { yes: MISSING, no: MISSING } });
+
+function hasPrices(data) {
+  return Object.values(data.outcomes).some(side => side.bestBid != null || side.bestAsk != null);
+}
+
+function referenceIsUsable(data, now) {
+  return data && hasPrices(data) && Math.max(...Object.values(data.outcomes)
+    .map(side => Date.parse(side.observedAt) || 0)) > now - RETENTION_MS;
+}
 
 export function createWormCardBooks({ book, fetchImpl, now, readShared }) {
   const cache = new Map();
@@ -44,13 +54,13 @@ export function createWormCardBooks({ book, fetchImpl, now, readShared }) {
   async function load(marketId) {
     if (!readShared) return { data: await loadLocal(marketId) };
     try {
-      return await readShared(`card-book:${marketId}`, async () => {
+      return await readShared(`card-book:v2:${marketId}`, async previous => {
         const data = await readCard(marketId);
-        if (!data.observedAt && !data.outcomes.no.observedAt) throw new Error('worm_book_unavailable');
-        return data;
+        if (hasPrices(data)) return data;
+        return referenceIsUsable(previous, now()) ? { ...previous, stale: true } : data;
       }, { freshMs: CACHE_MS, retentionMs: RETENTION_MS });
     } catch (error) {
-      return { data: { marketId, ...MISSING, outcomes: { yes: MISSING, no: MISSING } }, retryAfterMs: error?.retryAfterMs };
+      return { data: missingCard(marketId), retryAfterMs: error?.retryAfterMs };
     }
   }
 
@@ -58,7 +68,10 @@ export function createWormCardBooks({ book, fetchImpl, now, readShared }) {
     const results = await Promise.all(marketIds.map(load));
     const retryAfterMs = Math.max(0, ...results.map(result => result.retryAfterMs ?? 0));
     return {
-      books: results.map(({ data, stale }) => stale ? { ...data, stale: true } : data),
+      books: results.map(({ data, stale }) => {
+        if (!stale && !data.stale) return data;
+        return referenceIsUsable(data, now()) ? { ...data, stale: true } : missingCard(data.marketId);
+      }),
       ...(retryAfterMs ? { retryAfterMs } : {}),
     };
   };

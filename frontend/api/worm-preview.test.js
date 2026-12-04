@@ -18,6 +18,35 @@ async function request(handler, query, method = 'GET') {
   return res;
 }
 
+test('featured view hydrates exact event and market pins and filters closed contracts', async () => {
+  const eventMarket = '8'.repeat(43);
+  const expiredMarket = '9'.repeat(43);
+  const standalone = '7'.repeat(43);
+  const pins = [{ kind: 'event', id: ID }, { kind: 'market', id: standalone }];
+  const handler = createWormPreviewHandler({
+    env: ENABLED, now: () => NOW,
+    featuredPins: async () => pins,
+    event: async ({ eventId }) => {
+      assert.equal(eventId, ID);
+      return { markets: [
+        { id: eventMarket, eventId, state: 'open', resolutionAt: new Date(NOW + 1000).toISOString() },
+        { id: expiredMarket, eventId, state: 'open', endAt: new Date(NOW - 1000).toISOString() },
+      ] };
+    },
+    market: async ({ marketId, includeEventSchedule }) => {
+      assert.equal(marketId, standalone);
+      assert.equal(includeEventSchedule, false);
+      return { id: standalone, state: 'open' };
+    },
+  });
+  const response = await request(handler, 'view=featured');
+  assert.equal(response.code, 200);
+  assert.equal(response.body.policy.tradingEnabled, false);
+  assert.deepEqual(response.body.data.pins, pins);
+  assert.deepEqual(response.body.data.markets.map(row => row.id), [eventMarket, standalone]);
+  assert.equal((await request(handler, 'view=featured&eventId=' + ID)).code, 400);
+});
+
 test('Worm has an independent read-only gate and validates before reading providers', async () => {
   const never = () => assert.fail('Unexpected provider lookup');
   const deps = { markets: never, event: never, weatherEvents: never, weatherEvent: never, sportsEvents: never,

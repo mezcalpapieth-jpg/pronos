@@ -1111,6 +1111,10 @@ export async function adminToggleFeatured({ marketId, pendingId, featured, tourn
   });
 }
 
+export function adminToggleWormFeatured({ kind, id, featured }) {
+  return postJson('/api/points/admin/toggle-featured', { provider: 'worm', kind, id, featured });
+}
+
 export async function adminBulkHideMarkets({
   action = 'hide',
   dry = false,

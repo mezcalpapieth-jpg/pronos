@@ -142,6 +142,38 @@ test('100 preview sessions share one Worm card read across separate handlers', a
   assert.deepEqual(calls, [{ endpoint: 'book', id: MARKET_ID }]);
 });
 
+test('a later empty Worm book leaves a stale reference for a different preview instance', async () => {
+  let current = Date.now();
+  let empty = false;
+  let upstreamCalls = 0;
+  const now = () => current;
+  const sharedStore = sharedStoreFixture(now);
+  const handler = () => createWormPreviewHandler({ env: ENV, now, sharedStore,
+    book: async () => {
+      upstreamCalls += 1;
+      return { bestAsk: empty ? null : '0.41', bestBid: empty ? null : '0.39', observedAt: new Date(now()).toISOString() };
+    },
+  });
+  const first = await request(handler(), cardsQuery(MARKET_ID));
+  const initial = first.body.data.books[0];
+  assert.equal(initial.bestAsk, '0.41');
+
+  empty = true;
+  current += 3 * 60_000;
+  const later = await request(handler(), cardsQuery(MARKET_ID), 2);
+  assert.deepEqual(later.body.data.books[0], { ...initial, stale: true });
+  assert.equal(later.headers['Cache-Control'], 'no-store');
+
+  await request(handler(), cardsQuery(MARKET_ID), 3);
+  assert.equal(upstreamCalls, 2);
+
+  empty = false;
+  current += 21_000;
+  const refreshed = await request(handler(), cardsQuery(MARKET_ID), 4);
+  assert.equal(refreshed.body.data.books[0].observedAt, new Date(current).toISOString());
+  assert.equal(refreshed.body.data.books[0].stale, undefined);
+});
+
 test('overlapping cold reads across instances share one chart fetch', async () => {
   const { calls, newHandler } = previewFixture();
   const handlers = Array.from({ length: 10 }, newHandler);

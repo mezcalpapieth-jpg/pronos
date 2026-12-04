@@ -1,9 +1,10 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { findTeamByName } from '@app/lib/teamProfiles.js';
 import { useWormCardBook } from '../lib/useWormCardBook.js';
-import { wormOutcomeBuyPrice, wormOutcomeOptions, wormOutcomePath, wormTeamMatch, wormTeamScope } from '../lib/wormOutcomePreview.js';
+import { wormOutcomeOptions, wormOutcomePath, wormTeamMatch, wormTeamScope } from '../lib/wormOutcomePreview.js';
+import { findWormTeamProfile } from '../lib/wormSoccerMatch.js';
 import { WormTeamCrestLink, useWormTeamDirectory } from './WormSoccerRows.jsx';
+import WormCardQuote from './WormCardQuote.jsx';
 import './WormCardBook.css';
 
 export default function WormCardBook({ marketId, cardRef, lang, label, market, returnState, linkOutcomes = false, live = true }) {
@@ -15,8 +16,8 @@ export default function WormCardBook({ marketId, cardRef, lang, label, market, r
   const { sport, league } = wormTeamScope(market);
   const fixture = sport ? [] : wormTeamMatch(market);
   const teams = rows.map(row => {
-    if (sport) return findTeamByName(sport, row.label, league);
-    return fixture.find(team => findTeamByName(team.sport, row.label, league)?.slug === team.slug);
+    if (sport) return findWormTeamProfile(sport, row.label, league);
+    return fixture.find(team => findWormTeamProfile(team.sport, row.label, league)?.slug === team.slug);
   });
   const directory = useWormTeamDirectory(teams);
 
@@ -27,21 +28,12 @@ export default function WormCardBook({ marketId, cardRef, lang, label, market, r
         aria-label={en ? 'Market outcomes' : 'Resultados del mercado'}>
         {rows.map((row, index) => {
           const team = teams[index];
-          const preview = book?.outcomes?.[row.side];
-          const purchasePrice = wormOutcomeBuyPrice(preview);
-          const reference = book?.references?.[row.side];
-          const referencePrice = wormOutcomeBuyPrice(reference);
-          const price = <span>{purchasePrice == null ? '—' : percent.format(purchasePrice)}</span>;
-          const referenceLabel = referencePrice != null && (
-            <small className="points-worm-card-book-label" data-reference-at={reference.observedAt}>
-              {!yesNo && ' · '}{en ? 'Last reference' : 'Última referencia'} {percent.format(referencePrice)}
-            </small>
-          );
+          const price = <WormCardQuote book={book} outcome={row.side} lang={lang} format={percent.format} />;
           const className = yesNo ? `points-card-odds points-ui-number worm-book-preview-binary is-${row.side}`
             : 'points-card-outcome worm-book-preview-row';
           const contents = yesNo ? <><span>{row.label}</span>{price}</> : <>
             <span className="points-card-outcome-label">
-              {row.label}{referenceLabel}
+              {row.label}
             </span>
             <span className="points-card-odds points-ui-number">{price}</span>
           </>;
@@ -49,12 +41,8 @@ export default function WormCardBook({ marketId, cardRef, lang, label, market, r
             <li key={row.side} className="worm-book-preview-item" data-outcome={row.side}>
               {linkOutcomes && !yesNo && team && <WormTeamCrestLink team={team} logo={team.logoUrl || directory[`${team.sport}:${team.slug}`]} lang={lang} />}
               {linkOutcomes ? <Link className={className} to={wormOutcomePath(marketId, row.side)}
-                state={returnState} onClick={event => event.stopPropagation()}
-                title={purchasePrice == null
-                  ? (en ? 'No recent buy price' : 'Sin precio de compra reciente')
-                  : (en ? 'Best buy price' : 'Mejor precio de compra')}>{contents}</Link>
+                state={returnState} onClick={event => event.stopPropagation()}>{contents}</Link>
                 : <div className={className}>{contents}</div>}
-              {yesNo && referenceLabel}
             </li>
           );
         })}

@@ -57,6 +57,15 @@ test('match context only uses verified team identities and local profiles for Wo
   assert.deepEqual(wormTeamMatch({ title: 'Eagles vs. Tigers' }), []);
 });
 
+test('match details reuse card crest aliases, including league artwork and division changes', () => {
+  const teams = (eventTitle, key) => wormTeamMatch({
+    eventTitle, eventLogo: `https://cdn.worm.wtf/events/logos/sports/${key}.png`,
+  }).map(team => team.slug);
+  assert.deepEqual(teams('Paris Saint-Germain FC vs. Paris FC', 'fl1'), ['psg', 'paris-fc']);
+  assert.deepEqual(teams('Frosinone Calcio vs. Parma Calcio 1907', 'itsb'), ['frosinone', 'parma']);
+  assert.deepEqual(teams('Paris Saint-Germain FC vs. Parma Calcio 1907', 'sea'), []);
+});
+
 test('unscoped Sports and Trending cards recognize the same soccer fixtures as the Soccer tab', () => {
   const logo = key => `https://cdn.worm.wtf/events/logos/sports/${key}.png`;
   for (const [league, key] of WORM_SOCCER_LEAGUES.filter(([, key]) => key)) {

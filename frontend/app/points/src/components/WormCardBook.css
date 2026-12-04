@@ -52,3 +52,13 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+.worm-card-quote {
+  display: grid;
+  justify-items: end;
+}
+
+.worm-card-quote small {
+  color: var(--text-secondary);
+  font: 500 10px/1.1 var(--font-body);
+}

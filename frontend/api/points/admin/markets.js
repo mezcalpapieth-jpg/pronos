@@ -16,6 +16,7 @@ import { pointsResolverReadiness } from '../../_lib/points-resolver-readiness.js
 import { ADMIN_SEARCH_MARKS, parseAdminMarketSearch } from '../../_lib/points-admin-market-search.js';
 import { pendingApprovalSettings } from '../../_lib/onchain-preview-approval.js';
 import { assertSettlementMarket } from '../../_lib/onchain-admin-settlement.js';
+import { listWormAdminMarkets, sendWormAdminFailure } from '../../_lib/worm-admin.js';
 
 function parseJsonb(v, fb) {
   if (Array.isArray(v)) return v;
@@ -65,6 +66,7 @@ function indexedResolutionStatus(row, env) {
 
 export async function listAdminMarkets(req, res, {
   env = process.env, sqlFor = neon, ensureSchema = ensurePointsSchema, adminFor = requirePointsAdmin,
+  fetchImpl = globalThis.fetch, now = Date.now,
 } = {}) {
   const cors = applyCors(req, res, { methods: 'GET, OPTIONS', credentials: true });
   if (cors) return cors;
@@ -72,6 +74,20 @@ export async function listAdminMarkets(req, res, {
 
   const admin = adminFor(req, res);
   if (!admin) return;
+
+  const provider = req.query.provider;
+  if (provider === 'worm') {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const sql = (...args) => sqlFor(env.DATABASE_URL)(...args);
+      return res.status(200).json(await listWormAdminMarkets({ query: req.query, sql, env, fetchImpl, now }));
+    } catch (error) {
+      return sendWormAdminFailure(res, error);
+    }
+  }
+  if (provider != null && provider !== 'pronos') {
+    return res.status(400).json({ error: 'invalid_market_provider' });
+  }
 
   const filter = ['all', 'active', 'pending', 'resolved', 'canceled', 'archived'].includes(req.query.status) ? req.query.status : 'all';
   const search = parseAdminMarketSearch(req.query.q);

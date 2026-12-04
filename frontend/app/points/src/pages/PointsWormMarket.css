@@ -202,3 +202,9 @@
 .worm-fee-breakdown .external-panel-note {
   margin-top: var(--points-space-3);
 }
+
+.worm-book-reference {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
