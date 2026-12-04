@@ -71,7 +71,7 @@ export function authenticationCredentials(env = process.env, { requireSeparate =
     || privKey.toLowerCase() === env.TURNKEY_API_PRIVATE_KEY?.trim().toLowerCase())) {
     throw new Error('turnkey_auth_signer_must_be_separate');
   }
-  if (requireSeparate && !pubKey) throw new Error('separate_turnkey_auth_credentials_required');
+  if ((requireSeparate || env.VERCEL_TARGET_ENV === 'worm') && !pubKey) throw new Error('separate_turnkey_auth_credentials_required');
   return { pubKey: pubKey || env.TURNKEY_API_PUBLIC_KEY, privKey: privKey || env.TURNKEY_API_PRIVATE_KEY };
 }
 
