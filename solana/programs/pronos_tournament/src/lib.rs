@@ -406,19 +406,19 @@ pub struct Buy<'info> {
         has_one = quote_authority @ TournamentError::Unauthorized,
         has_one = mint @ TournamentError::WrongMint,
         has_one = vault @ TournamentError::WrongVault)]
-    pub config: Account<'info, Config>,
+    pub config: Box<Account<'info, Config>>,
     #[account(mut, seeds = [MARKET_SEED, &market.cycle_id.to_le_bytes(), &market.market_key], bump = market.bump)]
-    pub market: Account<'info, Market>,
+    pub market: Box<Account<'info, Market>>,
     #[account(init_if_needed, payer = buyer, space = 8 + Position::INIT_SPACE,
         seeds = [POSITION_SEED, market.key().as_ref(), buyer.key().as_ref()], bump)]
-    pub position: Account<'info, Position>,
+    pub position: Box<Account<'info, Position>>,
     #[account(init, payer = buyer, space = 8 + QuoteReceipt::INIT_SPACE, seeds = [QUOTE_SEED, &args.quote_id], bump)]
-    pub receipt: Account<'info, QuoteReceipt>,
-    pub mint: Account<'info, Mint>,
+    pub receipt: Box<Account<'info, QuoteReceipt>>,
+    pub mint: Box<Account<'info, Mint>>,
     #[account(mut, token::mint = mint, token::authority = buyer)]
-    pub buyer_token: Account<'info, TokenAccount>,
+    pub buyer_token: Box<Account<'info, TokenAccount>>,
     #[account(mut, seeds = [VAULT_SEED], bump = config.vault_bump)]
-    pub vault: Account<'info, TokenAccount>,
+    pub vault: Box<Account<'info, TokenAccount>>,
     pub token_program: Program<'info, Token>,
     pub system_program: Program<'info, System>,
 }
