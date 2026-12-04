@@ -1,16 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useLang } from '@app/lib/i18n.js';
+import { WORM_HISTORY_RANGES } from '../../../../shared/worm-history.js';
+import { validWormEventId, wormEventPath } from '@app/lib/wormRoutes.js';
 import MultiSparkline from '@app/components/MultiSparkline.jsx';
-import { MarketRules, odds, time } from '@app/components/WormMarketReadout.jsx';
+import { MarketRules, WormMarketSchedule, odds, time } from '@app/components/WormMarketReadout.jsx';
 import { wormClient } from '../lib/useWormCatalog.js';
 import { localizeWormMarket, toWormPronosCard, WORM_CATEGORIES } from '../lib/wormDiscovery.js';
 import '@app/pages/WormPreviewPage.css';
 import './PointsExternalMarkets.css';
 import './PointsWormMarket.css';
-
-const HISTORY_RANGES = [{ value: '24h', en: '24h', es: '24 h' }, { value: '7d', en: '7d', es: '7 días' },
-  { value: '30d', en: '30d', es: '30 días' }];
 
 function outcomeLabel(market, outcome, lang) {
   const isYes = outcome === 'yes';
@@ -23,15 +22,16 @@ function MarketChart({ id, market, lang }) {
   const [result, setResult] = useState(null);
   useEffect(() => {
     const controller = new AbortController();
-    wormClient.history(id, { range, signal: controller.signal }).then(series => {
-      if (!controller.signal.aborted) setResult({ range, series });
+    wormClient.history(id, { range, includeWindow: true, signal: controller.signal }).then(history => {
+      if (!controller.signal.aborted) setResult({ range, history });
     }).catch(() => {
       if (!controller.signal.aborted) setResult({ range, error: true });
     });
     return () => controller.abort();
   }, [id, range]);
   const active = result?.range === range ? result : null;
-  const series = active?.series?.filter(line => line.data.length > 0).map(line => ({
+  const history = active?.history;
+  const series = history?.series.filter(line => line.data.length > 0).map(line => ({
     ...line, label: outcomeLabel(market, line.key, lang), color: line.key === 'yes' ? 'var(--yes)' : 'var(--no)',
   }));
   return (
@@ -39,9 +39,9 @@ function MarketChart({ id, market, lang }) {
       <header className="worm-panel-heading">
         <h2 id="worm-chart-heading">{en ? 'Odds history' : 'Historial de probabilidades'}</h2>
         <div className="external-market-filters worm-history-ranges" role="group" aria-label={en ? 'Time range' : 'Periodo'}>
-          {HISTORY_RANGES.map(period => (
-            <button type="button" key={period.value} aria-pressed={range === period.value} onClick={() => setRange(period.value)}>
-              {en ? period.en : period.es}
+          {Object.entries(WORM_HISTORY_RANGES).map(([period, { label }]) => (
+            <button type="button" key={period} aria-pressed={range === period} onClick={() => setRange(period)}>
+              {en ? label.en : label.es}
             </button>
           ))}
         </div>
@@ -50,7 +50,8 @@ function MarketChart({ id, market, lang }) {
         <>
           <MultiSparkline
             series={series} height={260} domainMin={0} domainMax={100} showActivity={false}
-            timeZone="America/Mexico_City" maxGapSeconds={3600}
+            timeZone="America/Mexico_City" timeMin={history.startTime} timeMax={history.endTime}
+            maxGapSeconds={WORM_HISTORY_RANGES[range].intervalSeconds}
           />
           {series.some(line => line.derived) && <p className="external-panel-note">
             {en ? 'Worm derives the NO history from the YES price.' : 'Worm deriva el historial de No del precio de Sí.'}
@@ -104,6 +105,63 @@ function BookDepth({ books, market, lang }) {
         </table>
       ) : <p>{en ? 'No orders shown for this outcome.' : 'No hay órdenes visibles para este resultado.'}</p>}
     </details>
+  );
+}
+
+function SnapshotPanel({ id, market, lang }) {
+  const en = lang === 'en';
+  const [snapshot, setSnapshot] = useState(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    wormClient.snapshot(id, { signal: controller.signal }).then(data => {
+      if (!controller.signal.aborted) setSnapshot(data);
+    }).catch(() => {
+      if (!controller.signal.aborted) setFailed(true);
+    });
+    return () => controller.abort();
+  }, [id]);
+
+  const number = new Intl.NumberFormat(en ? 'en-US' : 'es-MX', { maximumFractionDigits: 2 });
+  const signed = new Intl.NumberFormat(en ? 'en-US' : 'es-MX', { maximumFractionDigits: 2, signDisplay: 'exceptZero' });
+  const points = (value, formatter = number) => value == null ? '—' : `${formatter.format(value)} pp`;
+  const depth = value => value == null ? '—' : `${number.format(value)} USDC`;
+  const { price, liquidity, movement } = snapshot ?? {};
+  const status = price?.quality === 'ok'
+    ? (liquidity.sufficient ? null : en ? 'Low liquidity' : 'Poca liquidez')
+    : en ? 'Insufficient liquidity' : 'Sin liquidez suficiente';
+
+  return (
+    <section className="external-panel worm-market-facts worm-snapshot" aria-labelledby="worm-snapshot-heading" aria-busy={!snapshot && !failed}>
+      <header className="worm-panel-heading">
+        <h2 id="worm-snapshot-heading">{en ? 'Liquidity snapshot' : 'Resumen de liquidez'}</h2>
+        {snapshot && status && <small>{status}</small>}
+      </header>
+      {snapshot ? (
+        <>
+          <dl>
+            <div><dt>{outcomeLabel(market, 'yes', lang)} · {en ? 'Midpoint' : 'Punto medio'}</dt>
+              <dd>{odds(price.quality === 'ok' ? price.mid : null, lang)}</dd></div>
+            <div><dt>{en ? 'Spread' : 'Diferencial'}</dt><dd>{points(price.spread == null ? null : price.spread * 100)}</dd></div>
+            <div><dt>{en ? 'Bid depth' : 'Profundidad de compra'}</dt><dd>{depth(liquidity.bidUsdc)}</dd></div>
+            <div><dt>{en ? 'Ask depth' : 'Profundidad de venta'}</dt><dd>{depth(liquidity.askUsdc)}</dd></div>
+            <div><dt>{en ? 'Change · 24 h' : 'Cambio · 24 h'}</dt><dd>{points(movement.change24hPoints, signed)}</dd></div>
+            <div><dt>{en ? 'Change · 7 days' : 'Cambio · 7 días'}</dt><dd>{points(movement.change7dPoints, signed)}</dd></div>
+            <div><dt>{en ? 'Shares traded · 24 h' : 'Títulos negociados · 24 h'}</dt>
+              <dd>{movement.volume24hShares == null ? '—' : number.format(Math.round(movement.volume24hShares))}</dd></div>
+          </dl>
+          {liquidity.bidUsdc != null && <p className="external-panel-note">
+            {liquidity.scope === 'primary_venue' && (en ? 'Primary venue order book. ' : 'Libro de la plataforma principal. ')}
+            {liquidity.scope === 'worm' && (en ? 'Worm order book. ' : 'Libro de Worm. ')}
+            {en ? `Visible depth within ±${liquidity.bandPoints} pp of the midpoint.`
+              : `Profundidad visible a ±${liquidity.bandPoints} pp del punto medio.`}
+            {liquidity.depthLimited && (en ? ' The source may have more levels.' : ' La fuente puede tener más niveles.')}
+          </p>}
+        </>
+      ) : <p role="status">{failed
+        ? (en ? 'Liquidity data is temporarily unavailable.' : 'Los datos de liquidez no están disponibles por ahora.')
+        : (en ? 'Loading liquidity…' : 'Cargando liquidez…')}</p>}
+    </section>
   );
 }
 
@@ -177,8 +235,6 @@ function WormMarketDetail({ id, lang }) {
   const location = useLocation();
   const [params] = useSearchParams();
   const previous = location.state?.from;
-  const back = typeof previous === 'string' && /^\/(?![\/\\])/.test(previous)
-    ? previous : params.get('view') === 'map' ? '/?view=map' : '/';
   const [market, setMarket] = useState(null);
   const [error, setError] = useState('');
   const titleRef = useRef(null);
@@ -199,12 +255,16 @@ function WormMarketDetail({ id, lang }) {
     if (market) titleRef.current?.focus({ preventScroll: true });
   }, [market]);
   const card = market && toWormPronosCard(market, { lang });
+  const parent = validWormEventId(card?.eventId) ? wormEventPath(card.eventId) : null;
+  const back = typeof previous === 'string' && /^\/(?![\/\\])/.test(previous)
+    ? previous : params.get('view') === 'map' ? '/?view=map' : parent || '/';
+  const backToEvent = back === parent;
   const geo = card?.geoLocations[0];
   const localized = market && localizeWormMarket(market, lang);
   return (
     <main className="external-markets external-market-detail worm-catalog-detail">
       <Link className="external-market-back" to={back} state={location.state?.returnState}>
-        ← {en ? 'Back to markets' : 'Volver a mercados'}
+        ← {backToEvent ? (en ? 'Back to event' : 'Volver al evento') : (en ? 'Back to markets' : 'Volver a mercados')}
       </Link>
       {error && <p className="external-empty" role="alert">{error}</p>}
       {!market && !error && <p className="external-empty" role="status">{en ? 'Loading market…' : 'Cargando mercado…'}</p>}
@@ -218,6 +278,9 @@ function WormMarketDetail({ id, lang }) {
           <p className="external-original-title">
             {card.categoryLabel}{geo && ` · ${geo.approximate ? '≈ ' : ''}${geo.name}`}
           </p>
+          {parent && !backToEvent && <Link className="external-market-back worm-detail-parent" to={parent}>
+            {en ? 'View all event markets' : 'Ver mercados del evento'} →
+          </Link>}
         </header>
       )}
       {!error && (
@@ -226,15 +289,12 @@ function WormMarketDetail({ id, lang }) {
           <OrderBook id={id} market={localized} lang={lang} />
           {card && (
             <>
+              {market.state === 'open' && <SnapshotPanel id={id} market={localized} lang={lang} />}
               <MarketRules market={localized} lang={lang} inline />
               <section className="external-panel worm-market-facts" aria-labelledby="worm-facts-heading">
                 <h2 id="worm-facts-heading">{en ? 'Market details' : 'Datos del mercado'}</h2>
                 <dl>
-                  {market.startAt && <div><dt>{en ? 'Starts' : 'Inicio'}</dt><dd>{time(market.startAt, lang)}</dd></div>}
-                  <div><dt>{en ? 'Trading closes' : 'Cierre de operaciones'}</dt>
-                    <dd>{time(market.endAt, lang)}</dd></div>
-                  <div><dt>{en ? 'Expected resolution' : 'Resolución prevista'}</dt>
-                    <dd>{time(market.resolutionAt, lang)}</dd></div>
+                  <WormMarketSchedule market={market} lang={lang} />
                   {card.lastTradePrice != null && (
                     <div><dt>{en ? 'Last trade price' : 'Último precio negociado'}</dt>
                       <dd>{odds(card.lastTradePrice, lang)}</dd></div>

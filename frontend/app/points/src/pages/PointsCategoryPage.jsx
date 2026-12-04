@@ -34,7 +34,9 @@ import {
 } from '../lib/pointsCategoryFilters.js';
 import { AICM_HUB_PATH, isAicmDelayMarket } from '../lib/aicmMarkets.js';
 import PointsMarketCard from '../components/PointsMarketCard.jsx';
+import WormEventCard from '../components/WormEventCard.jsx';
 import WormWeatherCityCard from '../components/WormWeatherCityCard.jsx';
+import { groupWormEventCards } from '../lib/wormEvents.js';
 import { groupWormWeatherCards } from '../lib/wormWeatherCities.js';
 import { useWormCatalog } from '../lib/useWormCatalog.js';
 import { interleaveWormMarkets, toWormPronosCard, WORM_CATEGORIES } from '../lib/wormDiscovery.js';
@@ -303,11 +305,13 @@ export default function PointsCategoryPage() {
   const sort = resolvePointsMarketSort(searchParams.get('sort'), defaultSort);
   const wormSort = sort === 'closing' ? 'ending_soon' : undefined;
   const wormQuery = searchQuery.replace(/\s+/g, ' ');
+  const wormSearch = wormQuery.length >= 2 && wormQuery.length <= 120 ? wormQuery : undefined;
   const wormCatalog = useWormCatalog({
     category: wormCategory,
     sport: wormSport,
     league: wormLeague,
-    q: wormQuery.length >= 2 && wormQuery.length <= 120 ? wormQuery : undefined,
+    q: wormSearch,
+    sportsEvents: wormSport === 'soccer' && !wormSearch,
     limit: 48, sort: wormSort, lang,
     enabled: wormEnabled,
   });
@@ -465,6 +469,7 @@ export default function PointsCategoryPage() {
     return orderPointsMarkets(prioritizeFeaturedMarkets(mixed, featuredTeamKeys), sort, now);
   }, [markets, loading, wormCards, slug, categoryFilter, isNewMarketsShelf, nowMs, sport, league, resueltosCat, cryptoType, geo, topic, supportsGeoFilters, supportsTopicFilters, searchQuery, featuredTeamKeys, sort]);
 
+  const browseCards = useMemo(() => groupWormEventCards(groupWormWeatherCards(filtered, lang)), [filtered, lang]);
   const wormPending = wormCatalog.pending || regionalWeather.pending;
   const wormPages = [wormCatalog, regionalWeather].filter(page => page.nextCursor || page.error);
   const wormCanLoadMore = wormPages.some(page => page.nextCursor);
@@ -570,7 +575,7 @@ export default function PointsCategoryPage() {
         textTransform: 'uppercase',
         margin: '0 0 20px',
       }}>
-        {t('points.catpage.eyebrow', { n: filtered.length })}
+        {t('points.catpage.eyebrow', { n: browseCards.length })}
         {showAicmHubCard && ' · Hub AICM'}
       </p>
 
@@ -706,19 +711,19 @@ export default function PointsCategoryPage() {
       {showLeagueSidebar ? (
         <div style={{
           display: 'grid',
-          gridTemplateColumns: isMobile ? '1fr' : '200px 1fr',
+          gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : '200px minmax(0, 1fr)',
           gap: isMobile ? 12 : 24,
           alignItems: 'start',
         }}>
           <aside style={{
             display: 'flex',
             flexDirection: isMobile ? 'row' : 'column',
-            flexWrap: isMobile ? 'wrap' : 'nowrap',
             gap: 6,
             // Sticky only on desktop — on mobile the sidebar sits
             // inline above the grid and shouldn't follow scroll.
             position: isMobile ? 'static' : 'sticky',
             top: isMobile ? undefined : 120,
+            minWidth: 0,
             overflowX: isMobile ? 'auto' : undefined,
             paddingBottom: isMobile ? 4 : undefined,
           }}>
@@ -729,6 +734,7 @@ export default function PointsCategoryPage() {
               color: 'var(--text-muted)',
               textTransform: 'uppercase',
               marginBottom: 4,
+              alignSelf: isMobile ? 'center' : undefined,
             }}>
               {t('points.catpage.leagues')}
             </div>
@@ -737,6 +743,8 @@ export default function PointsCategoryPage() {
                 key={l.key}
                 onClick={() => setLeague(l.key)}
                 style={{
+                  flexShrink: 0,
+                  whiteSpace: isMobile ? 'nowrap' : undefined,
                   textAlign: 'left',
                   fontFamily: 'var(--font-body)',
                   fontSize: 12,
@@ -756,7 +764,7 @@ export default function PointsCategoryPage() {
             loading={gridLoading}
             error={gridError}
             defaultSort={defaultSort}
-            filtered={filtered}
+            browseCards={browseCards}
             positionByMarket={positionByMarket}
             emptyKey={slug === 'porresolver' ? 'points.home.emptyPending' : 'points.home.empty'}
             searchQuery={searchQuery}
@@ -769,7 +777,7 @@ export default function PointsCategoryPage() {
           loading={gridLoading}
           error={gridError}
           defaultSort={defaultSort}
-          filtered={filtered}
+          browseCards={browseCards}
           positionByMarket={positionByMarket}
           emptyKey={slug === 'porresolver' ? 'points.home.emptyPending' : 'points.home.empty'}
           searchQuery={searchQuery}
@@ -875,18 +883,16 @@ function AicmInfrastructureHubCard() {
   );
 }
 
-function MarketsGrid({ loading, error, filtered, positionByMarket, defaultSort, emptyKey, searchQuery, t, before = null }) {
+function MarketsGrid({ loading, error, browseCards, positionByMarket, defaultSort, emptyKey, searchQuery, t, before = null }) {
   return (
-    <>
+    <div style={{ minWidth: 0 }}>
       <PointsMarketSort defaultSort={defaultSort} />
-      <MarketGridResults {...{ loading, error, filtered, positionByMarket, emptyKey, searchQuery, t, before }} />
-    </>
+      <MarketGridResults {...{ loading, error, browseCards, positionByMarket, emptyKey, searchQuery, t, before }} />
+    </div>
   );
 }
 
-function MarketGridResults({ loading, error, filtered, positionByMarket, emptyKey, searchQuery, t, before }) {
-  const lang = useLang();
-  const browseCards = useMemo(() => groupWormWeatherCards(filtered, lang), [filtered, lang]);
+function MarketGridResults({ loading, error, browseCards, positionByMarket, emptyKey, searchQuery, t, before }) {
   if (loading) {
     return <MarketGridSkeleton count={before ? 5 : 6} before={before} />;
   }
@@ -906,7 +912,7 @@ function MarketGridResults({ loading, error, filtered, positionByMarket, emptyKe
       </>
     );
   }
-  if (filtered.length === 0 && !before) {
+  if (browseCards.length === 0 && !before) {
     return (
       <div style={{
         textAlign: 'center',
@@ -926,7 +932,9 @@ function MarketGridResults({ loading, error, filtered, positionByMarket, emptyKe
       {before}
       {browseCards.map(m => m.weatherCity
         ? <WormWeatherCityCard key={m.id} market={m} />
-        : <PointsMarketCard key={m.id} market={m} userPosition={m.source === 'worm' ? undefined : positionByMarket[m.id]} />
+        : m.wormEventId
+          ? <WormEventCard key={m.id} market={m} />
+          : <PointsMarketCard key={m.id} market={m} userPosition={m.source === 'worm' ? undefined : positionByMarket[m.id]} />
       )}
     </div>
   );

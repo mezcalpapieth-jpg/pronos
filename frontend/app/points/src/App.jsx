@@ -26,7 +26,7 @@ import PointsIntroModal, { hasSeenIntro } from './components/PointsIntroModal.js
 import { trackPublicityConversion, trackPublicityLanding } from './lib/pointsApi.js';
 import { isVideoDemoActive } from './demo/demoFlag.js';
 import { usePointsExecution } from './lib/PointsExecution.jsx';
-import { WORM_CATALOG_PATH, WORM_WEATHER_CITY_PATH } from '@app/lib/wormRoutes.js';
+import { WORM_CATALOG_PATH, WORM_EVENT_PATH, WORM_SPORTS_EVENT_PATH, WORM_WEATHER_CITY_PATH } from '@app/lib/wormRoutes.js';
 
 const PointsHome = lazy(() => import('./pages/PointsHome.jsx'));
 const PointsMarketDetail = lazy(() => import('./pages/PointsMarketDetail.jsx'));
@@ -38,6 +38,15 @@ const PointsWormMarket = import.meta.env.VITE_WORM_PREVIEW_ENABLED === 'true'
   : null;
 const PointsWormWeatherCity = import.meta.env.VITE_WORM_PREVIEW_ENABLED === 'true'
   ? lazy(() => import('./pages/PointsWormWeatherCity.jsx'))
+  : null;
+const PointsWormSportsEvent = import.meta.env.VITE_WORM_PREVIEW_ENABLED === 'true'
+  ? lazy(() => import('./pages/PointsWormSportsEvent.jsx'))
+  : null;
+const PointsWormEvent = import.meta.env.VITE_WORM_PREVIEW_ENABLED === 'true'
+  ? lazy(() => import('./pages/PointsWormEvent.jsx'))
+  : null;
+const PointsWormStream = import.meta.env.VITE_WORM_PREVIEW_ENABLED === 'true'
+  ? lazy(() => import('./pages/PointsWormStream.jsx'))
   : null;
 const PointsCategoryPage = lazy(() => import('./pages/PointsCategoryPage.jsx'));
 const PointsAicmPage = lazy(() => import('./pages/PointsAicmPage.jsx'));
@@ -84,6 +93,10 @@ const IS_DEMO_GATE = typeof window !== 'undefined'
 
 const IS_RIS26_ROUTE = typeof window !== 'undefined'
   && /^\/(?:points\/)?ris26(?:\/|$)/.test(window.location.pathname);
+
+export function isWormStreamPath(pathname) {
+  return Boolean(PointsWormStream && /^\/points\/stream\/?$/.test(pathname));
+}
 
 // Admin usernames live in env var VITE_POINTS_ADMIN_USERNAMES so the client
 // can hide the admin nav link without needing a server round-trip. The real
@@ -237,6 +250,14 @@ export default function App() {
   const basename = pathname === '/points' || pathname.startsWith('/points/')
     ? '/points'
     : '/';
+
+  if (isWormStreamPath(pathname)) {
+    return (
+      <Suspense fallback={null}>
+        <PointsWormStream />
+      </Suspense>
+    );
+  }
 
   if (IS_RIS26_ROUTE) {
     return (
@@ -445,6 +466,12 @@ function Shell({ onOpenLogin, isAdmin }) {
           <Route path="/market" element={<PointsMarketDetail onOpenLogin={onOpenLogin} isAdmin={isAdmin} />} />
           {PointsWormWeatherCity && (
             <Route path={`${WORM_WEATHER_CITY_PATH}/:city`} element={<PointsWormWeatherCity />} />
+          )}
+          {PointsWormSportsEvent && (
+            <Route path={`${WORM_SPORTS_EVENT_PATH}/:eventId`} element={<PointsWormSportsEvent />} />
+          )}
+          {PointsWormEvent && (
+            <Route path={`${WORM_EVENT_PATH}/:eventId`} element={<PointsWormEvent />} />
           )}
           {PointsWormMarket && (
             <Route path={`${WORM_CATALOG_PATH}/:id?`} element={<PointsWormMarket />} />

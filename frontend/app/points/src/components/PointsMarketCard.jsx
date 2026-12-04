@@ -34,6 +34,8 @@ import PointsBuyModal from './PointsBuyModal.jsx';
 import CardLiveScore from './CardLiveScore.jsx';
 import './points-browse.css';
 import { useCardLiveScore } from '../lib/useCardLiveScore.js';
+import { wormCardDateLabel } from '../lib/wormCardDate.js';
+import WormCardBook from './WormCardBook.jsx';
 
 const STAKE_PREVIEW = 100; // MXNP reference stake for the card payout preview
 
@@ -152,7 +154,7 @@ function MarketThumbnail({ market }) {
   );
 }
 
-export default function PointsMarketCard({ market, userPosition }) {
+export default function PointsMarketCard({ market, userPosition, returnState }) {
   const navigate = useNavigate();
   const location = useLocation();
   const t = useT();
@@ -247,7 +249,7 @@ export default function PointsMarketCard({ market, userPosition }) {
     : marketDetailPath;
   const navigateToCardTarget = () => {
     if (isWorm) {
-      navigate(cardTargetPath, { state: { from: location.pathname + location.search } });
+      navigate(cardTargetPath, { state: { from: location.pathname + location.search, returnState } });
       return;
     }
     trackInterest({
@@ -257,9 +259,9 @@ export default function PointsMarketCard({ market, userPosition }) {
     navigate(cardTargetPath);
   };
   const volume = displayedMarketVolume(market);
-  const lastTrade = isWorm && market.lastTradePrice != null ? new Intl.NumberFormat(lang, {
-    style: 'percent', maximumFractionDigits: 1,
-  }).format(Number(market.lastTradePrice)) : null;
+  const wormPercent = isWorm ? new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 2 }) : null;
+  const lastTrade = isWorm && market.lastTradePrice != null ? wormPercent.format(Number(market.lastTradePrice)) : null;
+  const wormDate = isWorm ? wormCardDateLabel(market, lang) : null;
   const hasOutcomePrices = !isWorm || prices.some(price => price != null);
 
   function navigateToTeam(e, team) {
@@ -486,13 +488,16 @@ export default function PointsMarketCard({ market, userPosition }) {
         </div>
       )}
 
+      {isWorm && market.status === 'active' && (
+        <WormCardBook marketId={market.id} cardRef={cardRef} lang={lang} outcomeLabel={market.yesOutcome} />
+      )}
       <div className="mock-card-footer">
         {isWorm ? (
           <>
             <span className="mock-card-vol">
               {lastTrade != null && <>{lang === 'en' ? 'Last traded' : 'Último precio'} <span className="points-ui-number">{lastTrade}</span></>}
             </span>
-            <span className="mock-card-deadline">{lang === 'en' ? 'View quotes' : 'Ver precios'} →</span>
+            <span className="mock-card-deadline">{wormDate ?? (lang === 'en' ? 'View market' : 'Ver mercado')} →</span>
           </>
         ) : (
           <>

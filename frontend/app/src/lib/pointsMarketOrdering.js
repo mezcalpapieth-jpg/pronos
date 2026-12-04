@@ -16,9 +16,23 @@ function turnover(value) {
   return Number.isFinite(volume) && volume >= 0 ? volume : -Infinity;
 }
 
-// The grid supplies its existing Trending order, which also breaks ties.
+export function getWormBrowseDate(market) {
+  const dates = [
+    [market.endAt ?? market.endTime, 'close'],
+    [market.startAt, market.startAtSource === 'original_schedule' ? 'original_start' : 'start'],
+    [market.resolutionAt, 'resolution'],
+  ];
+  const [at, kind] = dates.find(([value]) => Number.isFinite(timestamp(value))) ?? [];
+  return at == null ? null : { at, kind };
+}
+
+// The grid supplies the default order, which also breaks ties and orders undated markets.
 export function orderPointsMarkets(markets, sort, now = Date.now()) {
-  if (sort === 'closing') return sortMarketsByLiveThenEndDate(markets, now);
+  if (sort === 'closing') {
+    return sortMarketsByLiveThenEndDate(markets, now, market => (
+      market?.source === 'worm' ? getWormBrowseDate(market)?.at : market?.endTime
+    ));
+  }
   if (sort === 'volume') return [...markets].sort((a, b) => turnover(b.tradeVolume) - turnover(a.tradeVolume));
   if (sort === 'new') return [...markets].sort((a, b) => timestamp(b.createdAt) - timestamp(a.createdAt));
   return markets;

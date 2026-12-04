@@ -4,41 +4,100 @@ const MONTHS = {
   jan: 'enero', feb: 'febrero', mar: 'marzo', apr: 'abril', may: 'mayo', jun: 'junio',
   jul: 'julio', aug: 'agosto', sep: 'septiembre', oct: 'octubre', nov: 'noviembre', dec: 'diciembre',
 };
-const MONTH_DATE = /\b(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?) (\d{1,2})\b/gi;
+const MONTH_DATE = /\b(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.? (\d{1,2})(?:st|nd|rd|th)?\b(?:, (\d{4})\b)?/gi;
 const LABELS = new Map([
   ['yes', 'Sí'], ['no', 'No'], ['up', 'Sube'], ['down', 'Baja'], ['above', 'Por encima'],
-  ['below', 'Por debajo'], ['over', 'Más'], ['under', 'Menos'], ['tie', 'Empate'],
+  ['below', 'Por debajo'], ['over', 'Más'], ['under', 'Menos'], ['tie', 'Empate'], ['draw', 'Empate'],
 ]);
-const FIXED_TITLES = { Draw: 'Empate', 'Match Winner': 'Ganador del partido' };
+const SPORTS_COPY = new Map([
+  ['match winner', 'Ganador del partido'], ['moneyline', 'Ganador del partido'],
+  ['regulation time', 'Tiempo reglamentario'], ['both teams to score', 'Ambos equipos anotan'],
+  ['both teams to score (btts)', 'Ambos equipos anotan (BTTS)'], ['btts', 'Ambos equipos anotan'],
+  ['first half winner', 'Ganador del primer tiempo'], ['second half winner', 'Ganador del segundo tiempo'],
+  ['total goals', 'Total de goles'], ['total corners', 'Total de tiros de esquina'],
+  ['correct score', 'Marcador exacto'], ['double chance', 'Doble oportunidad'],
+  ['draw no bet', 'Empate sin apuesta'], ['home win', 'Victoria local'], ['away win', 'Victoria visitante'],
+]);
 const WEATHER_CITY_NAMES = new Map([
   ['mexico city', 'Ciudad de México'], ['panama city', 'Ciudad de Panamá'], ['london', 'Londres'],
 ]);
-const NUMBER = /^(?:\$|€|£)?-?\d[\d,.]*(?:%|\s*°[CF])?$/i;
+const WEATHER_REGIONS = new Map([
+  ['philippines', 'Filipinas'], ['united states', 'Estados Unidos'], ['mexico', 'México'],
+]);
+const NUMBER = /^(?:\$|€|£)?[+\-−]?\d[\d,.]*(?:%|\s*°[CF])?$/i;
+const COMPARISON = new Map([
+  ['above', 'Por encima de'], ['below', 'Por debajo de'], ['more than', 'Más de'], ['less than', 'Menos de'],
+  ['over', 'Más de'], ['under', 'Menos de'],
+]);
 
 function dates(text) {
-  return text.replace(MONTH_DATE, (_match, month, day) => `${day} de ${MONTHS[month.toLowerCase().slice(0, 3)]}`);
+  return text.replace(MONTH_DATE, (_match, month, day, year) => (
+    `${day} de ${MONTHS[month.toLowerCase().slice(0, 3)]}${year ? ` de ${year}` : ''}`
+  )).replace(/\bat (?=\d)/gi, 'a las ');
+}
+
+function numericLabel(text) {
+  let match = text.match(/^(.+?) to (.+)$/i);
+  if (match && NUMBER.test(match[1]) && NUMBER.test(match[2])) return `${match[1]} a ${match[2]}`;
+  match = text.match(/^Exactly (.+)$/i);
+  if (match && NUMBER.test(match[1])) return `Exactamente ${match[1]}`;
+  match = text.match(/^(Above|Below|More than|Less than|Over|Under) (.+?)(?: (goals|corners|points|games|maps))?$/i);
+  if (match && NUMBER.test(match[2])) {
+    const units = { goals: 'goles', corners: 'tiros de esquina', points: 'puntos', games: 'partidas', maps: 'mapas' };
+    return `${COMPARISON.get(match[1].toLowerCase())} ${match[2]}${match[3] ? ` ${units[match[3].toLowerCase()]}` : ''}`;
+  }
+  match = text.match(/^(.+?) or (higher|above|lower|below)$/i);
+  if (match && NUMBER.test(match[1])) return `${match[1]} o ${/higher|above/i.test(match[2]) ? 'más' : 'menos'}`;
+  return null;
 }
 
 function glossary(text, field, category) {
   if (typeof text !== 'string' || !text.trim()) return null;
-  if (field === 'outcome') return LABELS.get(text.toLowerCase()) ?? translateOutcomeLabel(text, 'es');
   if (field === 'description' || field === 'rules') return null;
-  if (Object.hasOwn(FIXED_TITLES, text)) return FIXED_TITLES[text];
-  let match = text.match(/^(.+?) Up or Down(?: - (.+))?$/i);
+  const label = text.toLowerCase();
+  const known = (category === 'sports' ? SPORTS_COPY.get(label) : null) ?? numericLabel(text);
+  if (known) return known;
+  if (field === 'outcome') {
+    const translated = LABELS.get(label) ?? translateOutcomeLabel(text, 'es');
+    return translated !== text || LABELS.has(label) ? translated : null;
+  }
+  if (label === 'draw' || label === 'tie') return 'Empate';
+  if (label === 'match winner') return SPORTS_COPY.get(label);
+  let match = text.match(/^(.+?) Up or Down(?:(?:\s*[-–—]\s*| on )([^?]+))?\??$/i);
   if (match) return `¿Sube o baja ${match[1]}?${match[2] ? ` · ${dates(match[2])}` : ''}`;
   match = text.match(/^Where will (.+) close on (.+)\?$/i);
-  if (match) return `¿En cuánto cerrará ${match[1]} el ${dates(match[2]).replace(' at ', ' a las ')}?`;
-  match = text.match(/^(Highest|Lowest) temperature in (.+?) on (.+?)\?$/i);
+  if (match) return `¿En cuánto cerrará ${match[1]} el ${dates(match[2])}?`;
+  match = text.match(/^(?:Will )?(.+?) (?:be )?(above|below) (\S+) (on|by) (.+?)\?$/i);
+  if (category === 'crypto' && match && (NUMBER.test(match[3]) || match[3] === '___')) {
+    const deadline = match[4].toLowerCase() === 'by' ? 'a más tardar el' : 'el';
+    return `¿Estará ${match[1]} ${COMPARISON.get(match[2].toLowerCase()).toLowerCase()} ${match[3]} ${deadline} ${dates(match[5])}?`;
+  }
+  if (category === 'weather') {
+    const region = WEATHER_REGIONS.get(label);
+    if (region) return region;
+    match = text.match(/^First snow of the (\d{4}) season$/i);
+    if (match) return `Primera nevada de la temporada ${match[1]}`;
+    match = text.match(/^(.+?) by (.+)$/i);
+    if (match && dates(match[2]) !== match[2]) return `${match[1]} a más tardar el ${dates(match[2])}`;
+    match = text.match(/^Where will a (\d+(?:\.\d+)?)\+ magnitude earthquake occur by end of ([a-z]+)\?$/i);
+    const month = match && MONTHS[match[2].toLowerCase().slice(0, 3)];
+    if (month) return `¿Dónde ocurrirá un sismo de magnitud ${match[1]} o más antes de que termine ${month}?`;
+  }
+  match = text.match(/^(Highest|Lowest|Maximum|Minimum|Average) temperature in (.+?) on (.+?)\??$/i);
   if (match) {
     const city = WEATHER_CITY_NAMES.get(match[2].toLowerCase()) ?? match[2];
-    return `¿Cuál será la temperatura ${match[1].toLowerCase() === 'highest' ? 'máxima' : 'mínima'} en ${city} el ${dates(match[3])}?`;
+    const measures = { highest: 'máxima', maximum: 'máxima', lowest: 'mínima', minimum: 'mínima', average: 'promedio' };
+    return `¿Cuál será la temperatura ${measures[match[1].toLowerCase()]} en ${city} el ${dates(match[3])}?`;
   }
   match = text.match(/^Will it (rain|snow) in (.+?) on (.+?)\?$/i);
-  if (match) return `¿${match[1].toLowerCase() === 'rain' ? 'Lloverá' : 'Nevará'} en ${match[2]} el ${dates(match[3])}?`;
+  if (match) {
+    const city = WEATHER_CITY_NAMES.get(match[2].toLowerCase()) ?? match[2];
+    return `¿${match[1].toLowerCase() === 'rain' ? 'Lloverá' : 'Nevará'} en ${city} el ${dates(match[3])}?`;
+  }
   match = text.match(/^How many (\d+(?:\.\d+)?) or above earthquakes worldwide (.+?)\?$/i);
   if (match) return `¿Cuántos sismos de magnitud ${match[1]} o más habrá en el mundo del ${dates(match[2])}?`;
   match = text.match(/^(.+?) price( range)? (?:on|at) (.+?)\?$/i);
-  if (match) return `¿${match[2] ? 'Rango de precio' : 'Precio'} de ${match[1]} el ${dates(match[3]).replace(' at ', ' a las ')}?`;
+  if (match) return `¿${match[2] ? 'Rango de precio' : 'Precio'} de ${match[1]} el ${dates(match[3])}?`;
   match = text.match(/^(\d+)Y US Treasury yield on (.+?)\?$/i);
   if (match) return `¿Rendimiento del Tesoro de EE. UU. a ${match[1]} años el ${dates(match[2])}?`;
   match = text.match(/^What will (.+?) say during the (.+?) groundbreaking\?$/i);
@@ -47,6 +106,10 @@ function glossary(text, field, category) {
   if (match) return `¿Entre ${match[1]} y ${match[2]}?`;
   match = text.match(/^Will (.+?) beat (.+?)\?$/i);
   if (match) return `¿Le ganará ${match[1]} a ${match[2]}?`;
+  match = text.match(/^Will (.+?) (win|draw)(?: (on .+?))?\?$/i);
+  if (category === 'sports' && match) {
+    return `¿${match[2].toLowerCase() === 'win' ? 'Ganará' : 'Empatará'} ${match[1]}${match[3] ? ` el ${dates(match[3].slice(3))}` : ''}?`;
+  }
   match = text.match(/^(.+?) win$/i);
   if (match) return `Victoria de ${match[1]}`;
   match = text.match(/^(Game|Map) (\d+) Winner$/i);
@@ -55,17 +118,13 @@ function glossary(text, field, category) {
   if (match) return `Más o menos de ${match[1]}${match[2] ? (match[2].toLowerCase() === ' games' ? ' partidas' : ' mapas') : ''}`;
   match = text.match(/^(Game|Map) Handicap: (.+)$/i);
   if (match) return `Hándicap ${match[1].toLowerCase() === 'game' ? 'de la partida' : 'del mapa'}: ${match[2]}`;
-  if (category === 'sports' && /\s+v(?:s)?\.?\s+/i.test(text)) return text.replace(/\s+v(?:s)?\.?\s+/i, ' contra ');
-  match = text.match(/^(.+?) to (.+)$/i);
-  if (match && NUMBER.test(match[1]) && NUMBER.test(match[2])) return `${match[1]} a ${match[2]}`;
-  match = text.match(/^Exactly (.+)$/i);
-  if (match && NUMBER.test(match[1])) return `Exactamente ${match[1]}`;
-  match = text.match(/^(Above|Below|More than|Less than) (.+)$/i);
-  if (match && NUMBER.test(match[2])) {
-    return `${{ above: 'Por encima de', below: 'Por debajo de', 'more than': 'Más de', 'less than': 'Menos de' }[match[1].toLowerCase()]} ${match[2]}`;
+  if (category === 'sports' && /\s+v(?:s)?\.?\s+/i.test(text)) {
+    const [, matchup, scope] = text.match(/^([^\n]*?)(?: · (.+))?$/) ?? [];
+    if (matchup) {
+      const localized = matchup.replace(/\s+v(?:s)?\.?\s+/i, ' contra ');
+      return scope ? `${localized} · ${SPORTS_COPY.get(scope.toLowerCase()) ?? numericLabel(scope) ?? scope}` : localized;
+    }
   }
-  match = text.match(/^(.+?) or (higher|above|lower|below)$/i);
-  if (match && NUMBER.test(match[1])) return `${match[1]} o ${/higher|above/i.test(match[2]) ? 'más' : 'menos'}`;
   return null;
 }
 
@@ -79,14 +138,18 @@ function ruleCopy(rules) {
 }
 
 function weatherRuleGlossary(text) {
-  let match = text.match(/^This market will resolve to the temperature range that contains the highest temperature reported at (.+?) on (\d{1,2}) ([A-Z][a-z]{2}) '(\d{2})\.$/);
+  let match = text.match(/^This market will resolve to the temperature range that contains the (highest|lowest) temperature reported at (.+?) on (\d{1,2}) ([A-Z][a-z]{2}) '(\d{2})\.$/);
   if (match) {
-    const [, station, day, month, year] = match;
+    const [, measure, station, day, month, year] = match;
     const monthLabel = MONTHS[month.toLowerCase()];
-    if (monthLabel) return `El mercado se resolverá a favor del rango que contenga la temperatura máxima registrada en ${station} el ${day} de ${monthLabel} de ’${year}.`;
+    if (monthLabel) {
+      return `El mercado se resolverá a favor del rango que contenga la temperatura ${measure === 'highest' ? 'máxima' : 'mínima'} registrada en ${station} el ${day} de ${monthLabel} de ’${year}.`;
+    }
   }
   match = text.match(/^The resolution source for this market will be the routine observations for (.+?) published here:\s*(https:\/\/[^\s]+)$/);
   if (match) return `La fuente de resolución serán las observaciones rutinarias de ${match[1]} publicadas aquí:\n${match[2]}`;
+  match = text.match(/^For How to Read the METAR Report, see: (https:\/\/[^\s]+)$/);
+  if (match) return `Para saber cómo leer el informe METAR, consulta: ${match[1]}`;
   if (text === "An observation counts if its time stamp, converted to the station's local time (including any daylight-saving shift in effect), falls on the observation date.") {
     return 'Una observación cuenta si su hora, convertida a la hora local de la estación e incluido cualquier ajuste por horario de verano, corresponde a la fecha de observación.';
   }
@@ -96,18 +159,29 @@ function weatherRuleGlossary(text) {
   return null;
 }
 
-function ruleParagraphs(market) {
-  return ruleCopy(market.rules).split(/\n{2,}/).map(part => part.trim()).filter(Boolean);
+function ruleParagraphs(rules) {
+  return ruleCopy(rules).split(/\n{2,}/).map(part => part.trim()).filter(Boolean);
 }
 
-function sportRuleExcerpt(market) {
-  const source = ruleCopy(market.rules);
-  const winner = source.match(/(?:^|\n)If ([^\r\n]{1,140}) wins, this market will resolve to "Yes"\.\s+Otherwise, this market will resolve to "No"\./);
-  if (!winner) return '';
-  const result = `Si gana ${winner[1]}, este mercado se resolverá como «Sí». En caso contrario, se resolverá como «No».`;
-  return source.includes('This market refers only to the outcome within the first 90 minutes of regular play plus stoppage time.')
-    ? `${result}\n\nSe considera el resultado de los primeros 90 minutos de juego reglamentario más el tiempo añadido.`
-    : result;
+function sportRuleExcerpt(rules) {
+  const source = ruleCopy(rules);
+  const binary = source.match(/(?:^|\n)If ([^\r\n]{1,140} wins|the (?:game|match) (?:ends in a draw|is a draw)), this market will resolve to "Yes"\.\s+Otherwise, this market will resolve to "No"\./);
+  const excerpts = [];
+  if (binary) {
+    const condition = binary[1].endsWith(' wins') ? `gana ${binary[1].slice(0, -5)}` : 'el partido termina en empate';
+    excerpts.push(`Si ${condition}, este mercado se resolverá como «Sí». En caso contrario, se resolverá como «No».`);
+  } else {
+    for (const [, team, result] of source.matchAll(/(?:^|\n)If (?:the )?([^\r\n]{1,140}) wins?, the market will resolve to "([^"\r\n]{1,140})"\./g)) {
+      excerpts.push(`Si gana ${team}, este mercado se resolverá como «${result}».`);
+    }
+  }
+  if (source.includes('This market refers only to the outcome within the first 90 minutes of regular play plus stoppage time.')) {
+    excerpts.push('Se considera el resultado de los primeros 90 minutos de juego reglamentario más el tiempo añadido.');
+  }
+  if (source.includes('The result will be determined based on the final score including any overtime periods.')) {
+    excerpts.push('El resultado se determinará con el marcador final, incluidos los periodos de tiempo extra.');
+  }
+  return excerpts.join('\n\n');
 }
 
 const CACHE_ENTRIES = 1024;
@@ -211,15 +285,18 @@ export function createWormTranslator({ env = process.env, fetchImpl = globalThis
     const candidates = new Set();
     function lookup(text, field, category) {
       const known = field === 'rules' && category === 'weather' ? weatherRuleGlossary(text) : glossary(text, field, category);
-      if (typeof text === 'string' && text.trim() && (!known || known === text) && !NUMBER.test(text)) candidates.add(text);
+      if (typeof text === 'string' && text.trim() && !known && !NUMBER.test(text)) candidates.add(text);
     }
     for (const market of markets) {
       lookup(market.title, 'title', market.category);
       lookup(market.eventTitle, 'eventTitle', market.category);
-      for (const outcome of market.outcomes ?? []) lookup(outcome.text, 'outcome');
+      for (const outcome of market.outcomes ?? []) lookup(outcome.text, 'outcome', market.category);
       if (detail) {
-        for (const rule of ruleParagraphs(market)) lookup(rule, 'rules', market.category);
+        for (const rule of ruleParagraphs(market.rules)) lookup(rule, 'rules', market.category);
         lookup(market.description, 'description');
+        for (const venue of market.venues ?? []) {
+          for (const rule of ruleParagraphs(venue.rules)) lookup(rule, 'rules', market.category);
+        }
       }
     }
     await populate(candidates);
@@ -237,17 +314,33 @@ export function createWormTranslator({ env = process.env, fetchImpl = globalThis
         }
         return null;
       }
+      function localizedRules(source) {
+        const paragraphs = ruleParagraphs(source);
+        const localized = paragraphs.map(rule => translated(rule, 'rules'));
+        if (localized.length && localized.every(Boolean)) return { rules: localized.join('\n\n') };
+        const excerpt = paragraphs.map((paragraph, index) => (
+          localized[index] ?? (market.category === 'sports' ? sportRuleExcerpt(paragraph) : '')
+        )).filter(Boolean).join('\n\n');
+        return excerpt ? { rulesExcerpt: excerpt } : null;
+      }
       const title = translated(market.title, 'title');
       const eventTitle = translated(market.eventTitle, 'eventTitle');
       const labels = (market.outcomes ?? []).map(outcome => translated(outcome.text, 'outcome'));
       const description = detail ? translated(market.description, 'description') : null;
-      const translatedRules = detail ? ruleParagraphs(market).map(rule => translated(rule, 'rules')) : [];
-      const rules = translatedRules.length > 0 && translatedRules.every(Boolean) ? translatedRules.join('\n\n') : null;
-      const rulesExcerpt = rules ? '' : translatedRules.filter(Boolean).join('\n\n')
-        || (detail && market.category === 'sports' ? sportRuleExcerpt(market) : '');
-      if (!title && !eventTitle && !labels.some(Boolean) && !description && !rules && !rulesExcerpt) return market;
+      const rules = detail ? localizedRules(market.rules) : null;
+      const source = machine ? 'machine' : 'glossary';
+      const originalRules = detail ? ruleCopy(market.rules) : null;
+      const venues = detail && market.venues?.map(venue => {
+        if (ruleCopy(venue.rules) === originalRules) return venue;
+        const copy = localizedRules(venue.rules);
+        return copy ? { ...venue, translations: { ...venue.translations, es: copy } } : venue;
+      });
+      const localizedVenues = venues && venues.some((venue, index) => venue !== market.venues[index]) ? { venues } : null;
+      if (!title && !eventTitle && !labels.some(Boolean) && !description && !rules) {
+        return localizedVenues ? { ...market, ...localizedVenues } : market;
+      }
       return {
-        ...market,
+        ...market, ...localizedVenues,
         translations: { ...market.translations, es: {
           ...(title ? { title } : {}),
           ...(eventTitle ? { eventTitle } : {}),
@@ -255,9 +348,8 @@ export function createWormTranslator({ env = process.env, fetchImpl = globalThis
             is_yes: outcome.is_yes, text: labels[index] ?? outcome.text,
           })) } : {}),
           ...(description ? { description } : {}),
-          ...(rules ? { rules } : {}),
-          ...(rulesExcerpt ? { rulesExcerpt } : {}),
-          source: machine ? 'machine' : 'glossary',
+          ...rules,
+          source,
         } },
       };
     });

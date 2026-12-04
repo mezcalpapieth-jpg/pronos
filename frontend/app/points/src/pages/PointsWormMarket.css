@@ -7,6 +7,10 @@
   margin-bottom: 12px;
 }
 
+.worm-detail-parent {
+  margin: 8px 0 0;
+}
+
 .worm-history-ranges {
   margin: 0;
   gap: 5px;
@@ -84,4 +88,17 @@
 .worm-market-facts dd {
   margin: 2px 0 0;
   color: var(--text-primary);
+}
+
+.worm-snapshot dl {
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  column-gap: 16px;
+}
+
+.worm-snapshot dd {
+  font-variant-numeric: tabular-nums;
+}
+
+.worm-snapshot .external-panel-note {
+  margin-top: 16px;
 }

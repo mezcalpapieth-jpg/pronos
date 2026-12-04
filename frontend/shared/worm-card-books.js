@@ -1,0 +1,2 @@
+export const WORM_CARD_BOOK_BATCH_SIZE = 6;
+export const WORM_CARD_BOOK_FRESH_MS = 45_000;

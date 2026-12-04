@@ -60,20 +60,18 @@
   background: var(--surface2);
 }
 
-.worm-weather-last-trade {
-  color: var(--text-secondary);
-  font-size: 13px;
-  margin-left: auto;
-  text-align: right;
+.worm-weather-contract-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.worm-weather-contract-title .points-worm-card-book {
+  margin: 6px 0 0;
 }
 
 .worm-weather-row-arrow {
   flex-shrink: 0;
   margin-left: auto;
-}
-
-.worm-weather-last-trade + .worm-weather-row-arrow {
-  margin-left: 0;
 }
 
 .worm-weather-more {

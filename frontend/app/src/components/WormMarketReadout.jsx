@@ -65,6 +65,21 @@ export function MarketHistory({ client, market, lang = 'es' }) {
   );
 }
 
+export function WormMarketSchedule({ market, lang = 'es' }) {
+  const en = lang === 'en';
+  const kickoffLabel = market.startAtSource === 'original_schedule'
+    ? (en ? 'Originally scheduled kickoff' : 'Inicio originalmente programado')
+    : (en ? 'Scheduled kickoff' : 'Inicio programado');
+  return (
+    <>
+      {market.startAt && <div><dt>{kickoffLabel}</dt><dd>{time(market.startAt, lang)}</dd></div>}
+      <div><dt>{en ? 'Trading closes' : 'Cierre de operaciones'}</dt><dd>{time(market.endAt, lang)}</dd></div>
+      <div><dt>{en ? 'Resolution scheduled by Worm' : 'Resolución programada por Worm'}</dt>
+        <dd>{time(market.resolutionAt, lang)}</dd></div>
+    </>
+  );
+}
+
 export function MarketRules({ market, lang = 'es', inline = false }) {
   const en = lang === 'en';
   const rules = rulesText(market.rules);
@@ -80,9 +95,7 @@ export function MarketRules({ market, lang = 'es', inline = false }) {
         <dl className="worm-facts">
           <div><dt>{en ? 'Data source' : 'Origen de datos'}</dt><dd>Worm</dd></div>
           <div><dt>{en ? 'Default venue' : 'Plataforma predeterminada'}</dt><dd>{market.provider || (en ? 'Unavailable' : 'Sin publicar')}</dd></div>
-          {market.startAt && <div><dt>{en ? 'Starts' : 'Inicio'}</dt><dd>{time(market.startAt, lang)}</dd></div>}
-          {market.endAt && <div><dt>{en ? 'Trading closes' : 'Cierre de operaciones'}</dt><dd>{time(market.endAt, lang)}</dd></div>}
-          <div><dt>{en ? 'Expected resolution' : 'Resolución prevista'}</dt><dd>{time(market.resolutionAt, lang)}</dd></div>
+          <WormMarketSchedule market={market} lang={lang} />
         </dl>
       )}
       {market.venues?.length > 0 && <p>{en ? 'Listed venues' : 'Plataformas publicadas'} · {market.venues.map(venue => venue.venue).join(', ')}</p>}
@@ -101,9 +114,24 @@ export function MarketRules({ market, lang = 'es', inline = false }) {
           <p className="worm-rule-copy">{rules}</p>
         </details>
       )}
-      {market.venues?.filter(venue => rulesText(venue.rules) && rulesText(venue.rules) !== rules).map(venue => (
-        <p key={`${venue.venue}:${venue.marketKey}`}><strong>{venue.venue}</strong><br />{rulesText(venue.rules)}</p>
-      ))}
+      {market.venues?.map(venue => {
+        const original = rulesText(venue.rules);
+        if (!original || original === rules) return null;
+        const translated = en ? null : venue.translations?.es;
+        const venueCopy = translated?.rules || translated?.rulesExcerpt;
+        return (
+          <div key={`${venue.venue}:${venue.marketKey}`}>
+            <p><strong>{venue.venue}</strong>{venueCopy && (translated.rules ? ' · Traducción' : ' · Extracto traducido')}</p>
+            <p className="worm-rule-copy">{venueCopy || original}</p>
+            {venueCopy && (
+              <details className="worm-original-rules">
+                <summary>Reglas originales de {venue.venue}</summary>
+                <p className="worm-rule-copy">{original}</p>
+              </details>
+            )}
+          </div>
+        );
+      })}
       {sourceUrl && <div className="external-panel-links">
         <a href={sourceUrl} target="_blank" rel="noopener noreferrer">{en ? 'Market source' : 'Fuente del mercado'}</a>
       </div>}

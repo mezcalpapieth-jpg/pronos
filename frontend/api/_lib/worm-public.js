@@ -1,10 +1,11 @@
 // Public Worm data only. No wallet, key, draft, order or execution endpoints.
+import { WORM_HISTORY_RANGES } from '../../shared/worm-history.js';
 import { publicJson } from './mxn-checkout-data.js';
 import { readWormOddsHistory } from './worm-odds-history.js';
+import { wormSportsSchedule } from './worm-schedule.js';
 
 const BASE = 'https://api.worm.wtf';
 const SCALE = 1_000_000_000_000n;
-export const WORM_HISTORY_WINDOWS = Object.freeze({ '24h': 86_400, '7d': 604_800, '30d': 2_592_000 });
 const EXTERNAL_BACKENDS = new Set(['polymarket', 'hyperliquid', 'kalshi', 'betdex']);
 const CONFIG_FIELDS = [
   'kind', 'min_price', 'max_price', 'min_amount', 'max_amount', 'min_funds', 'max_funds',
@@ -89,7 +90,7 @@ const CATALOG_CATEGORIES = new Set(['politics', 'sports', 'crypto', 'wtf', 'tech
 const CATALOG_SORTS = new Set(['trending', 'ending_soon']);
 const CATALOG_SPORT_SLUG = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 const EVENT_ID = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-const WEATHER_EVENT_RESPONSE_BYTES = 4 * 1024 * 1024;
+const EVENT_RESPONSE_BYTES = 4 * 1024 * 1024;
 
 function cursorToken(value, code = 'invalid_query') {
   if (value == null) return null;
@@ -190,6 +191,7 @@ function normalizedMarket(row) {
         settlement: scalarFields(v.settlement, ['state', 'outcome', 'price']), rules: rules(v.settlement_rules) };
     }),
     source: 'worm', readOnly: true, observedAt: new Date().toISOString(),
+    ...wormSportsSchedule(row),
     ...catalogMetadata(row),
   };
 }
@@ -232,63 +234,132 @@ export async function getWormMarkets({ fetchImpl = globalThis.fetch, ...input } 
     filters: { category, q, ...sportsFilters }, sort, detailRequired: true };
 }
 
-export async function getWormMarket({ marketId, fetchImpl = globalThis.fetch } = {}) {
+export async function getWormMarket({ marketId, fetchImpl = globalThis.fetch, includeEventSchedule = true } = {}) {
   const key = id(marketId);
   const { data } = await get(`/markets/${key}/`, null, fetchImpl);
   if (data?.condition_id !== key) fail('worm_invalid_data');
-  return normalizedMarket(data);
+  const market = normalizedMarket(data);
+  if (!includeEventSchedule || market.category !== 'sports' || market.startAt || !EVENT_ID.test(market.eventId ?? '')) {
+    return market;
+  }
+  // Some venues publish kickoff only in the linked event description. Loading it is optional.
+  const event = await get(`/events/${market.eventId}/`, null, fetchImpl).catch(() => null);
+  if (event?.data?.condition_id === market.eventId && event.data.category === 'sports') {
+    Object.assign(market, wormSportsSchedule({ ...data, event: event.data }));
+  }
+  return market;
 }
 
-function weatherEventMarkets(event, limit) {
+function eventParent(event) {
   if (!object(event)) fail('worm_invalid_data');
-  if (event.category !== 'weather') return [];
   if (typeof event.condition_id !== 'string' || !EVENT_ID.test(event.condition_id) || !Array.isArray(event.markets)) {
     fail('worm_invalid_data');
   }
-  const parent = { condition_id: event.condition_id, title: text(event.title, 1000), logo: text(event.logo, 2000) };
-  const open = event.markets.filter(row => row?.state === 'open' && row.category === 'weather');
-  return open.slice(0, limit).map(row => {
-    if (row.event?.condition_id != null && row.event.condition_id !== parent.condition_id) fail('worm_invalid_data');
+  return { condition_id: event.condition_id, title: text(event.title, 1000), logo: text(event.logo, 2000),
+    description: text(event.description) };
+}
+
+function eventMarkets(parent, rows) {
+  return rows.map(row => {
+    if (!object(row) || (row.event?.condition_id != null && row.event.condition_id !== parent.condition_id)) {
+      fail('worm_invalid_data');
+    }
     return normalizedMarket({ ...row, event: parent });
   });
+}
+
+function openEventMarkets(event, category, limit) {
+  if (!object(event)) fail('worm_invalid_data');
+  if (event.category !== category) return [];
+  const parent = eventParent(event);
+  const open = event.markets.filter(row => row?.state === 'open' && row.category === category);
+  return eventMarkets(parent, open.slice(0, limit));
 }
 
 function assertUniqueMarketIds(markets) {
   if (new Set(markets.map(market => market.id)).size !== markets.length) fail('worm_invalid_data');
 }
 
-export async function getWormWeatherEvents({ limit = 100, cursor = null, fetchImpl = globalThis.fetch } = {}) {
-  const parameters = wormCatalogParameters({ limit, cursor, category: 'weather', sort: 'ending_soon' });
+async function getWormEventSamples(category, { limit = 100, cursor = null, sort = 'ending_soon',
+  sport = null, league = null, fetchImpl = globalThis.fetch } = {}) {
+  const parameters = wormCatalogParameters({ limit, cursor, category, sort: sort ?? 'ending_soon', sport, league });
   const { data, meta } = await get('/events/', {
     state: 'open', category: parameters.category, limit: parameters.limit, sort: parameters.sort,
     ...(parameters.cursor ? { cursor: parameters.cursor } : {}),
-  }, fetchImpl, { maxBytes: WEATHER_EVENT_RESPONSE_BYTES });
+    ...(sport ? { sport } : {}), ...(league ? { league } : {}),
+  }, fetchImpl, { maxBytes: EVENT_RESPONSE_BYTES });
   if (!Array.isArray(data) || data.length > limit) fail('worm_invalid_data');
   // The event catalog supplies only short samples of each event's contracts.
-  const markets = data.flatMap(event => weatherEventMarkets(event, 2));
+  const markets = data.flatMap(event => openEventMarkets(event, category, 2));
+  if (category === 'sports') {
+    for (const market of markets) {
+      market.sport ??= sport;
+      market.league ??= league;
+    }
+  }
   assertUniqueMarketIds(markets);
   const nextCursor = cursorToken(meta.next_cursor, 'worm_invalid_data');
   return { source: 'worm', readOnly: true, observedAt: new Date().toISOString(),
     markets, nextCursor, hasMore: nextCursor != null, pageSize: limit };
 }
 
-export async function getWormWeatherEvent({ eventId, fetchImpl = globalThis.fetch } = {}) {
+export function getWormWeatherEvents({ limit, cursor, fetchImpl } = {}) {
+  return getWormEventSamples('weather', { limit, cursor, fetchImpl });
+}
+
+export function getWormSportsEvents(input) {
+  return getWormEventSamples('sports', input);
+}
+
+async function readWormEvent({ eventId, fetchImpl = globalThis.fetch } = {}) {
   if (typeof eventId !== 'string' || !EVENT_ID.test(eventId)) fail('invalid_query');
-  const { data } = await get(`/events/${eventId}/`, null, fetchImpl, { maxBytes: WEATHER_EVENT_RESPONSE_BYTES });
+  const { data } = await get(`/events/${eventId}/`, null, fetchImpl, { maxBytes: EVENT_RESPONSE_BYTES });
   if (data?.condition_id !== eventId) fail('worm_invalid_data');
-  const markets = weatherEventMarkets(data);
+  return data;
+}
+
+async function getWormCategoryEvent(category, input) {
+  const data = await readWormEvent(input);
+  const markets = openEventMarkets(data, category);
   assertUniqueMarketIds(markets);
-  return { source: 'worm', readOnly: true, observedAt: new Date().toISOString(), eventId, markets };
+  return { source: 'worm', readOnly: true, observedAt: new Date().toISOString(), eventId: data.condition_id, markets };
+}
+
+export async function getWormEvent(input) {
+  const data = await readWormEvent(input);
+  const parent = eventParent(data);
+  const category = text(data.category, 128);
+  if (!parent.title || !category) fail('worm_invalid_data');
+  const markets = eventMarkets(parent, data.markets);
+  assertUniqueMarketIds(markets);
+  return { source: 'worm', readOnly: true, observedAt: new Date().toISOString(),
+    eventId: parent.condition_id, title: parent.title, description: parent.description, logo: parent.logo,
+    category, createdAt: secondsDate(data.created), ...wormSportsSchedule({ category, event: parent }), markets };
+}
+
+export function getWormWeatherEvent(input) {
+  return getWormCategoryEvent('weather', input);
+}
+
+export function getWormSportsEvent(input) {
+  return getWormCategoryEvent('sports', input);
+}
+
+export function getWormHistoryForWindow({ marketId, startTime, endTime, interval, fetchImpl = globalThis.fetch,
+  now = Date.now } = {}) {
+  const conditionId = id(marketId);
+  return readWormOddsHistory({ conditionId, startTime, endTime, interval, now,
+    getJson: path => get(path, null, fetchImpl) });
 }
 
 export async function getWormHistory({ marketId, range = '24h', fetchImpl = globalThis.fetch, now = Date.now } = {}) {
-  const conditionId = id(marketId);
-  if (typeof range !== 'string' || !Object.hasOwn(WORM_HISTORY_WINDOWS, range)) fail('invalid_query');
+  if (typeof range !== 'string' || !Object.hasOwn(WORM_HISTORY_RANGES, range)) fail('invalid_query');
+  const { seconds, interval } = WORM_HISTORY_RANGES[range];
   const observed = now();
   const endTime = Math.floor(observed / 1000);
-  const startTime = endTime - WORM_HISTORY_WINDOWS[range];
-  const history = await readWormOddsHistory({ conditionId, startTime, endTime, now: () => observed,
-    getJson: path => get(path, null, fetchImpl) });
+  const history = await getWormHistoryForWindow({
+    marketId, startTime: endTime - seconds, endTime, interval, fetchImpl, now: () => observed,
+  });
   return { ...history, range };
 }
 
@@ -340,7 +411,7 @@ export async function getWormTradeEstimate({ marketId, outcome = 'yes', side = '
   if (!['buy', 'sell'].includes(side)) fail('invalid_query');
   let funds;
   try { funds = fixed(usdcAmount, { max: SCALE * 100_000n }); } catch { fail('invalid_query'); }
-  const market = await getWormMarket({ marketId: key, fetchImpl });
+  const market = await getWormMarket({ marketId: key, fetchImpl, includeEventSchedule: false });
   const external = EXTERNAL_BACKENDS.has(market.provider);
   const open = market.state === 'open' && (external || market.provider === 'orderbook');
   const usesProviderEstimate = open && side === 'buy' && external;

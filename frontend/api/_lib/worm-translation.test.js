@@ -65,6 +65,56 @@ test('one cached batch translates duplicates and preserves original copy and run
   assert.equal(calls, 1);
 });
 
+test('localizes live catalog labels with the same team names, ranges and dates', async () => {
+  const localize = createWormTranslator({ env: {} });
+  const soccer = {
+    category: 'sports', title: 'Draw', eventTitle: 'Al Hilal Saudi Club vs. Al Diraiyah Saudi Club',
+    outcomes: [{ is_yes: true, text: 'Draw' }, { is_yes: false, text: 'No' }],
+  };
+  const total = {
+    category: 'sports', title: 'Total Goals', eventTitle: 'Hapoel Marmorek FC v Maccabi Ironi Sderot',
+    outcomes: [{ is_yes: true, text: 'Over 2.5 goals' }, { is_yes: false, text: 'Under 2.5' }],
+  };
+  const outright = {
+    category: 'sports', title: 'Al Hilal Saudi Club', eventTitle: soccer.eventTitle,
+    outcomes: [{ is_yes: true, text: 'Al Hilal Saudi Club' }, { is_yes: false, text: 'Al Diraiyah Saudi Club' }],
+  };
+  const weather = {
+    ...WEATHER, category: 'weather', title: '37°F or below',
+    eventTitle: 'Lowest temperature in Seattle on December 4?',
+  };
+  const rain = { category: 'weather', title: 'Will it rain in Panama City on December 4th, 2026?' };
+  const crypto = {
+    category: 'crypto', title: 'Above 54,380', eventTitle: 'XRP Up or Down - December 3, 11:30AM-11:35AM ET',
+  };
+  const price = { category: 'crypto', title: 'Will Ethereum be above $3,000 by December 31?' };
+  const threshold = { category: 'crypto', eventTitle: 'Solana above ___ on December 3?' };
+  const snow = { category: 'weather', title: 'Washington, DC by November 30', eventTitle: 'First snow of the 2026 season' };
+  const earthquake = { category: 'weather', title: 'Philippines', eventTitle: 'Where will a 6.0+ magnitude earthquake occur by end of November?' };
+  const results = await localize([soccer, total, outright, weather, rain, crypto, price, threshold, snow, earthquake]);
+  const [drawCopy, totalCopy, teamCopy, weatherCopy, rainCopy, cryptoCopy, priceCopy, thresholdCopy, snowCopy, earthquakeCopy]
+    = results.map(row => row.translations.es);
+  assert.equal(drawCopy.title, 'Empate');
+  assert.equal(drawCopy.eventTitle, 'Al Hilal Saudi Club contra Al Diraiyah Saudi Club');
+  assert.deepEqual(drawCopy.outcomes, [{ is_yes: true, text: 'Empate' }, { is_yes: false, text: 'No' }]);
+  assert.equal(totalCopy.title, 'Total de goles');
+  assert.deepEqual(totalCopy.outcomes.map(outcome => outcome.text), ['Más de 2.5 goles', 'Menos de 2.5']);
+  assert.equal(teamCopy.title, undefined);
+  assert.equal(teamCopy.outcomes, undefined);
+  assert.equal(results[2].outcomes, outright.outcomes);
+  assert.equal(weatherCopy.title, '37°F o menos');
+  assert.equal(weatherCopy.eventTitle, '¿Cuál será la temperatura mínima en Seattle el 4 de diciembre?');
+  assert.equal(rainCopy.title, '¿Lloverá en Ciudad de Panamá el 4 de diciembre de 2026?');
+  assert.equal(cryptoCopy.title, 'Por encima de 54,380');
+  assert.equal(cryptoCopy.eventTitle, '¿Sube o baja XRP? · 3 de diciembre, 11:30AM-11:35AM ET');
+  assert.equal(priceCopy.title, '¿Estará Ethereum por encima de $3,000 a más tardar el 31 de diciembre?');
+  assert.equal(thresholdCopy.eventTitle, '¿Estará Solana por encima de ___ el 3 de diciembre?');
+  assert.equal(snowCopy.title, 'Washington, DC a más tardar el 30 de noviembre');
+  assert.equal(snowCopy.eventTitle, 'Primera nevada de la temporada 2026');
+  assert.equal(earthquakeCopy.title, 'Filipinas');
+  assert.equal(earthquakeCopy.eventTitle, '¿Dónde ocurrirá un sismo de magnitud 6.0 o más antes de que termine noviembre?');
+});
+
 test('translates verified weather rule excerpts without altering the source rules', async () => {
   const market = { ...WEATHER, category: 'weather', rules: [
     "This market will resolve to the temperature range that contains the highest temperature reported at Benito Juárez International Airport (MMMX) on 3 Dec '26.",
@@ -85,6 +135,35 @@ test('marks soccer win language as an excerpt and preserves the cancellation rul
   assert.match(localized.translations.es.rulesExcerpt, /Si gana Southampton FC/);
   assert.equal(localized.translations.es.rules, undefined);
   assert.equal(localized.rules, market.rules);
+});
+
+test('shows only documented result language in a soccer excerpt and preserves distinct venue rules', async () => {
+  const market = {
+    title: 'Draw', category: 'sports',
+    rules: [
+      'If the game ends in a draw, this market will resolve to "Yes".\nOtherwise, this market will resolve to "No".',
+      'This market refers only to the outcome within the first 90 minutes of regular play plus stoppage time.',
+      'If the game is canceled, this market will resolve 50-50.',
+    ],
+    venues: [
+      { venue: 'same-rules' },
+      { venue: 'other-rules', rules: [
+        'If the Nuggets win, the market will resolve to "Nuggets".\nIf the Pistons win, the market will resolve to "Pistons".',
+        'The result will be determined based on the final score including any overtime periods.',
+        'A cancellation will void the position.',
+      ] },
+    ],
+  };
+  market.venues[0].rules = market.rules;
+  const [localized] = await createWormTranslator({ env: {} })([market], { detail: true });
+  assert.match(localized.translations.es.rulesExcerpt, /termina en empate.*«Sí»/);
+  assert.match(localized.translations.es.rulesExcerpt, /90 minutos.*tiempo añadido/);
+  assert.equal(localized.translations.es.rules, undefined);
+  assert.equal(localized.rules, market.rules);
+  assert.equal(localized.venues[0], market.venues[0]);
+  assert.match(localized.venues[1].translations.es.rulesExcerpt, /Si gana Nuggets.*«Nuggets»/);
+  assert.match(localized.venues[1].translations.es.rulesExcerpt, /periodos de tiempo extra/);
+  assert.equal(localized.venues[1].rules, market.venues[1].rules);
 });
 
 test('invalid literals, markup, and outages fall back to the original', async () => {

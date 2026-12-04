@@ -40,7 +40,9 @@ import { fetchNews, fetchPublicMapMarkets } from '@app/lib/newsApi.js';
 import { enrichNewsItemsWithGeo } from '@app/lib/newsGeo.js';
 import NewsMapView from '@app/components/NewsMapView.jsx';
 import PointsMarketCard from '../components/PointsMarketCard.jsx';
+import WormEventCard from '../components/WormEventCard.jsx';
 import WormWeatherCityCard from '../components/WormWeatherCityCard.jsx';
+import { groupWormEventCards } from '../lib/wormEvents.js';
 import { groupWormWeatherCards } from '../lib/wormWeatherCities.js';
 import { useWormCatalog } from '../lib/useWormCatalog.js';
 import { interleaveWormMarkets, toWormPronosCard } from '../lib/wormDiscovery.js';
@@ -315,7 +317,7 @@ export default function PointsHome({ onOpenLogin }) {
     return orderPointsMarkets([...native, ...external], sort);
   }, [mapMarkets, featuredTeamKeys, onchain, sort, wormMarkets, lang, wormQuery, canSearchWorm]);
 
-  const browseCards = useMemo(() => groupWormWeatherCards(filtered, lang), [filtered, lang]);
+  const browseCards = useMemo(() => groupWormEventCards(groupWormWeatherCards(filtered, lang)), [filtered, lang]);
 
   const carouselMarkets = useMemo(() => (
     sortMarketsByLiveThenEndDate(mapMarkets.filter(m => onchain ? m.executionReady : shouldShowOnHome(m, featuredTeamKeys)))
@@ -654,7 +656,9 @@ export default function PointsHome({ onOpenLogin }) {
             <div className="markets-grid">
               {browseCards.map(m => m.weatherCity
                 ? <WormWeatherCityCard key={m.id} market={m} />
-                : <PointsMarketCard key={m.id} market={m} userPosition={m.source === 'worm' ? undefined : positionByMarket[m.id]} />
+                : m.wormEventId
+                  ? <WormEventCard key={m.id} market={m} />
+                  : <PointsMarketCard key={m.id} market={m} userPosition={m.source === 'worm' ? undefined : positionByMarket[m.id]} />
               )}
             </div>
           )

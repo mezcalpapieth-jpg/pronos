@@ -2,11 +2,16 @@ import { applyCors } from './_lib/cors.js';
 import { checkoutData } from './_lib/mxn-checkout-data.js';
 import { checkoutError, FEE_CAP_BPS, FX_TTL_MS, TICKETS_MXN, units } from './_lib/mxn-checkout-quote.js';
 import {
-  getWormBook, getWormHistory, getWormMarket, getWormMarkets, getWormTradeEstimate, getWormWeatherEvent,
-  getWormWeatherEvents, WORM_HISTORY_WINDOWS, wormCatalogParameters,
+  getWormBook, getWormEvent, getWormHistory, getWormMarket, getWormMarkets, getWormSportsEvent, getWormSportsEvents, getWormTradeEstimate, getWormWeatherEvent,
+  getWormWeatherEvents, wormCatalogParameters,
 } from './_lib/worm-public.js';
 import { getWormFundingOptions } from './_lib/worm-funding.js';
 import { createWormTranslator } from './_lib/worm-translation.js';
+import { WORM_HISTORY_RANGES } from '../shared/worm-history.js';
+import { WORM_CARD_BOOK_BATCH_SIZE } from '../shared/worm-card-books.js';
+import { createWormCardBooks } from './_lib/worm-card-books.js';
+import { createWormSnapshotService } from './_lib/worm-snapshot.js';
+import { createWormStreamService } from './_lib/worm-stream.js';
 import { readSession } from './_lib/session.js';
 
 const POLICY = Object.freeze({
@@ -17,22 +22,33 @@ const POLICY = Object.freeze({
 const KEYS = {
   markets: ['view'],
   market: ['view', 'marketId'],
+  event: ['view', 'eventId'],
   weather_events: ['view'],
   weather_event: ['view', 'eventId'],
+  sports_events: ['view', 'sport'],
+  sports_event: ['view', 'eventId'],
   history: ['view', 'marketId'],
   book: ['view', 'marketId', 'outcome'],
+  card_books: ['view', 'marketIds'],
+  snapshot: ['view', 'marketId'],
+  stream: ['view'],
   trade: ['view', 'marketId', 'outcome', 'side', 'mxnAmount'],
   funding: ['view', 'direction', 'mxnAmount'],
 };
+const MARKET_ID = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const AMOUNTS = TICKETS_MXN.map(String);
-const CATALOG_CACHE_SECONDS = { markets: 30, market: 30, weather_events: 30, weather_event: 30, history: 120 };
+const MARKET_LIST_VIEWS = ['markets', 'event', 'weather_events', 'weather_event', 'sports_events', 'sports_event'];
+const CATALOG_CACHE_SECONDS = Object.fromEntries([
+  ...[...MARKET_LIST_VIEWS, 'market'].map(view => [view, 30]),
+  ['history', 120],
+]);
 const UNIT = 1_000_000n;
 
 function readQuery(req) {
   const search = new URL(req.url || '/', 'http://localhost').searchParams;
   const query = req.query ?? Object.fromEntries(search);
   const keys = Object.hasOwn(KEYS, query.view) && [...KEYS[query.view]];
-  if (['markets', 'market', 'weather_events', 'weather_event'].includes(query.view)
+  if ((query.view === 'market' || MARKET_LIST_VIEWS.includes(query.view))
     && Object.hasOwn(query, 'lang')) keys.push('lang');
   if (query.view === 'markets') {
     for (const key of ['limit', 'cursor', 'category', 'q', 'sort', 'sport', 'league']) if (Object.hasOwn(query, key)) keys.push(key);
@@ -40,25 +56,38 @@ function readQuery(req) {
   if (query.view === 'weather_events') {
     for (const key of ['limit', 'cursor']) if (Object.hasOwn(query, key)) keys.push(key);
   }
+  if (query.view === 'sports_events') {
+    for (const key of ['limit', 'cursor', 'league', 'sort']) if (Object.hasOwn(query, key)) keys.push(key);
+  }
   if (query.view === 'funding' && Object.hasOwn(query, 'usdcAmount')) keys.push('usdcAmount');
   if (query.view === 'history' && Object.hasOwn(query, 'range')) keys.push('range');
   if (query.view === 'book' && Object.hasOwn(query, 'depth')) keys.push('depth');
+  if (query.view === 'snapshot' && Object.hasOwn(query, 'live')) keys.push('live');
+  if (query.view === 'stream' && Object.hasOwn(query, 'only')) keys.push('only');
   if (search.size !== new Set(search.keys()).size || !keys || Object.keys(query).length !== keys.length
     || keys.some(key => !Object.hasOwn(query, key) || typeof query[key] !== 'string')) {
     throw checkoutError('invalid_query');
   }
-  const { marketId, eventId, outcome, side, direction, mxnAmount, usdcAmount, lang, range, depth } = query;
-  if ((marketId != null && !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(marketId))
-    || (eventId != null && !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(eventId))
+  const { marketId, eventId, outcome, side, direction, mxnAmount, usdcAmount, lang, range, depth, live, only } = query;
+  if ((marketId != null && !MARKET_ID.test(marketId))
+    || (eventId != null && !MARKET_ID.test(eventId))
     || (outcome != null && !['yes', 'no'].includes(outcome))
     || (side != null && !['buy', 'sell'].includes(side))
     || (lang != null && !['es', 'en'].includes(lang))
-    || (range != null && !Object.hasOwn(WORM_HISTORY_WINDOWS, range))
+    || (range != null && !Object.hasOwn(WORM_HISTORY_RANGES, range))
     || (depth != null && !/^(?:[1-9]\d?|100)$/.test(depth))
+    || (live != null && live !== '1')
+    || (only != null && only !== 'onair')
     || (direction != null && !['deposit', 'cashout'].includes(direction))
     || (mxnAmount != null && !AMOUNTS.includes(mxnAmount))
     || (usdcAmount != null && (direction !== 'cashout' || !/^(?:0|[1-9]\d{0,3})(?:\.\d{1,6})?$/.test(usdcAmount) || Number(usdcAmount) <= 0))) {
     throw checkoutError('invalid_query');
+  }
+  if (query.view === 'card_books') {
+    const marketIds = query.marketIds.split(',');
+    if (marketIds.length > WORM_CARD_BOOK_BATCH_SIZE || marketIds.some(id => !MARKET_ID.test(id))
+      || new Set(marketIds).size !== marketIds.length) throw checkoutError('invalid_query');
+    return { ...query, marketIds };
   }
   if (query.view === 'markets') {
     if (query.limit != null && !/^(?:[1-9]\d?|100)$/.test(query.limit)) throw checkoutError('invalid_query');
@@ -68,10 +97,14 @@ function readQuery(req) {
       sport: query.sport ?? null, league: query.league ?? null,
     }) };
   }
-  if (query.view === 'weather_events') {
+  if (query.view === 'weather_events' || query.view === 'sports_events') {
     if (query.limit != null && !/^(?:[1-9]\d?|100)$/.test(query.limit)) throw checkoutError('invalid_query');
-    const { limit, cursor } = wormCatalogParameters({ limit: Number(query.limit ?? 100), cursor: query.cursor });
-    return { ...query, limit, cursor };
+    const { limit, cursor, sort, sport, league } = wormCatalogParameters({
+      category: query.view === 'sports_events' ? 'sports' : 'weather',
+      limit: Number(query.limit ?? 100), cursor: query.cursor, sport: query.sport,
+      league: query.league, sort: query.sort ?? 'ending_soon',
+    });
+    return { ...query, limit, cursor, sort, sport, league };
   }
   return query;
 }
@@ -118,14 +151,20 @@ export function createWormPreviewHandler({
   localizeMarkets = createWormTranslator({ env, fetchImpl, now }),
   markets = getWormMarkets,
   market = getWormMarket,
+  event = getWormEvent,
   weatherEvents = getWormWeatherEvents,
   weatherEvent = getWormWeatherEvent,
+  sportsEvents = getWormSportsEvents,
+  sportsEvent = getWormSportsEvent,
   history = getWormHistory,
   book = getWormBook,
   trade = getWormTradeEstimate,
   funding = getWormFundingOptions,
   session = readSession,
+  snapshot = createWormSnapshotService({ market, book, fetchImpl, now }),
+  stream = createWormStreamService({ snapshot, now }),
 } = {}) {
+  const cardBooks = createWormCardBooks({ book, fetchImpl, now });
   return async function handler(req, res) {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -138,19 +177,28 @@ export function createWormPreviewHandler({
       return res.status(405).json({ ok: false, error: 'read_only_preview' });
     }
     try {
-      const { view, marketId, eventId, outcome, side, direction, mxnAmount, usdcAmount, cursor, limit, category,
-        q, sort, lang, sport, league, range, depth } = readQuery(req);
+      const { view, marketId, marketIds, eventId, outcome, side, direction, mxnAmount, usdcAmount, cursor, limit, category,
+        q, sort, lang, sport, league, range, depth, live, only } = readQuery(req);
       const ticket = Number(mxnAmount);
       let data;
       switch (view) {
         case 'markets':
           data = await markets({ fetchImpl, limit, cursor, category, q, sort, sport, league });
           break;
+        case 'event':
+          data = await event({ fetchImpl, eventId });
+          break;
         case 'weather_events':
           data = await weatherEvents({ fetchImpl, limit, cursor });
           break;
         case 'weather_event':
           data = await weatherEvent({ fetchImpl, eventId });
+          break;
+        case 'sports_events':
+          data = await sportsEvents({ fetchImpl, limit, cursor, sport, league, sort });
+          break;
+        case 'sports_event':
+          data = await sportsEvent({ fetchImpl, eventId });
           break;
         case 'market':
           data = await market({ marketId, fetchImpl });
@@ -161,6 +209,18 @@ export function createWormPreviewHandler({
           break;
         case 'book':
           data = await book({ marketId, outcome, depth: depth != null ? Number(depth) : undefined, fetchImpl });
+          break;
+        case 'card_books':
+          data = await cardBooks(marketIds);
+          break;
+        case 'snapshot':
+          if (live === '1' && (await stream({ only: 'onair' })).onAir?.marketId !== marketId) {
+            throw checkoutError('invalid_query');
+          }
+          data = await snapshot({ marketId });
+          break;
+        case 'stream':
+          data = await stream({ only });
           break;
         case 'trade': {
           const conversion = tradeFx(await fx(), side, BigInt(mxnAmount), now());
@@ -173,13 +233,23 @@ export function createWormPreviewHandler({
             allowMeldQuote: env.WORM_MELD_ENABLED === 'true' && Boolean(session(req, res)?.sub) });
           break;
       }
-      if (lang === 'es' && ['markets', 'weather_events', 'weather_event'].includes(view) && Array.isArray(data.markets)) {
-        data = { ...data, markets: await localizeMarkets(data.markets) };
+      if (lang === 'es' && MARKET_LIST_VIEWS.includes(view) && Array.isArray(data.markets)) {
+        const localizedMarkets = await localizeMarkets(data.markets);
+        const localizedTitle = view === 'event'
+          ? localizedMarkets.find(market => market.translations?.es?.eventTitle)?.translations.es.eventTitle
+          : null;
+        data = { ...data, markets: localizedMarkets, ...(localizedTitle ? { localizedTitle } : {}) };
       }
-      const ttl = Object.hasOwn(CATALOG_CACHE_SECONDS, view) ? CATALOG_CACHE_SECONDS[view] : null;
+      const shortHistory = view === 'history' && WORM_HISTORY_RANGES[range]?.interval === '5m';
+      const snapshotTtl = view === 'snapshot' ? (live ? 15 : 30) : null;
+      const streamTtl = view === 'stream' && !only ? 60 : null;
+      const freshBookTtl = view === 'card_books' && data.books.every(row => row.observedAt != null) ? 10 : null;
+      const freshTtl = freshBookTtl ?? snapshotTtl ?? streamTtl ?? (shortHistory ? 30 : null);
+      const ttl = freshTtl ?? CATALOG_CACHE_SECONDS[view];
       if (ttl) {
+        const stale = freshTtl == null ? `, stale-while-revalidate=${ttl}` : '';
         res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
-        res.setHeader('Vercel-CDN-Cache-Control', `public, s-maxage=${ttl}, stale-while-revalidate=${ttl}`);
+        res.setHeader('Vercel-CDN-Cache-Control', `public, s-maxage=${ttl}${stale}`);
       }
       return res.status(200).json({ ok: true, data, policy: POLICY });
     } catch (error) {

@@ -2361,3 +2361,10 @@
   color: var(--text-primary);
   background: var(--points-control);
 }
+
+html[data-worm-stream],
+html[data-worm-stream] body,
+html[data-worm-stream] #root {
+  background: transparent;
+  transition: none;
+}

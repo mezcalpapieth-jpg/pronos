@@ -1,3 +1,6 @@
+import { WORM_HISTORY_RANGES } from '../../../shared/worm-history.js';
+import { validWormEventId } from './wormRoutes.js';
+
 const ENDPOINT = '/api/worm-preview';
 export const WORM_TICKETS_MXN = [100, 300, 1000];
 
@@ -24,7 +27,10 @@ const CATEGORIES = new Set(['politics', 'sports', 'crypto', 'wtf', 'tech', 'fina
 const CATALOG_SORTS = new Set(['trending', 'ending_soon']);
 const sportSlug = value => typeof value === 'string' && /^[a-z0-9][a-z0-9._-]{0,63}$/.test(value);
 const validCursor = value => typeof value === 'string' && value.length <= 2000 && /^[\x21-\x7e]+$/.test(value);
-const PUBLIC_READS = ['markets', 'market', 'history', 'weather_events', 'weather_event'];
+const PUBLIC_READS = ['markets', 'market', 'history', 'weather_events', 'weather_event', 'sports_events', 'sports_event', 'event', 'snapshot', 'stream'];
+const validSnapshot = (result, id) => result?.source === 'worm' && result.readOnly === true
+  && result.marketId === id && result.quoteOutcome === 'yes' && Number.isFinite(Date.parse(result.observedAt))
+  && result.price && result.liquidity && result.movement && Array.isArray(result.sparkline);
 
 function validMarketPage(result, maximum) {
   return Array.isArray(result.markets) && result.markets.length <= maximum && result.markets.every(validMarket)
@@ -48,7 +54,7 @@ export function createWormPreviewClient({ fetchImpl = globalThis.fetch, timeoutM
     const abort = () => controller.abort();
     signal?.addEventListener('abort', abort, { once: true });
     const timeout = setTimeout(abort, timeoutMs);
-    const publicRead = PUBLIC_READS.includes(parameters.view);
+    const publicRead = PUBLIC_READS.includes(parameters.view) && parameters.only !== 'onair';
     try {
       const response = await fetchImpl(`${ENDPOINT}?${new URLSearchParams(parameters)}`, {
         // Vercel Preview protects the page and the same-origin API with a session cookie.
@@ -119,6 +125,40 @@ export function createWormPreviewClient({ fetchImpl = globalThis.fetch, timeoutM
       }
       return result.markets;
     },
+    async sportsEvents({ signal, sport, league, sort, cursor = null, limit = 48, lang = 'en' } = {}) {
+      if (!sportSlug(sport) || (league != null && !sportSlug(league)) || (sort != null && !CATALOG_SORTS.has(sort))
+        || !Number.isInteger(limit) || limit < 1 || limit > 100 || (cursor != null && !validCursor(cursor))) {
+        throw new Error('Revisa los filtros de eventos deportivos.');
+      }
+      const result = await request({ view: 'sports_events', sport, limit, ...(league ? { league } : {}), ...(sort ? { sort } : {}),
+        ...(cursor ? { cursor } : {}), ...(lang === 'es' ? { lang } : {}) }, signal);
+      if (!validMarketPage(result, limit * 2)
+        || !result.markets.every(market => market.category === 'sports' && market.state === 'open'
+          && validWormEventId(market.eventId) && market.sport === sport && (!league || market.league === league))) {
+        throw new Error('La lista de eventos deportivos está incompleta. Actualiza la consulta.');
+      }
+      return result;
+    },
+    async sportsEvent(eventId, { signal, lang = 'en' } = {}) {
+      if (!marketId(eventId)) throw new Error('Selecciona un evento deportivo.');
+      const result = await request({ view: 'sports_event', eventId, ...(lang === 'es' ? { lang } : {}) }, signal);
+      if (result.eventId !== eventId || !validMarketPage(result, Infinity)
+        || !result.markets.every(market => market.category === 'sports' && market.state === 'open' && market.eventId === eventId)) {
+        throw new Error('Los mercados recibidos no corresponden al evento seleccionado.');
+      }
+      return result.markets;
+    },
+    async event(eventId, { signal, lang = 'en' } = {}) {
+      if (!validWormEventId(eventId)) throw new Error('Selecciona un evento de la lista.');
+      const result = await request({ view: 'event', eventId, ...(lang === 'es' ? { lang } : {}) }, signal);
+      if (result.eventId !== eventId || result.source !== 'worm' || result.readOnly !== true
+        || typeof result.title !== 'string' || !result.title.trim()
+        || typeof result.category !== 'string' || !validMarketPage(result, Infinity)
+        || !result.markets.every(market => market.eventId === eventId)) {
+        throw new Error('Los mercados recibidos no corresponden al evento seleccionado.');
+      }
+      return result;
+    },
     async market(id, { signal, lang = 'en' } = {}) {
       if (!marketId(id)) throw new Error('Selecciona un mercado de la lista.');
       const result = await request({ view: 'market', marketId: id, ...(lang === 'es' ? { lang } : {}) }, signal);
@@ -126,9 +166,9 @@ export function createWormPreviewClient({ fetchImpl = globalThis.fetch, timeoutM
       if (!validMarket(market) || market.id !== id) throw new Error('El mercado recibido cambió. Actualiza la lista.');
       return market;
     },
-    async history(id, { signal, range } = {}) {
+    async history(id, { signal, range, includeWindow = false } = {}) {
       if (!marketId(id)) throw new Error('Selecciona un mercado de la lista.');
-      if (range != null && !['24h', '7d', '30d'].includes(range)) throw new Error('Selecciona un periodo válido.');
+      if (range != null && !Object.hasOwn(WORM_HISTORY_RANGES, range)) throw new Error('Selecciona un periodo válido.');
       const result = await request({ view: 'history', marketId: id, ...(range != null ? { range } : {}) }, signal);
       if (result.marketId !== id || (range != null && result.range !== range)
         || !Array.isArray(result.series) || result.series.length !== 2
@@ -136,7 +176,36 @@ export function createWormPreviewClient({ fetchImpl = globalThis.fetch, timeoutM
           && series.data.every(point => Number.isSafeInteger(point?.t) && Number.isFinite(point.p) && point.p >= 0 && point.p <= 100))) {
         throw new Error('No se pudo verificar el historial recibido.');
       }
+      if (includeWindow) {
+        const window = WORM_HISTORY_RANGES[result.range];
+        if (!window || result.interval !== window.interval || !Number.isSafeInteger(result.startTime)
+          || !Number.isSafeInteger(result.endTime) || result.endTime - result.startTime !== window.seconds) {
+          throw new Error('No se pudo verificar el periodo recibido.');
+        }
+        return result;
+      }
       return result.series;
+    },
+    async snapshot(id, { signal, live = false } = {}) {
+      if (!marketId(id)) throw new Error('Selecciona un mercado de la lista.');
+      const result = await request({ view: 'snapshot', marketId: id, ...(live ? { live: '1' } : {}) }, signal);
+      if (!validSnapshot(result, id)) throw new Error('No se pudo verificar el resumen de liquidez.');
+      return result;
+    },
+    async stream({ signal, only } = {}) {
+      if (only != null && only !== 'onair') throw new Error('Selecciona una vista válida.');
+      const result = await request({ view: 'stream', ...(only ? { only } : {}) }, signal);
+      if (!result.onAir || (result.onAir.marketId != null && !marketId(result.onAir.marketId))) {
+        throw new Error('No se pudo verificar el mercado al aire.');
+      }
+      if (!only && (result.source !== 'worm' || result.readOnly !== true
+        || !Array.isArray(result.markets) || !Array.isArray(result.errors)
+        || !result.markets.every(entry => marketId(entry?.marketId) && typeof entry.label === 'string'
+          && validSnapshot(entry.snapshot, entry.marketId))
+        || new Set(result.markets.map(entry => entry.marketId)).size !== result.markets.length)) {
+        throw new Error('No se pudo verificar la lista de mercados al aire.');
+      }
+      return result;
     },
     async book(input, { signal, depth } = {}) {
       if (depth != null && (!Number.isInteger(depth) || depth < 1 || depth > 100)) throw new Error('Selecciona una profundidad válida.');

@@ -279,14 +279,16 @@ export function toWormPronosCard(market = {}, { lang = 'es' } = {}) {
     : localized.outcomes.map(outcome => outcome.is_yes ? probabilityYes : probabilityNo);
   return {
     id, source: 'worm', surface: 'worm', readOnly: true, executionReady: false,
-    title, question: displayTitle, eventId, eventTitle, displayTitle,
+    title, question: displayTitle, eventId, eventTitle, eventLabel, displayTitle,
+    contractTitle: localized.title,
     ...classification,
     categoryTags: [...classification.categoryTags, ...(geoTags.length ? ['mexico'] : [])],
     sport: text(market.sport, 64) || null, league: text(market.league, 64) || null,
     createdAt: text(market.createdAt, 64) || null,
+    startAt: text(market.startAt, 64) || null, startAtSource: text(market.startAtSource, 64) || null,
     endTime: endAt, endAt,
     status: market.state === 'open' ? 'active' : null,
-    outcomes,
+    outcomes, yesOutcome: outcomes[localized.outcomes.findIndex(outcome => outcome.is_yes)] ?? null,
     geoLocations: location ? [location] : [], geoStatus: geography.status, geoReason: geography.reason,
     locationLabel: location?.name ?? null, locationApproximate: location?.approximate ?? null,
     geoTags,

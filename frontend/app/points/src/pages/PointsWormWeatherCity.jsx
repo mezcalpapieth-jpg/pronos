@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useLang } from '@app/lib/i18n.js';
 import { wormMarketPath } from '@app/lib/wormRoutes.js';
+import WormCardBook from '../components/WormCardBook.jsx';
 import { useWormCatalog, wormClient } from '../lib/useWormCatalog.js';
 import { localizeWormMarket, toWormPronosCard } from '../lib/wormDiscovery.js';
 import {
@@ -33,6 +34,21 @@ function cityContracts(markets, slug, lang) {
   return { cityName, contracts };
 }
 
+function WeatherContract({ market, lang, returnState }) {
+  const ref = useRef(null);
+  return (
+    <li>
+      <Link ref={ref} to={wormMarketPath(market.id)} state={returnState}>
+        <div className="worm-weather-contract-title">
+          <span>{market.contractTitle}</span>
+          <WormCardBook marketId={market.id} cardRef={ref} lang={lang} outcomeLabel={market.yesOutcome} />
+        </div>
+        <span className="worm-weather-row-arrow" aria-hidden="true">→</span>
+      </Link>
+    </li>
+  );
+}
+
 function WeatherCity({ slug }) {
   const lang = useLang();
   const en = lang === 'en';
@@ -52,10 +68,6 @@ function WeatherCity({ slug }) {
   const { cityName, contracts } = useMemo(() => useMarketCatalog
     ? cityContracts(markets.markets, slug, lang) : eventMatches, [markets.markets, slug, lang, eventMatches, useMarketCatalog]);
   const days = useMemo(() => groupWormWeatherDays(contracts), [contracts]);
-  const priceFormat = useMemo(() => new Intl.NumberFormat(lang, {
-    style: 'percent', maximumFractionDigits: 1,
-  }), [lang]);
-
   const requestedDay = params.get('day');
   const requestedEvent = params.get('event');
   const matchedDay = days.find(day => day.id === requestedDay);
@@ -162,20 +174,10 @@ function WeatherCity({ slug }) {
           )}
           {shownContracts?.length > 0 && <ul className="worm-weather-contract-list" aria-label={en ? 'Markets' : 'Mercados'}>
             {shownContracts.map(market => (
-              <li key={market.id}>
-                <Link
-                  to={wormMarketPath(market.id)}
-                  state={{ from: location.pathname + location.search, returnState: { from } }}
-                >
-                  <span>{market.contractTitle}</span>
-                  {market.lastTradePrice != null && (
-                    <span className="worm-weather-last-trade">
-                      {en ? 'Last traded' : 'Último precio'} {priceFormat.format(Number(market.lastTradePrice))}
-                    </span>
-                  )}
-                  <span className="worm-weather-row-arrow" aria-hidden="true">→</span>
-                </Link>
-              </li>
+              <WeatherContract
+                key={market.id} market={market} lang={lang}
+                returnState={{ from: location.pathname + location.search, returnState: { from } }}
+              />
             ))}
           </ul>}
         </>

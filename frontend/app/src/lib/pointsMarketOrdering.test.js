@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { orderPointsMarkets, resolvePointsMarketSort } from './pointsMarketOrdering.js';
+import { getWormBrowseDate, orderPointsMarkets, resolvePointsMarketSort } from './pointsMarketOrdering.js';
 
 const markets = [
   { id: 'undated', volume: 1_000 },
@@ -26,9 +26,27 @@ test('discovery can default to closing while keeping explicit sorts and provider
   assert.equal(resolvePointsMarketSort('unknown', 'closing'), 'closing');
   assert.equal(resolvePointsMarketSort(null), 'trending');
   const providerPage = [
-    { id: 'ranked-earlier', source: 'worm', resolutionAt: '2026-12-02' },
-    { id: 'ranked-later', source: 'worm', resolutionAt: '2026-11-18' },
+    { id: 'ranked-earlier', source: 'worm', createdAt: '2026-12-02' },
+    { id: 'ranked-later', source: 'worm', createdAt: '2026-11-18' },
   ];
   assert.deepEqual(orderPointsMarkets([...providerPage, markets[1]], sort, Date.parse('2026-11-17')).map(m => m.id),
     ['early', 'ranked-earlier', 'ranked-later']);
+});
+
+
+test('Worm close sorting uses the advertised date kind while retaining market identity and state', () => {
+  const providerPage = [
+    { id: 'undated', source: 'worm', status: 'active' },
+    { id: 'resolution', source: 'worm', status: 'active', resolutionAt: '2026-12-02T18:00:00Z' },
+    { id: 'original-kickoff', source: 'worm', status: 'active', startAtSource: 'original_schedule',
+      startAt: '2026-11-22T18:00:00Z', resolutionAt: '2026-11-17T18:00:00Z' },
+    { id: 'close', source: 'worm', status: 'active', endTime: '2026-11-18T18:00:00Z',
+      startAt: '2026-11-21T18:00:00Z', resolutionAt: '2026-11-24T18:00:00Z' },
+  ];
+  assert.deepEqual(providerPage.map(m => getWormBrowseDate(m)?.kind), [undefined, 'resolution', 'original_start', 'close']);
+  const ordered = orderPointsMarkets(providerPage, 'closing', Date.parse('2026-11-16'));
+  assert.deepEqual(ordered, [providerPage[3], providerPage[2], providerPage[1], providerPage[0]]);
+  assert.equal(ordered[1], providerPage[2]);
+  assert.equal(ordered[1].endTime, undefined);
+  assert.equal(ordered[1].status, 'active');
 });

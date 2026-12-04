@@ -215,7 +215,9 @@ test('history uses one bounded public request and verifies the returned outcome'
   const now = () => endTime * 1000;
   const timestamp = endTime - 3600;
   const candle = { timestamp, is_yes: true, open: '0.24', high: '0.25', low: '0.2', close: '0.22', volume: '0' };
-  for (const [range, seconds] of [['24h', 86400], ['7d', 604800], ['30d', 2592000]]) {
+  for (const [range, seconds, interval] of [
+    ['1h', 3600, '5m'], ['6h', 21600, '5m'], ['24h', 86400, '30m'], ['7d', 604800, '30m'], ['30d', 2592000, '30m'],
+  ]) {
     const urls = [];
     const fetchImpl = async target => {
       urls.push(new URL(target));
@@ -225,9 +227,10 @@ test('history uses one bounded public request and verifies the returned outcome'
     assert.equal(urls.length, 1);
     assert.equal(urls[0].pathname, `/markets/${ID}/candles/`);
     assert.deepEqual(Object.fromEntries(urls[0].searchParams), {
-      start_time: String(endTime - seconds), end_time: String(endTime), interval: '30m', is_yes: 'true',
+      start_time: String(endTime - seconds), end_time: String(endTime), interval, is_yes: 'true',
     });
     assert.equal(result.range, range);
+    assert.equal(result.interval, interval);
     assert.deepEqual(result.series, [
       { key: 'yes', derived: false, data: [{ t: timestamp, p: 22 }] },
       { key: 'no', derived: true, data: [{ t: timestamp, p: 78 }] },

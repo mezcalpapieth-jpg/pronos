@@ -4,13 +4,14 @@ import { createWormPreviewClient } from '@app/lib/wormPreview.js';
 export const wormClient = createWormPreviewClient();
 const emptyPage = { markets: [], nextCursor: null, pending: true, error: '' };
 
-export function useWormCatalog({ category, q, limit = 24, sort, sport, league, lang, weatherEvents = false, enabled = true } = {}) {
+export function useWormCatalog({ category, q, limit = 24, sort, sport, league, lang,
+  sportsEvents = false, weatherEvents = false, enabled = true } = {}) {
   const [page, setPage] = useState(emptyPage);
   const [retry, setRetry] = useState(0);
   const request = useRef(null);
   const consumedCursors = useRef(new Set());
-  const loadCatalog = weatherEvents ? wormClient.weatherEvents : wormClient.markets;
-  const queryKey = JSON.stringify([category, q, limit, sort, sport, league, lang, weatherEvents, enabled, retry]);
+  const loadCatalog = sportsEvents ? wormClient.sportsEvents : weatherEvents ? wormClient.weatherEvents : wormClient.markets;
+  const queryKey = JSON.stringify([category, q, limit, sort, sport, league, lang, sportsEvents, weatherEvents, enabled, retry]);
 
   useEffect(() => {
     if (!enabled) return;

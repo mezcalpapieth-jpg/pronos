@@ -215,3 +215,86 @@ test('native market detail requests the chosen history period and bounded outcom
   await assert.rejects(client.book({ marketId, outcome: 'no' }, { depth: 101 }), /profundidad válida/);
   assert.equal(calls.length, 2);
 });
+
+test('native short charts validate and preserve their five-minute window bounds', async () => {
+  for (const [range, seconds] of [['1h', 3600], ['6h', 21600]]) {
+    const startTime = 1700000000;
+    const data = { marketId, range, interval: '5m', startTime, endTime: startTime + seconds,
+      series: [{ key: 'yes', data: [] }, { key: 'no', data: [] }] };
+    const client = createWormPreviewClient({ fetchImpl: async url => {
+      assert.equal(new URL(url, 'http://localhost').searchParams.get('range'), range);
+      return response(data);
+    } });
+    assert.deepEqual(await client.history(marketId, { range, includeWindow: true }), data);
+    data.interval = '30m';
+    await assert.rejects(client.history(marketId, { range, includeWindow: true }), /periodo recibido/);
+  }
+});
+
+test('the stream and snapshot client verifies market IDs and bypasses cache for the on-air selection', async () => {
+  const snapshot = { marketId, source: 'worm', readOnly: true, quoteOutcome: 'yes',
+    observedAt: '2026-12-03T17:00:00Z', price: {}, liquidity: {}, movement: {}, sparkline: [] };
+  const onAir = { marketId };
+  const feed = { source: 'worm', readOnly: true, onAir, markets: [{ marketId, label: 'Piloto', snapshot }], errors: [] };
+  const client = createWormPreviewClient({ fetchImpl: async (target, options) => {
+    const query = new URL(target, 'https://pronos.test').searchParams;
+    if (query.get('only') === 'onair') {
+      assert.equal(options.cache, 'no-store');
+      return response({ onAir });
+    }
+    assert.equal(options.cache, 'default');
+    return response(query.get('view') === 'snapshot' ? snapshot : feed);
+  } });
+  assert.deepEqual(await client.stream({ only: 'onair' }), { onAir });
+  assert.deepEqual(await client.snapshot(marketId), snapshot);
+  assert.deepEqual(await client.stream(), feed);
+  snapshot.marketId = 'A'.repeat(43);
+  await assert.rejects(client.stream(), /lista de mercados/);
+  await assert.rejects(client.snapshot(marketId), /resumen de liquidez/);
+});
+
+test('sports event uses the provider event ID and refuses unrelated contracts', async () => {
+  const eventId = '79xjtUL7Z9b5kq6KNhjJykFsrRvbhqZZdFc4DZEjY2XL';
+  const match = { ...market, category: 'sports', state: 'open', eventId };
+  const requests = [];
+  const client = createWormPreviewClient({ fetchImpl: async (target, options) => {
+    requests.push({ query: Object.fromEntries(new URL(target, 'https://pronos.test').searchParams), options });
+    return response({ eventId, markets: [match] });
+  } });
+  assert.deepEqual(await client.sportsEvent(eventId, { lang: 'es' }), [match]);
+  assert.deepEqual(requests[0].query, { view: 'sports_event', eventId, lang: 'es' });
+  assert.equal(requests[0].options.cache, 'default');
+  match.eventId = marketId;
+  await assert.rejects(client.sportsEvent(eventId), /no corresponden al evento seleccionado/);
+});
+
+test('soccer catalog pages by provider event and preserves sport and league filters', async () => {
+  const eventId = '79xjtUL7Z9b5kq6KNhjJykFsrRvbhqZZdFc4DZEjY2XL';
+  const match = { ...market, category: 'sports', state: 'open', sport: 'soccer', league: 'eng.1', eventId };
+  const client = createWormPreviewClient({ fetchImpl: async (target, options) => {
+    assert.deepEqual(Object.fromEntries(new URL(target, 'https://pronos.test').searchParams), {
+      view: 'sports_events', sport: 'soccer', league: 'eng.1', limit: '48', sort: 'ending_soon', cursor: 'next-page', lang: 'es',
+    });
+    assert.equal(options.cache, 'default');
+    return response({ markets: [match], nextCursor: null, hasMore: false });
+  } });
+  const input = { sport: 'soccer', league: 'eng.1', sort: 'ending_soon', cursor: 'next-page', lang: 'es' };
+  assert.deepEqual((await client.sportsEvents(input)).markets, [match]);
+  match.league = 'eng.2';
+  await assert.rejects(client.sportsEvents(input), /lista de eventos deportivos/);
+});
+
+test('generic event preserves the supplied binary children and verifies their parent', async () => {
+  const eventId = 'H28srg4cYc7ThG6Zmq8mUf5NzUNtQJUnTeQJhDhR4NvR';
+  const event = { eventId, title: 'Treasury Yield', category: 'finance', source: 'worm', readOnly: true,
+    markets: [{ ...market, eventId, state: 'closed' }, { ...market, id: 'B'.repeat(43), eventId, state: 'open' }] };
+  const client = createWormPreviewClient({ fetchImpl: async (target, options) => {
+    const query = Object.fromEntries(new URL(target, 'https://pronos.test').searchParams);
+    assert.deepEqual(query, { view: 'event', eventId, lang: 'es' });
+    assert.equal(options.cache, 'default');
+    return response(event);
+  } });
+  assert.deepEqual(await client.event(eventId, { lang: 'es' }), event);
+  event.markets[0].eventId = marketId;
+  await assert.rejects(client.event(eventId, { lang: 'es' }), /no corresponden al evento seleccionado/);
+});

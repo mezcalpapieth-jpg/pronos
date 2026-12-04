@@ -4,23 +4,20 @@ function timeMs(value) {
   return Number.isFinite(ms) ? ms : Number.POSITIVE_INFINITY;
 }
 
-function marketDateRank(market, nowMs) {
+function marketDateRank(market, endMs, nowMs) {
   const status = String(market?.status || 'active').toLowerCase();
-  const endMs = timeMs(market?.endTime);
   if (Number.isFinite(endMs) && endMs > nowMs) return 1;
   if (Number.isFinite(endMs)) return 2;
   if (status === 'resolved') return 2;
   return 3;
 }
 
-export function sortMarketsByLiveThenEndDate(markets = [], nowMs = Date.now()) {
+export function sortMarketsByLiveThenEndDate(markets = [], nowMs = Date.now(), getDate = market => market?.endTime) {
   return markets
-    .map((market, index) => ({
-      market,
-      index,
-      rank: marketDateRank(market, nowMs),
-      endMs: timeMs(market?.endTime),
-    }))
+    .map((market, index) => {
+      const endMs = timeMs(getDate(market));
+      return { market, index, rank: marketDateRank(market, endMs, nowMs), endMs };
+    })
     .sort((a, b) => {
       if (a.rank !== b.rank) return a.rank - b.rank;
       if (a.rank === 2 && a.endMs !== b.endMs) return b.endMs - a.endMs;
