@@ -4,7 +4,7 @@ import { useLang, useT } from '@app/lib/i18n.js';
 import { wormEventPath, wormMarketPath, wormOscarsPath } from '@app/lib/wormRoutes.js';
 import { wormClient } from '../lib/useWormCatalog.js';
 import { formatWormEventDate, wormEventSchedule } from '../lib/wormEvents.js';
-import { wormPrimaryTeamMarket, wormTeamMatch, wormTeamScope } from '../lib/wormOutcomePreview.js';
+import { wormOutcomeOptions, wormPrimaryTeamMarket, wormTeamMatch, wormTeamScope } from '../lib/wormOutcomePreview.js';
 import { wormSoccerMatchRows } from '../lib/wormSoccerMatch.js';
 import { wormOscarsTitle } from '../lib/wormOscars.js';
 import WormCardBook from './WormCardBook.jsx';
@@ -87,8 +87,7 @@ export default function WormEventCard({ market, leagueName }) {
   const cardPath = directContract ? wormMarketPath(directContract.id) : eventPath;
   const footerLabel = directContract ? (en ? 'View market' : 'Ver mercado') : (en ? 'View markets' : 'Ver mercados');
   const winnerNamesAppearInRows = matchWinner && wormTeamMatch(matchWinner).length === 2
-    && matchWinner.outcomeOptions?.length === 2
-    && matchWinner.outcomeOptions.every(option => option?.text && !/^(?:yes|no|sí)$/i.test(option.text));
+    && wormOutcomeOptions(matchWinner, lang).every(row => row.named);
 
   return (
     <article

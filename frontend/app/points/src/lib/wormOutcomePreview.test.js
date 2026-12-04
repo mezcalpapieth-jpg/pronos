@@ -4,22 +4,37 @@ import { wormOutcomeBuyPrice, wormOutcomeOptions, wormOutcomePath, wormPrimaryTe
 
 const id = '5U7QVeRBg6kT6hXSnzYtv88KYw94JYu11sJoNsdBG8kG';
 
-test('binary previews preserve source side labels and never infer odds from an untagged last trade', () => {
+test('named outcomes keep their team names and provider sides regardless of input order', () => {
   const market = {
-    outcomes: [{ is_yes: false, text: 'Athletics' }, { is_yes: true, text: 'Los Angeles Angels' }],
+    outcomes: [{ is_yes: false, text: 'Knicks' }, { is_yes: true, text: 'Wizards' }],
     probabilityYes: '0.625',
     lastTradePrice: '0.25',
   };
   assert.deepEqual(wormOutcomeOptions(market), [
-    { side: 'yes', label: 'Los Angeles Angels' },
-    { side: 'no', label: 'Athletics' },
+    { side: 'yes', label: 'Wizards', named: true },
+    { side: 'no', label: 'Knicks', named: true },
   ]);
-  assert.deepEqual(wormOutcomeOptions({ lastTradePrice: 0.99 }), [
-    { side: 'yes', label: 'Sí' },
-    { side: 'no', label: 'No' },
+  assert.deepEqual(wormOutcomeOptions({
+    outcomeOptions: [{ is_yes: true, text: 'Entre $60 y $70' }, { is_yes: false, text: 'Fuera del rango' }],
+  }), [
+    { side: 'yes', label: 'Entre $60 y $70', named: true },
+    { side: 'no', label: 'Fuera del rango', named: true },
   ]);
   assert.match(wormOutcomePath(id, 'yes'), /[?]outcome=yes$/);
   assert.match(wormOutcomePath(id, 'no'), /[?]outcome=no$/);
+});
+
+test('genuine yes/no labels use the current language, including missing or unaccented provider labels', () => {
+  assert.deepEqual(wormOutcomeOptions({ lastTradePrice: 0.99 }), [
+    { side: 'yes', label: 'Sí', named: false },
+    { side: 'no', label: 'No', named: false },
+  ]);
+  assert.deepEqual(wormOutcomeOptions({
+    outcomeOptions: [{ is_yes: true, text: ' si ' }, { is_yes: false, text: 'NO' }],
+  }, 'en'), [
+    { side: 'yes', label: 'Yes', named: false },
+    { side: 'no', label: 'No', named: false },
+  ]);
 });
 
 test('card odds use only the displayed outcome’s buy price', () => {

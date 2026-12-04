@@ -12,6 +12,12 @@
   list-style: none;
 }
 
+.worm-book-preview-list--binary {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--points-space-2);
+}
+
 .worm-book-preview-item {
   display: flex;
   flex-wrap: wrap;
@@ -19,14 +25,23 @@
   min-width: 0;
 }
 
+.worm-book-preview-list--binary .worm-book-preview-item {
+  display: grid;
+}
+
+.worm-book-preview-binary,
 .worm-book-preview-row {
   flex: 1;
   min-width: 0;
   min-height: 44px;
   text-decoration: none;
+}
+
+.worm-book-preview-row {
   color: inherit;
 }
 
+.worm-book-preview-binary:focus-visible,
 .worm-book-preview-row:focus-visible {
   outline: 2px solid var(--orange);
   outline-offset: -2px;

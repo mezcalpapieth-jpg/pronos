@@ -11,6 +11,7 @@ export default function WormCardBook({ marketId, cardRef, lang, label, market, r
   const en = lang === 'en';
   const percent = new Intl.NumberFormat(en ? 'en-US' : 'es-MX', { style: 'percent', maximumFractionDigits: 2 });
   const rows = wormOutcomeOptions(market, lang);
+  const yesNo = rows.every(row => !row.named);
   const { sport, league } = wormTeamScope(market);
   const fixture = sport ? [] : wormTeamMatch(market);
   const teams = rows.map(row => {
@@ -22,38 +23,38 @@ export default function WormCardBook({ marketId, cardRef, lang, label, market, r
   return (
     <div className="points-worm-card-book worm-outcome-preview" data-observed-at={book?.observedAt}>
       {label && <div className="points-worm-card-book-label">{label}</div>}
-      <ul className="worm-book-preview-list" aria-label={en ? 'Market outcomes' : 'Resultados del mercado'}>
+      <ul className={`worm-book-preview-list${yesNo ? ' worm-book-preview-list--binary' : ''}`}
+        aria-label={en ? 'Market outcomes' : 'Resultados del mercado'}>
         {rows.map((row, index) => {
           const team = teams[index];
           const preview = book?.outcomes?.[row.side];
           const purchasePrice = wormOutcomeBuyPrice(preview);
           const reference = book?.references?.[row.side];
           const referencePrice = wormOutcomeBuyPrice(reference);
-          const sideLabel = row.side === 'yes' ? (en ? 'Yes' : 'Sí') : 'No';
-          const prices = (
-            <span className={`points-card-odds points-ui-number is-${row.side}`}>
-              {row.label !== sideLabel && <span>{sideLabel}</span>}
-              <span>{purchasePrice == null ? '—' : percent.format(purchasePrice)}</span>
-            </span>
+          const price = <span>{purchasePrice == null ? '—' : percent.format(purchasePrice)}</span>;
+          const referenceLabel = referencePrice != null && (
+            <small className="points-worm-card-book-label" data-reference-at={reference.observedAt}>
+              {!yesNo && ' · '}{en ? 'Last reference' : 'Última referencia'} {percent.format(referencePrice)}
+            </small>
           );
-          const contents = <>
+          const className = yesNo ? `points-card-odds points-ui-number worm-book-preview-binary is-${row.side}`
+            : 'points-card-outcome worm-book-preview-row';
+          const contents = yesNo ? <><span>{row.label}</span>{price}</> : <>
             <span className="points-card-outcome-label">
-              {row.label}
-              {referencePrice != null && <small className="points-worm-card-book-label" data-reference-at={reference.observedAt}>
-                {' · '}{en ? 'Last reference' : 'Última referencia'} {percent.format(referencePrice)}
-              </small>}
+              {row.label}{referenceLabel}
             </span>
-            {prices}
+            <span className="points-card-odds points-ui-number">{price}</span>
           </>;
           return (
             <li key={row.side} className="worm-book-preview-item" data-outcome={row.side}>
-              {linkOutcomes && team && <WormTeamCrestLink team={team} logo={team.logoUrl || directory[`${team.sport}:${team.slug}`]} lang={lang} />}
-              {linkOutcomes ? <Link className="points-card-outcome worm-book-preview-row" to={wormOutcomePath(marketId, row.side)}
+              {linkOutcomes && !yesNo && team && <WormTeamCrestLink team={team} logo={team.logoUrl || directory[`${team.sport}:${team.slug}`]} lang={lang} />}
+              {linkOutcomes ? <Link className={className} to={wormOutcomePath(marketId, row.side)}
                 state={returnState} onClick={event => event.stopPropagation()}
                 title={purchasePrice == null
                   ? (en ? 'No recent buy price' : 'Sin precio de compra reciente')
                   : (en ? 'Best buy price' : 'Mejor precio de compra')}>{contents}</Link>
-                : <div className="points-card-outcome worm-book-preview-row">{contents}</div>}
+                : <div className={className}>{contents}</div>}
+              {yesNo && referenceLabel}
             </li>
           );
         })}

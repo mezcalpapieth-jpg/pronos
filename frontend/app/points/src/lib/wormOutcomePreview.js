@@ -44,10 +44,11 @@ export function wormOutcomeOptions(market = {}, lang = 'es') {
   const supplied = Array.isArray(options) ? options : [];
   return [true, false].map(isYes => {
     const side = isYes ? 'yes' : 'no';
-    const providerLabel = supplied.find(option => option?.is_yes === isYes)?.text;
-    const label = !providerLabel || /^(?:yes|sí|no)$/i.test(providerLabel)
-      ? (isYes ? (lang === 'en' ? 'Yes' : 'Sí') : 'No') : providerLabel;
-    return { side, label };
+    const text = supplied.find(option => option?.is_yes === isYes)?.text;
+    const providerLabel = typeof text === 'string' ? text.trim() : '';
+    const named = Boolean(providerLabel) && !/^(?:yes|s[ií]|no)$/i.test(providerLabel);
+    const label = named ? providerLabel : (isYes ? (lang === 'en' ? 'Yes' : 'Sí') : 'No');
+    return { side, label, named };
   });
 }
 
