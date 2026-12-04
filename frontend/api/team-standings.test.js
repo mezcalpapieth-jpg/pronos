@@ -17,7 +17,7 @@ test('team standings maps UEFA market league slugs to competition tables', () =>
   assert.equal(_internal.espnStandingsPathForLeagueSlug('uefa-cl'), 'soccer/uefa.champions');
 });
 
-test('team standings maps ESPN-only soccer leagues to ESPN standings paths', () => {
+test('team standings maps domestic soccer leagues to keyless ESPN standings paths', () => {
   assert.equal(_internal.espnStandingsPathForProfile({
     sport: 'soccer',
     league: 'Liga MX',
@@ -32,6 +32,11 @@ test('team standings maps ESPN-only soccer leagues to ESPN standings paths', () 
     sport: 'soccer',
     league: 'Premier League',
     espnLeaguePath: 'soccer/eng.1',
+  }), 'soccer/eng.1');
+  assert.equal(_internal.espnStandingsPathForProfile({
+    sport: 'soccer',
+    league: 'UEFA Champions League',
+    espnLeaguePath: 'soccer/uefa.champions',
   }), null);
 });
 

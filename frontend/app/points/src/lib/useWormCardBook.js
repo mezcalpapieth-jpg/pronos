@@ -59,8 +59,17 @@ export function useWormCardBook(marketId, cardRef) {
       loading = true;
       const book = await requestCardBook(marketId);
       loading = false;
-      const age = Date.now() - Date.parse(book?.observedAt);
-      if (active && age < WORM_CARD_BOOK_FRESH_MS && age >= -5_000) setSnapshot(book);
+      const checkedAt = Date.now();
+      const fresh = [book?.outcomes?.yes ?? book, book?.outcomes?.no]
+        .map(side => {
+          const age = checkedAt - Date.parse(side?.observedAt);
+          return age < WORM_CARD_BOOK_FRESH_MS && age >= -5_000 ? side : null;
+        });
+      if (active && fresh.some(Boolean)) {
+        const [yes, no] = fresh;
+        const observedAt = [yes?.observedAt, no?.observedAt].filter(Boolean).sort()[0];
+        setSnapshot({ ...yes, marketId, observedAt, outcomes: { yes, no } });
+      }
     }
     refresh();
     const timer = setInterval(refresh, 30_000);

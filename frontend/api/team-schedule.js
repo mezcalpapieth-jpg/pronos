@@ -132,7 +132,7 @@ function matchEspnTeam(profile, teams) {
 
 async function resolveEspnTeamProfile(profile) {
   if (!profile?.espnLeaguePath) return profile;
-  if (profile.espnTeamId && profile.logoUrl) return profile;
+  if (profile.espnTeamId && (profile.logoUrl || profile.espnCatalog)) return profile;
 
   const url = `https://site.api.espn.com/apis/site/v2/sports/${profile.espnLeaguePath}/teams`;
   const res = await fetch(url, { headers: { Accept: 'application/json' } });
@@ -177,12 +177,51 @@ function normalizeEspnEvent(event, profile) {
   };
 }
 
+function normalizeEspnCupParticipation(data, events, teamId, now = Date.now()) {
+  const season = data?.season?.year;
+  if (!season || !teamId) return [];
+  const cups = new Map();
+  for (const event of events) {
+    const league = event?.league;
+    if (league?.isTournament !== true || !league.slug || !league.name || event.season?.year !== season) continue;
+    const { comp } = espnCompetitors(event);
+    if (!Array.isArray(comp?.competitors) || !comp.competitors.some(competitor => String(competitor.team?.id) === String(teamId))) continue;
+    const type = event.status?.type || comp.status?.type;
+    if (['STATUS_CANCELED', 'STATUS_CANCELLED'].includes(type?.name)) continue;
+    const starts = Date.parse(event.date);
+    if (!Number.isFinite(starts)) continue;
+    const round = cups.get(league.slug) || {
+      slug: league.slug,
+      name: league.name,
+      seasonLabel: event.season.displayName?.match(/\b\d{4}(?:[-–]\d{2,4})?\b/)?.[0] || String(season),
+      firstMatchAt: event.date,
+      lastMatchAt: null,
+      nextMatchAt: null,
+    };
+    if (starts < Date.parse(round.firstMatchAt)) round.firstMatchAt = event.date;
+    if (type?.completed && (!round.lastMatchAt || starts > Date.parse(round.lastMatchAt))) {
+      round.lastMatchAt = event.date;
+    }
+    if (starts >= now && type?.state === 'pre' && type.name === 'STATUS_SCHEDULED'
+      && (!round.nextMatchAt || starts < Date.parse(round.nextMatchAt))) {
+      round.nextMatchAt = event.date;
+    }
+    cups.set(league.slug, round);
+  }
+  return [...cups.values()].sort((a, b) => (
+    Number(Boolean(b.nextMatchAt)) - Number(Boolean(a.nextMatchAt))
+    || (a.nextMatchAt ? Date.parse(a.nextMatchAt) - Date.parse(b.nextMatchAt) : 0)
+    || Date.parse(b.lastMatchAt || b.firstMatchAt) - Date.parse(a.lastMatchAt || a.firstMatchAt)
+  ));
+}
+
 async function fetchEspnSchedule(profile) {
   const resolvedProfile = await resolveEspnTeamProfile(profile);
   if (!resolvedProfile.espnLeaguePath || !resolvedProfile.espnTeamId) {
     return { schedule: [], warning: 'team_schedule_not_configured', team: resolvedProfile };
   }
-  const url = `https://site.api.espn.com/apis/site/v2/sports/${resolvedProfile.espnLeaguePath}/teams/${resolvedProfile.espnTeamId}/schedule`;
+  const isSoccer = resolvedProfile.sport === 'soccer';
+  const url = `https://site.api.espn.com/apis/site/v2/sports/${resolvedProfile.espnLeaguePath}/teams/${resolvedProfile.espnTeamId}/schedule${isSoccer ? '?league=all' : ''}`;
   const res = await fetch(url, { headers: { Accept: 'application/json' } });
   if (!res.ok) throw new Error(`espn ${res.status}`);
   const data = await res.json();
@@ -196,8 +235,11 @@ async function fetchEspnSchedule(profile) {
     espnTeamId: String(data.team.id || resolvedProfile.espnTeamId),
     logoUrl: resolvedProfile.logoUrl || espnTeamLogo(data.team),
   } : resolvedProfile;
+  const leagueSlug = resolvedProfile.espnLeaguePath.split('/').pop();
+  const leagueEvents = isSoccer ? events.filter(event => !event.league?.slug || event.league.slug === leagueSlug) : events;
   return {
-    schedule: events.map(ev => normalizeEspnEvent(ev, resolvedProfile)).filter(Boolean),
+    schedule: leagueEvents.map(ev => normalizeEspnEvent(ev, resolvedProfile)).filter(Boolean),
+    competitions: isSoccer ? normalizeEspnCupParticipation(data, events, team.espnTeamId) : [],
     warning: null,
     team,
   };
@@ -275,6 +317,7 @@ export default async function handler(req, res) {
     return res.status(200).json({
       team: result.team || profile,
       schedule: result.schedule,
+      competitions: result.competitions || [],
       warning: result.warning,
     });
   } catch (e) {
@@ -286,6 +329,7 @@ export default async function handler(req, res) {
     return res.status(200).json({
       team: profile,
       schedule: [],
+      competitions: [],
       warning: 'schedule_source_unavailable',
     });
   }
@@ -296,6 +340,7 @@ export const _internal = {
   espnTeamRows,
   fetchEspnSchedule,
   matchEspnTeam,
+  normalizeEspnCupParticipation,
   normalizeEspnEvent,
   resolveEspnTeamProfile,
 };

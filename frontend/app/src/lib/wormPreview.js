@@ -25,7 +25,7 @@ const validMarket = value => value && marketId(value.id) && typeof value.title =
   && value.outcomes.every(outcome => typeof outcome?.is_yes === 'boolean' && typeof outcome.text === 'string')
   && new Set(value.outcomes.map(outcome => outcome.is_yes)).size === 2;
 const CATEGORIES = new Set(['politics', 'sports', 'crypto', 'wtf', 'tech', 'finance', 'weather']);
-const CATALOG_SORTS = new Set(['trending', 'ending_soon']);
+const CATALOG_SORTS = new Set(['trending', 'ending_soon', 'created', 'total_volume']);
 const sportSlug = value => typeof value === 'string' && /^[a-z0-9][a-z0-9._-]{0,63}$/.test(value);
 const validCursor = value => typeof value === 'string' && value.length <= 2000 && /^[\x21-\x7e]+$/.test(value);
 const PUBLIC_READS = ['markets', 'market', 'history', 'weather_events', 'weather_event', 'sports_catalog', 'soccer_card', 'sports_events', 'sports_event', 'event', 'snapshot', 'stream'];
@@ -96,7 +96,7 @@ export function createWormPreviewClient({ fetchImpl = globalThis.fetch, timeoutM
         || (sport != null && (category !== 'sports' || !sportSlug(sport)))
         || (league != null && (!sport || !sportSlug(league)))
         || (tag != null && !wormTopicFilter(category, tag))
-        || (resolutionAfter != null && (!tag || !validWormTopicCutoff(resolutionAfter)))
+        || (resolutionAfter != null && !validWormTopicCutoff(resolutionAfter))
         || (q != null && typeof q !== 'string')
         || (phrase != null && (phrase.length < 2 || phrase.length > 200 || /[\x00-\x1f\x7f]/.test(phrase)))) {
         throw new Error('Revisa los filtros y la página de mercados.');
@@ -110,11 +110,13 @@ export function createWormPreviewClient({ fetchImpl = globalThis.fetch, timeoutM
       }
       return result;
     },
-    async weatherEvents({ signal, cursor = null, limit = 100, lang = 'en' } = {}) {
-      if (!Number.isInteger(limit) || limit < 1 || limit > 100 || (cursor != null && !validCursor(cursor))) {
+    async weatherEvents({ signal, cursor = null, limit = 100, resolutionAfter = null, lang = 'en' } = {}) {
+      if (!Number.isInteger(limit) || limit < 1 || limit > 100 || (cursor != null && !validCursor(cursor))
+        || (resolutionAfter != null && !validWormTopicCutoff(resolutionAfter))) {
         throw new Error('Revisa la página de eventos de clima.');
       }
       const result = await request({ view: 'weather_events', limit, ...(cursor ? { cursor } : {}),
+        ...(resolutionAfter != null ? { resolutionAfter } : {}),
         ...(lang === 'es' ? { lang } : {}) }, signal);
       if (!validMarketPage(result, limit * 2) || !result.markets.every(validWeatherEventMarket)) {
         throw new Error('La lista de eventos de clima está incompleta. Actualiza la consulta.');
@@ -155,13 +157,15 @@ export function createWormPreviewClient({ fetchImpl = globalThis.fetch, timeoutM
       }
       return result;
     },
-    async sportsEvents({ signal, sport, league, sort, cursor = null, limit = 48, lang = 'en' } = {}) {
+    async sportsEvents({ signal, sport, league, sort, cursor = null, limit = 48, resolutionAfter = null, lang = 'en' } = {}) {
       if (!sportSlug(sport) || (league != null && !sportSlug(league)) || (sort != null && !CATALOG_SORTS.has(sort))
-        || !Number.isInteger(limit) || limit < 1 || limit > 100 || (cursor != null && !validCursor(cursor))) {
+        || !Number.isInteger(limit) || limit < 1 || limit > 100 || (cursor != null && !validCursor(cursor))
+        || (resolutionAfter != null && !validWormTopicCutoff(resolutionAfter))) {
         throw new Error('Revisa los filtros de eventos deportivos.');
       }
       const result = await request({ view: 'sports_events', sport, limit, ...(league ? { league } : {}), ...(sort ? { sort } : {}),
-        ...(cursor ? { cursor } : {}), ...(lang === 'es' ? { lang } : {}) }, signal);
+        ...(cursor ? { cursor } : {}), ...(resolutionAfter != null ? { resolutionAfter } : {}),
+        ...(lang === 'es' ? { lang } : {}) }, signal);
       if (!validMarketPage(result, limit * 2)
         || !result.markets.every(market => market.category === 'sports' && market.state === 'open'
           && validWormEventId(market.eventId) && market.sport === sport && (!league || market.league === league))) {

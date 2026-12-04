@@ -20,12 +20,16 @@ function fixture(data) {
 }
 
 test('the same original soccer kickoff is available from the catalog description and complete venue rules', async () => {
-  const catalog = await getWormMarkets({ fetchImpl: fixture([sports({ description: december })]) });
-  const detail = await getWormMarket({ marketId: ID, fetchImpl: fixture(sports({ resolution_date: 1_796_460_000,
+  const resolution_date = 1_796_460_000;
+  const now = () => Date.UTC(2026, 11, 3);
+  const summary = sports({ description: december, resolution_date });
+  const catalog = await getWormMarkets({ now, fetchImpl: fixture([{ result_type: 'market', summary }]) });
+  const detail = await getWormMarket({ marketId: ID, fetchImpl: fixture(sports({ resolution_date,
     venues: [{ venue: 'polymarket', settlement_rules: [`${december}\nIf the game does not start by Saturday, December 5, 2026, 11:59 PM ET, this market resolves No.`] }],
   })) });
   assert.equal(catalog.markets[0].startAt, '2026-12-03T17:30:00.000Z');
   assert.equal(detail.startAt, catalog.markets[0].startAt);
+  assert.equal(detail.resolutionAt, catalog.markets[0].resolutionAt);
   assert.equal(detail.startAtSource, 'original_schedule');
   assert.notEqual(detail.startAt, detail.resolutionAt);
   assert.equal(detail.endAt == null, true);

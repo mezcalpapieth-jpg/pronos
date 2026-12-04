@@ -795,6 +795,7 @@ const STRINGS = {
   'points.cat.noticias':      { es: 'Noticias',               en: 'News' },
   'points.cat.trending':      { es: 'Trending',               en: 'Trending' },
   'points.cat.worldCup':      { es: 'Nuevos mercados',        en: 'New markets' },
+  'points.cat.esports':       { es: 'Esports',                en: 'Esports' },
   'points.cat.deportes':      { es: 'Deportes',               en: 'Sports' },
   'points.cat.musica':        { es: 'Entretenimiento',        en: 'Entertainment' },
   'points.cat.navigation': { es: 'Categorías de mercado', en: 'Market categories' },
@@ -810,6 +811,18 @@ const STRINGS = {
 
   // Category page (per-type header + sub-filters)
   'points.catpage.eyebrow':   { es: '{n} mercados',           en: '{n} markets' },
+  'points.league.continent':  { es: 'Continente',             en: 'Continent' },
+  'points.league.region.all': { es: 'Todos',                  en: 'All continents' },
+  'points.league.region.northCentralAmerica': { es: 'Norteamérica y Centroamérica', en: 'North and Central America' },
+  'points.league.region.europe':        { es: 'Europa',               en: 'Europe' },
+  'points.league.region.southAmerica':  { es: 'Sudamérica',           en: 'South America' },
+  'points.league.region.asia':          { es: 'Asia',                 en: 'Asia' },
+  'points.league.region.africa':        { es: 'África',               en: 'Africa' },
+  'points.league.region.oceania':       { es: 'Oceanía',              en: 'Oceania' },
+  'points.league.region.international': { es: 'Internacional',       en: 'International' },
+  'points.league.region.other':         { es: 'Otras regiones',      en: 'Other regions' },
+  'points.league.games':      { es: 'Juegos',                 en: 'Games' },
+  'points.league.allGames':   { es: 'Todos',                  en: 'All games' },
   'points.catpage.leagues':   { es: 'Ligas',                  en: 'Leagues' },
 
   // Region + topic sub-filters — shared by public category pages.
@@ -833,6 +846,7 @@ const STRINGS = {
   'points.sport.soccer':      { es: 'Fútbol',                en: 'Soccer' },
   'points.sport.baseball':    { es: 'Béisbol',               en: 'Baseball' },
   'points.sport.nba':         { es: 'NBA',                    en: 'NBA' },
+  'points.sport.nhl':         { es: 'NHL',                    en: 'NHL' },
   'points.sport.nfl':         { es: 'NFL',                    en: 'NFL' },
   'points.sport.ncaaf':       { es: 'NCAAF',                  en: 'NCAAF' },
   'points.sport.ncaab':       { es: 'NCAAB',                  en: 'NCAAB' },

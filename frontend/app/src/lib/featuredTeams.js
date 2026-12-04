@@ -67,7 +67,7 @@ export function marketMatchesFeaturedTeam(market, keys = []) {
   const outcomes = Array.isArray(market?.outcomes) ? market.outcomes : [];
   const sport = market?.sport || market?.league || '';
   return outcomes.some(label => {
-    const team = findTeamByName(sport, label);
+    const team = findTeamByName(sport, label, market?.league);
     const key = featuredTeamKey(team);
     return !!key && keys.includes(key);
   });

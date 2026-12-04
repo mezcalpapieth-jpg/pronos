@@ -41,7 +41,8 @@ import { groupWormEventCards } from '../lib/wormEvents.js';
 import { groupWormWeatherCards } from '../lib/wormWeatherCities.js';
 import { useWormCatalog, wormClient } from '../lib/useWormCatalog.js';
 import { interleaveWormMarkets, toWormPronosCard, WORM_CATEGORIES } from '../lib/wormDiscovery.js';
-import { mergeWormSoccerLeagues } from '../lib/wormSoccerLeagues.js';
+import { groupSoccerLeagues, mergeWormSoccerLeagues } from '../lib/wormSoccerLeagues.js';
+import PointsLeaguePicker from '../components/PointsLeaguePicker.jsx';
 import PointsMarketSort from '../components/PointsMarketSort.jsx';
 import { orderPointsMarkets, resolvePointsMarketSort } from '@app/lib/pointsMarketOrdering.js';
 import { MarketGridSkeleton } from '../components/PointsSkeleton.jsx';
@@ -51,6 +52,7 @@ import { WORM_TOPIC_FILTERS, wormTopicFilter } from '../../../../shared/worm-top
 // itself when missing (so adding a new /c/foo route "just works").
 const SLUG_TO_TITLE_KEY = {
   deportes:    'points.cat.deportes',
+  esports:     'points.cat.esports',
   musica:      'points.cat.musica',
   mexico:      'points.cat.mexico',
   infraestructura: 'points.cat.infraestructura',
@@ -74,6 +76,7 @@ const SPORT_TABS = [
   { key: 'baseball', tKey: 'points.sport.baseball' },
   { key: 'nba',      tKey: 'points.sport.nba'      },
   { key: 'nfl',      tKey: 'points.sport.nfl'      },
+  { key: 'nhl',      tKey: 'points.sport.nhl', worm: true },
   { key: 'ncaaf',    tKey: 'points.sport.ncaaf',    fallback: 'NCAAF' },
   { key: 'ncaab',    tKey: 'points.sport.ncaab',    fallback: 'NCAAB' },
   { key: 'f1',       tKey: 'points.sport.f1'       },
@@ -134,6 +137,7 @@ const WORM_SPORT_FILTERS = new Map([
   ['baseball', { sport: 'baseball' }],
   ['nba', { sport: 'basketball', league: 'nba' }],
   ['nfl', { sport: 'football', league: 'nfl' }],
+  ['nhl', { sport: 'hockey', league: 'nhl' }],
   ['ncaaf', { sport: 'football', league: 'college-football' }],
   ['ncaab', { sport: 'basketball', league: 'mens-college-basketball' }],
   ['f1', { sport: 'racing', league: 'f1' }],
@@ -232,7 +236,7 @@ function canonicalCategorySlug(value) {
   return CATEGORY_SLUG_ALIASES[value] || value;
 }
 
-const GEO_FILTER_EXCLUDED_CATEGORIES = new Set(['all', 'crypto', 'ai', 'world-cup', 'nuevos-mercados', 'porresolver', 'resueltos', 'noticias']);
+const GEO_FILTER_EXCLUDED_CATEGORIES = new Set(['all', 'crypto', 'ai', 'esports', 'world-cup', 'nuevos-mercados', 'porresolver', 'resueltos', 'noticias']);
 
 function isPromotedAicmChildMarket(m) {
   return !isAicmDelayMarket(m)
@@ -272,37 +276,45 @@ export default function PointsCategoryPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const [wormSoccerLeagues, setWormSoccerLeagues] = useState(null);
+  const [wormSports, setWormSports] = useState(null);
   const featuredTeamKeys = useFeaturedTeamKeys();
 
   const searchQuery = (searchParams.get('q') || '').trim();
   const sport = searchParams.get('sport') || 'all';
-  const showWormSoccerLeagues = slug === 'deportes' && sport === 'soccer'
-    && import.meta.env.VITE_WORM_PREVIEW_ENABLED === 'true';
+  const wormPreview = import.meta.env.VITE_WORM_PREVIEW_ENABLED === 'true';
+  const isEsports = slug === 'esports';
+  const showWormSoccerLeagues = wormPreview && slug === 'deportes' && sport === 'soccer';
+  const needsSportsCatalog = wormPreview && (showWormSoccerLeagues || isEsports);
   useEffect(() => {
-    if (!showWormSoccerLeagues) return undefined;
+    if (!needsSportsCatalog) return undefined;
     const controller = new AbortController();
     wormClient.sportsCatalog({ signal: controller.signal }).then(({ sports }) => {
-      if (!controller.signal.aborted) {
-        setWormSoccerLeagues(sports.find(item => item.slug === 'soccer')?.leagues ?? []);
-      }
+      if (!controller.signal.aborted) setWormSports(sports);
     }).catch(() => {
-      if (!controller.signal.aborted) setWormSoccerLeagues(previous => previous ?? false);
+      if (!controller.signal.aborted) setWormSports(previous => previous ?? false);
     });
     return () => controller.abort();
-  }, [showWormSoccerLeagues]);
+  }, [needsSportsCatalog]);
+
   const soccerTabs = useMemo(() => showWormSoccerLeagues
-    ? mergeWormSoccerLeagues(SOCCER_LEAGUES, WORM_LEAGUE_FILTERS.get('soccer'), wormSoccerLeagues)
-    : SOCCER_LEAGUES, [showWormSoccerLeagues, wormSoccerLeagues]);
+    ? mergeWormSoccerLeagues(SOCCER_LEAGUES, WORM_LEAGUE_FILTERS.get('soccer'),
+      Array.isArray(wormSports) ? wormSports.find(item => item.slug === 'soccer')?.leagues ?? [] : wormSports)
+    : SOCCER_LEAGUES, [showWormSoccerLeagues, wormSports]);
+  const soccerGroups = useMemo(() => groupSoccerLeagues(soccerTabs, WORM_LEAGUE_FILTERS.get('soccer')), [soccerTabs]);
+  const esportsLeagues = Array.isArray(wormSports) ? wormSports.find(item => item.slug === 'esports')?.leagues ?? [] : [];
   const leagueTabs = sport === 'baseball' ? BASEBALL_LEAGUES
     : sport === 'combate' ? COMBATE_LEAGUES
       : sport === 'soccer' ? soccerTabs : [];
   const requestedLeague = searchParams.get('league');
-  const leagueTab = leagueTabs.find(tab => tab.key === requestedLeague);
-  const wormLeagueName = leagueTab?.wormLeague ? (leagueTab.tKey ? t(leagueTab.tKey) : leagueTab.label) : null;
+  const leagueTab = isEsports
+    ? esportsLeagues.find(tab => tab.slug === requestedLeague)
+    : leagueTabs.find(tab => tab.key === requestedLeague);
   // Wait for the league index before querying a provider-only bookmark.
-  const leaguePending = showWormSoccerLeagues && wormSoccerLeagues == null && Boolean(requestedLeague) && !leagueTab;
-  const league = leagueTab?.key ?? (leaguePending ? requestedLeague : 'all');
+  const leaguePending = needsSportsCatalog && wormSports == null && Boolean(requestedLeague) && !leagueTab;
+  const league = leagueTab?.key ?? leagueTab?.slug ?? (leaguePending ? requestedLeague : 'all');
+  const leagueContinent = soccerGroups.find(group => group.leagues.some(tab => tab.key === league))?.key;
+  const requestedContinent = searchParams.get('continent');
+  const continent = leagueContinent ?? (soccerGroups.some(group => group.key === requestedContinent) ? requestedContinent : 'all');
   // Category narrower for /c/resueltos: 'all' shows every resolved
   // market; otherwise scopes to a single category and lets the
   // existing sport / crypto-type sub-filters work inside it.
@@ -313,26 +325,28 @@ export default function PointsCategoryPage() {
   const cryptoType = searchParams.get('ctype') || 'all';
   const geo = searchParams.get('geo') || 'all';
   const topic = searchParams.get('topic') || 'all';
-  const wormCategory = slug === 'mexico' && topic === 'weather'
+  const wormCategory = isEsports ? 'sports' : slug === 'mexico' && topic === 'weather'
     ? 'weather'
     : WORM_CATEGORIES.find(category => category.category === slug)?.providerCategory;
-  const scopeWormSport = wormCategory === 'sports' && sport !== 'all';
-  const wormSportFilter = scopeWormSport ? WORM_SPORT_FILTERS.get(sport) : undefined;
+  const scopeWormSport = wormCategory === 'sports' && (isEsports || sport !== 'all');
+  const isBoxing = sport === 'combate' && league === 'boxing';
+  const wormSportFilter = isEsports ? { sport: 'esports' } : isBoxing ? { sport: 'boxing' }
+    : scopeWormSport ? WORM_SPORT_FILTERS.get(sport) : undefined;
   const leagueFilters = WORM_LEAGUE_FILTERS.get(sport);
-  const selectedWormLeague = scopeWormSport && leagueFilters && league !== 'all' ? league : null;
+  const selectedWormLeague = scopeWormSport && !isBoxing && (leagueFilters || isEsports) && league !== 'all' ? league : null;
   const wormLeague = selectedWormLeague
-    ? (sport === 'soccer' ? leagueTab?.wormLeague : leagueFilters.get(selectedWormLeague))
+    ? (isEsports ? leagueTab?.slug : sport === 'soccer' ? leagueTab?.wormLeague : leagueFilters.get(selectedWormLeague))
     : wormSportFilter?.league;
   const wormSport = wormSportFilter?.sport;
   const supportedWormSport = !scopeWormSport || (wormSport && (!selectedWormLeague || wormLeague));
-  const wormDiscovery = import.meta.env.VITE_WORM_PREVIEW_ENABLED === 'true'
-    && (Boolean(wormCategory) || WORM_UNFILTERED_SLUGS.has(slug));
+  const wormDiscovery = wormPreview && (Boolean(wormCategory) || WORM_UNFILTERED_SLUGS.has(slug));
   const wormEnabled = wormDiscovery && Boolean(supportedWormSport);
   const wormTopicTabs = wormEnabled ? WORM_TOPIC_FILTERS[wormCategory] : undefined;
   const selectedWormTopic = wormTopicTabs ? wormTopicFilter(wormCategory, searchParams.get('tag')) : undefined;
-  const defaultSort = wormDiscovery ? 'closing' : 'trending';
+  const wormLeagueName = leagueTab?.name ?? (wormLeague && leagueTab ? (leagueTab.tKey ? t(leagueTab.tKey) : leagueTab.label) : null);
+  const defaultSort = 'trending';
   const sort = resolvePointsMarketSort(searchParams.get('sort'), defaultSort);
-  const wormSort = sort === 'closing' ? 'ending_soon' : undefined;
+  const wormSort = { trending: 'trending', closing: 'ending_soon', volume: 'total_volume', new: 'created' }[sort];
   const wormQuery = searchQuery.replace(/\s+/g, ' ');
   const wormSearch = wormQuery.length >= 2 && wormQuery.length <= 120 ? wormQuery : undefined;
   const wormCatalog = useWormCatalog({
@@ -341,8 +355,8 @@ export default function PointsCategoryPage() {
     league: wormLeague,
     tag: selectedWormTopic?.tag,
     q: wormSearch,
-    sportsEvents: wormSport === 'soccer' && !wormSearch,
-    limit: 48, sort: wormSort, lang,
+    sportsEvents: Boolean(wormSport && !wormSearch),
+    limit: wormSport ? 100 : 48, sort: wormSort, lang,
     enabled: wormEnabled,
   });
   // The regional category also includes local weather events. Leave that
@@ -357,9 +371,9 @@ export default function PointsCategoryPage() {
       if (!card) return null;
       if (!wormSport) return market.crypto5min === true ? { ...card, crypto5min: true } : card;
       if (market.sport !== wormSport || (wormLeague && market.league !== wormLeague)) return null;
-      return { ...card, sport, league: selectedWormLeague ?? card.league };
+      return { ...card, sport: isEsports ? 'esports' : sport, league: isBoxing ? 'boxing' : selectedWormLeague ?? card.league };
     }).filter(Boolean);
-  }, [wormCatalog.markets, regionalWeather.markets, lang, sport, selectedWormLeague, wormSport, wormLeague]);
+  }, [wormCatalog.markets, regionalWeather.markets, lang, sport, isEsports, isBoxing, selectedWormLeague, wormSport, wormLeague]);
 
   useEffect(() => {
     if (routeSlug !== slug) {
@@ -516,7 +530,10 @@ export default function PointsCategoryPage() {
     if (next === 'all') params.delete('sport');
     else params.set('sport', next);
     // League selection belongs to the sport it was chosen under.
-    if (next !== sport) params.delete('league');
+    if (next !== sport) {
+      params.delete('league');
+      params.delete('continent');
+    }
     setSearchParams(params, { replace: true });
   }
 
@@ -524,6 +541,14 @@ export default function PointsCategoryPage() {
     const params = new URLSearchParams(searchParams);
     if (next === 'all') params.delete('league');
     else params.set('league', next);
+    setSearchParams(params, { replace: true });
+  }
+
+  function setContinent(next) {
+    const params = new URLSearchParams(searchParams);
+    params.delete('league');
+    if (next === 'all') params.delete('continent');
+    else params.set('continent', next);
     setSearchParams(params, { replace: true });
   }
 
@@ -537,6 +562,7 @@ export default function PointsCategoryPage() {
     // stale ?sport=combate doesn't filter out every musica row.
     params.delete('sport');
     params.delete('league');
+    params.delete('continent');
     params.delete('ctype');
     params.delete('geo');
     params.delete('topic');
@@ -587,9 +613,6 @@ export default function PointsCategoryPage() {
   const topicTabs = activeFilterCategory === 'musica'
     ? ENTERTAINMENT_TOPIC_TABS
     : MEXICO_TOPIC_TABS;
-  // Friendly sidebar header. "Disciplinas" feels right for combat
-  // sports vs "Ligas" for soccer / baseball.
-  const leagueSidebarLabel = sport === 'combate' ? 'Disciplinas' : 'Ligas';
   const showAicmHubCard = slug === 'infraestructura'
     && (geo === 'all' || geo === 'mexico')
     && aicmHubMatchesSearch(searchQuery);
@@ -702,7 +725,7 @@ export default function PointsCategoryPage() {
           marginBottom: 20,
           paddingBottom: 4,
         }}>
-          {SPORT_TABS.map(s => (
+          {SPORT_TABS.filter(tab => !tab.worm || wormPreview).map(s => (
             <button
               key={s.key}
               className={`filter-btn${sport === s.key ? ' active' : ''}`}
@@ -719,6 +742,27 @@ export default function PointsCategoryPage() {
           >
             Equipos
           </button>
+        </div>
+      )}
+
+      {isEsports && esportsLeagues.length > 0 && (
+        <div
+          role="group"
+          aria-label={t('points.league.games')}
+          style={{ display: 'flex', flexWrap: isMobile ? 'nowrap' : 'wrap', gap: 8, overflowX: 'auto', marginBottom: 16, paddingBottom: 4 }}
+        >
+          {[{ slug: 'all', name: t('points.league.allGames') }, ...esportsLeagues].map(game => (
+            <button
+              key={game.slug}
+              type="button"
+              className={`filter-btn${league === game.slug ? ' active' : ''}`}
+              aria-pressed={league === game.slug}
+              style={{ flexShrink: 0 }}
+              onClick={() => setLeague(game.slug)}
+            >
+              {game.name}
+            </button>
+          ))}
         </div>
       )}
 
@@ -767,10 +811,7 @@ export default function PointsCategoryPage() {
         </div>
       )}
 
-      {/* Body: soccer view gets a left sidebar; everything else is a
-          single column. On phones the sidebar collapses above the
-          grid (full-width row of league pills) so we don't lose half
-          the viewport to a 200px column. */}
+      {/* League controls sit above the results on mobile. */}
       {showLeagueSidebar ? (
         <div style={{
           display: 'grid',
@@ -787,45 +828,49 @@ export default function PointsCategoryPage() {
             position: isMobile ? 'static' : 'sticky',
             top: isMobile ? undefined : 120,
             minWidth: 0,
-            overflowX: isMobile ? 'auto' : undefined,
-            overflowY: !isMobile && showWormSoccerLeagues ? 'auto' : undefined,
-            maxHeight: !isMobile && showWormSoccerLeagues ? 'calc(100dvh - 144px)' : undefined,
+            overflowX: isMobile && sport !== 'soccer' ? 'auto' : undefined,
             paddingBottom: isMobile ? 4 : undefined,
           }}>
-            <div style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: 10,
-              letterSpacing: '0.1em',
-              color: 'var(--text-muted)',
-              textTransform: 'uppercase',
-              marginBottom: 4,
-              alignSelf: isMobile ? 'center' : undefined,
-            }}>
-              {t('points.catpage.leagues')}
-            </div>
-            {leagueTabs.map(l => (
-              <button
-                key={l.key}
-                type="button"
-                aria-pressed={league === l.key}
-                onClick={() => setLeague(l.key)}
-                style={{
-                  flexShrink: 0,
-                  whiteSpace: isMobile ? 'nowrap' : undefined,
-                  textAlign: 'left',
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 12,
-                  padding: '8px 10px',
-                  background: league === l.key ? 'var(--green-dim)' : 'transparent',
-                  color: league === l.key ? 'var(--green)' : 'var(--text-secondary)',
-                  border: `1px solid ${league === l.key ? 'var(--border-active)' : 'var(--border)'}`,
-                  borderRadius: 8,
-                  cursor: 'pointer',
-                }}
-              >
-                {l.tKey ? t(l.tKey) : l.label}
-              </button>
-            ))}
+            {sport === 'soccer' ? (
+              <PointsLeaguePicker groups={soccerGroups} continent={continent} league={league} onContinent={setContinent} onLeague={setLeague} />
+            ) : (
+              <>
+                <div style={{
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: 10,
+                  letterSpacing: '0.1em',
+                  color: 'var(--text-muted)',
+                  textTransform: 'uppercase',
+                  marginBottom: 4,
+                  alignSelf: isMobile ? 'center' : undefined,
+                }}>
+                  {t('points.catpage.leagues')}
+                </div>
+                {leagueTabs.map(l => (
+                  <button
+                    key={l.key}
+                    type="button"
+                    aria-pressed={league === l.key}
+                    onClick={() => setLeague(l.key)}
+                    style={{
+                      flexShrink: 0,
+                      whiteSpace: isMobile ? 'nowrap' : undefined,
+                      textAlign: 'left',
+                      fontFamily: 'var(--font-body)',
+                      fontSize: 12,
+                      padding: '8px 10px',
+                      background: league === l.key ? 'var(--green-dim)' : 'transparent',
+                      color: league === l.key ? 'var(--green)' : 'var(--text-secondary)',
+                      border: `1px solid ${league === l.key ? 'var(--border-active)' : 'var(--border)'}`,
+                      borderRadius: 8,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {l.tKey ? t(l.tKey) : l.label}
+                  </button>
+                ))}
+              </>
+            )}
           </aside>
           <MarketsGrid
             loading={gridLoading}
@@ -846,6 +891,7 @@ export default function PointsCategoryPage() {
           error={gridError}
           defaultSort={defaultSort}
           browseCards={browseCards}
+          wormLeagueName={wormLeagueName}
           positionByMarket={positionByMarket}
           emptyKey={slug === 'porresolver' ? 'points.home.emptyPending' : 'points.home.empty'}
           searchQuery={searchQuery}

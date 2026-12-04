@@ -4,12 +4,13 @@ import { useLang } from '@app/lib/i18n.js';
 import { validWormEventId, wormMarketPath } from '@app/lib/wormRoutes.js';
 import { odds } from '@app/components/WormMarketReadout.jsx';
 import WormCardBook from '../components/WormCardBook.jsx';
-import WormSoccerRows from '../components/WormSoccerRows.jsx';
+import WormSoccerRows, { WormMarketTeams } from '../components/WormSoccerRows.jsx';
 import { wormClient } from '../lib/useWormCatalog.js';
 import { classifyWormMarket, localizeWormMarket } from '../lib/wormDiscovery.js';
 import { wormCardDateLabel } from '../lib/wormCardDate.js';
 import { formatWormEventDate, wormEventSchedule } from '../lib/wormEvents.js';
 import { wormSoccerMatchRows } from '../lib/wormSoccerMatch.js';
+import { wormPrimaryTeamMarket, wormTeamScope } from '../lib/wormOutcomePreview.js';
 import './PointsExternalMarkets.css';
 import './PointsWormEvent.css';
 
@@ -20,48 +21,32 @@ const STATES = {
   cancelled: { en: 'Canceled', es: 'Cancelado' },
 };
 
-function outcomeLabel(outcome, lang) {
-  return outcome.text && !/^yes$/i.test(outcome.text)
-    ? outcome.text : (outcome.is_yes && lang === 'es' ? 'Sí' : outcome.is_yes ? 'Yes' : 'No');
-}
-
 function EventContract({ market, lang, returnState }) {
   const ref = useRef(null);
   const en = lang === 'en';
   const localized = localizeWormMarket(market, lang);
-  const outcomes = [...localized.outcomes].sort((a, b) => Number(b.is_yes) - Number(a.is_yes));
   const state = STATES[market.state]?.[lang];
   const date = wormCardDateLabel({ ...market, source: 'worm' }, lang);
   const lastTrade = Number(market.lastTradePrice);
   const lastTradeLabel = market.lastTradePrice != null && lastTrade >= 0 && lastTrade <= 1 ? odds(lastTrade, lang) : null;
 
   return (
-    <li data-worm-event-market={market.id}>
-      <Link ref={ref} to={wormMarketPath(market.id)} state={returnState} className="worm-event-contract">
+    <li ref={ref} data-worm-event-market={market.id}>
+      <div className="worm-event-contract">
         <div className="worm-event-contract-summary">
-          <strong>{localized.title}</strong>
+          <Link className="worm-event-child-link" to={wormMarketPath(market.id)} state={returnState}>
+            <strong>{localized.title}</strong><span aria-hidden="true">→</span>
+          </Link>
           {(state || date) && <span className="worm-event-contract-meta">{[state, date].filter(Boolean).join(' · ')}</span>}
-          {market.state === 'open' && <WormCardBook
-            marketId={market.id} cardRef={ref} lang={lang} outcomeLabel={outcomeLabel(outcomes[0], lang)}
-          />}
+          <WormCardBook marketId={market.id} cardRef={ref} lang={lang} market={localized}
+            live={market.state === 'open'} returnState={returnState} linkOutcomes />
           {lastTradeLabel && (
             <span className="worm-event-contract-meta">
               {en ? 'Last trade' : 'Último precio negociado'} · {lastTradeLabel}
             </span>
           )}
         </div>
-        <div className="worm-event-contract-outcomes">
-          {outcomes.map(outcome => {
-            const price = outcome.is_yes ? market.probabilityYes : market.probabilityNo;
-            return (
-              <span className="worm-event-outcome" key={String(outcome.is_yes)} data-outcome={outcome.is_yes ? 'yes' : 'no'}>
-                {outcomeLabel(outcome, lang)}{price != null && <span>{odds(price, lang)}</span>}
-              </span>
-            );
-          })}
-        </div>
-        <span className="worm-event-contract-arrow" aria-hidden="true">→</span>
-      </Link>
+      </div>
     </li>
   );
 }
@@ -96,7 +81,7 @@ function WormEventDetail({ eventId }) {
   const back = typeof from === 'string' && /^\/(?![\/\\])/.test(from)
     ? from : category && category.category !== 'other' ? `/c/${category.category}` : '/';
   const returnState = { from: location.pathname + location.search, returnState: location.state };
-  const sports = category?.category === 'deportes';
+  const sports = ['deportes', 'esports'].includes(category?.category);
   const { startAt: childStart, startAtSource } = wormEventSchedule(event?.markets ?? []);
   const kickoff = sports ? event.startAt || childStart : null;
   const kickoffLabel = (event?.startAt ? event.startAtSource : startAtSource) === 'original_schedule'
@@ -105,10 +90,17 @@ function WormEventDetail({ eventId }) {
     ? event?.localizedTitle || event?.markets.find(market => market.translations?.es?.eventTitle)?.translations.es.eventTitle || event?.title
     : event?.title;
   const markets = event?.markets ?? [];
-  const primaryRows = wormSoccerMatchRows(event?.matchOutcomes);
+  const sport = wormTeamScope(event ?? undefined).sport;
+  const primaryRows = sports && (!sport || sport === 'soccer') ? wormSoccerMatchRows(event?.matchOutcomes) : [];
+  const primaryMarket = sports && primaryRows.length === 0 ? wormPrimaryTeamMarket(markets, event?.title) : null;
   const primaryIds = new Set(primaryRows.map(row => row.marketId));
-  const otherMarkets = markets.filter(market => !primaryIds.has(market.id));
-  const canExpand = primaryRows.length > 0 && otherMarkets.length > 0;
+  const otherMarkets = markets.filter(market => !primaryIds.has(market.id) && market !== primaryMarket);
+  const canExpand = (primaryRows.length > 0 || primaryMarket) && otherMarkets.length > 0;
+
+  const renderContract = market => (
+    <EventContract key={market.id} market={{ ...market, sport: market.sport ?? event.sport, league: market.league ?? event.league,
+      eventLogo: market.eventLogo ?? event.logo }} lang={lang} returnState={returnState} />
+  );
 
   return (
     <main className="external-markets external-market-detail worm-event-page" data-worm-event={eventId}>
@@ -126,6 +118,7 @@ function WormEventDetail({ eventId }) {
             {kickoff && <> · {kickoffLabel} · <time dateTime={kickoff}>{formatWormEventDate(kickoff, lang)}</time> CDMX</>}
           </p>
         )}
+        {sports && primaryRows.length === 0 && <WormMarketTeams market={event} lang={lang} />}
       </header>
       {!active && <p className="external-empty" role="status">{en ? 'Loading markets…' : 'Cargando mercados…'}</p>}
       {active?.error && (
@@ -143,6 +136,9 @@ function WormEventDetail({ eventId }) {
         <>
           {primaryRows.length > 0 && <WormSoccerRows rows={primaryRows} lang={lang} league={event.league}
             eventLogo={event.logo} returnState={returnState} />}
+          {primaryMarket && <ul className="worm-event-contracts" aria-label={en ? 'Match winner' : 'Ganador del partido'}>
+            {renderContract(primaryMarket)}
+          </ul>}
           {canExpand && <button type="button" className="filter-btn worm-event-more" aria-expanded={expanded}
             aria-controls="worm-event-contracts" onClick={() => setExpanded(value => !value)}>
             {expanded ? (en ? 'Show fewer markets' : 'Ver menos mercados')
@@ -151,8 +147,7 @@ function WormEventDetail({ eventId }) {
           {otherMarkets.length > 0 && <ul id="worm-event-contracts" className="worm-event-contracts"
             hidden={canExpand && !expanded} aria-label={canExpand
               ? (en ? 'Other markets' : 'Otros mercados') : (en ? 'Markets in this event' : 'Mercados de este evento')}>
-            {(!canExpand || expanded) && otherMarkets.map(market =>
-              <EventContract key={market.id} market={market} lang={lang} returnState={returnState} />)}
+            {(!canExpand || expanded) && otherMarkets.map(renderContract)}
           </ul>}
         </>
       )}

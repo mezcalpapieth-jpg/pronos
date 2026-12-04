@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mergeWormSoccerLeagues } from './wormSoccerLeagues.js';
+import { groupSoccerLeagues, mergeWormSoccerLeagues } from './wormSoccerLeagues.js';
 
 const nativeTabs = [
   { key: 'all', tKey: 'points.league.all' },
@@ -38,4 +38,19 @@ test('native tabs and known mappings are usable while the league index is pendin
       nativeTabs[3],
     ]);
   }
+});
+
+test('continent picker lists relevant leagues first and keeps Ligue 1 in Europe', () => {
+  const leagues = [
+    { key: 'bra.1', wormLeague: 'bra.1' },
+    { key: 'fra.2', wormLeague: 'fra.2' },
+    { key: 'ligue-1', wormLeague: 'fra.1' },
+    { key: 'jpn.1', wormLeague: 'jpn.1' },
+    { key: 'mex.1', wormLeague: 'mex.1' },
+    { key: 'premier-league' },
+    { key: 'uefa.champions', wormLeague: 'uefa.champions' },
+  ];
+  const groups = groupSoccerLeagues(leagues, nativeToWorm);
+  assert.deepEqual(groups.map(group => group.key), ['north-central-america', 'europe', 'south-america', 'asia']);
+  assert.deepEqual(groups[1].leagues.map(league => league.key), ['uefa.champions', 'premier-league', 'ligue-1', 'fra.2']);
 });

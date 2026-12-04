@@ -48,6 +48,17 @@ test('uses Pronos categories and preserves weather, Other and raw provider categ
   assert.ok(marketInTopic(classifyWormMarket({ category: 'weather' }), 'weather'));
 });
 
+test('recognizes esports by provider metadata or the official league artwork', () => {
+  const logo = 'https://cdn.worm.wtf/events/logos/esports/cs2.png';
+  for (const context of [{ sport: 'esports' }, { eventLogo: logo }]) {
+    const card = toWormPronosCard({ id: 'cs2-test', category: 'sports', title: 'CS2 event', ...context });
+    assert.equal(card.sport, 'esports');
+    assert.equal(card.category, 'esports');
+    assert.ok(marketInCategory(card, 'deportes'));
+  }
+  assert.equal(classifyWormMarket({ category: 'sports', logo: logo.replace('cdn.worm.wtf', 'cdn.worm.wtf.example.org') }).category, 'deportes');
+});
+
 test('maps four explicit weather subjects to approximate existing city centroids', () => {
   for (const row of WEATHER) {
     const result = resolveWormMarketLocation({ ...row, category: 'weather' });

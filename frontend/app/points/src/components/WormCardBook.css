@@ -1,0 +1,71 @@
+.worm-outcome-preview + .worm-outcome-preview {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.worm-outcome-preview .worm-book-preview-caption,
+.worm-book-preview-reference {
+  display: block;
+  font-size: var(--text-xs, 12px);
+  color: var(--text-secondary);
+}
+
+.worm-book-preview-list {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  margin: 4px 0;
+  list-style: none;
+}
+
+.worm-book-preview-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+}
+
+.worm-book-preview-row {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  text-decoration: none;
+  color: inherit;
+}
+
+.worm-book-preview-row:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: -2px;
+}
+
+.worm-book-preview-row .points-card-outcome-label {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.worm-book-preview-price {
+  display: grid;
+  align-content: center;
+  justify-items: end;
+  min-width: min(60px, 22%);
+  padding: 4px 6px;
+  border-radius: var(--points-radius-sm);
+  background: var(--points-control);
+  color: var(--text-primary);
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.worm-book-preview-price > span {
+  color: var(--text-secondary);
+  font-weight: 500;
+  font-size: 0.9em;
+}
+
+.worm-book-preview-reference {
+  flex-basis: 100%;
+  text-align: end;
+}

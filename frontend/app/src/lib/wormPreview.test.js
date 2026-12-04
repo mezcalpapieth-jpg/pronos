@@ -64,7 +64,7 @@ test('catalog malformed input is rejected before fetching, and invalid continuat
   let requests = 0;
   const client = createWormPreviewClient({ fetchImpl: async () => { requests++; return response({ markets: [] }); } });
   for (const input of [{ limit: 0 }, { limit: 101 }, { limit: '100' }, { cursor: '' }, { cursor: 'bad\n' },
-    { category: 'not-a-category' }, { q: 'a' }, { q: 42 }, { sort: 'created' }]) {
+    { category: 'not-a-category' }, { q: 'a' }, { q: 42 }, { sort: 'newest' }, { resolutionAfter: 0 }]) {
     await assert.rejects(client.markets(input), /filtros y la página/);
   }
   assert.equal(requests, 0);
@@ -108,12 +108,13 @@ test('weather hubs discover dates separately from the selected event contracts',
       : { eventId, markets: [forecast] });
   } });
 
-  const page = await client.weatherEvents({ limit: 100, lang: 'es' });
-  await client.weatherEvents({ cursor: page.nextCursor, limit: 100, lang: 'es' });
+  const filters = { limit: 100, lang: 'es', resolutionAfter: 1_799_999_700 };
+  const page = await client.weatherEvents(filters);
+  await client.weatherEvents({ ...filters, cursor: page.nextCursor });
   assert.deepEqual(await client.weatherEvent(eventId, { lang: 'es' }), [forecast]);
   assert.deepEqual(calls, [
-    { view: 'weather_events', limit: '100', lang: 'es' },
-    { view: 'weather_events', limit: '100', cursor, lang: 'es' },
+    { view: 'weather_events', limit: '100', resolutionAfter: '1799999700', lang: 'es' },
+    { view: 'weather_events', limit: '100', cursor, resolutionAfter: '1799999700', lang: 'es' },
     { view: 'weather_event', eventId, lang: 'es' },
   ]);
 });
@@ -290,12 +291,13 @@ test('soccer catalog pages by provider event and preserves sport and league filt
   const match = { ...market, category: 'sports', state: 'open', sport: 'soccer', league: 'eng.1', eventId };
   const client = createWormPreviewClient({ fetchImpl: async (target, options) => {
     assert.deepEqual(Object.fromEntries(new URL(target, 'https://pronos.test').searchParams), {
-      view: 'sports_events', sport: 'soccer', league: 'eng.1', limit: '48', sort: 'ending_soon', cursor: 'next-page', lang: 'es',
+      view: 'sports_events', sport: 'soccer', league: 'eng.1', limit: '48', sort: 'total_volume', cursor: 'next-page',
+      resolutionAfter: '1799999700', lang: 'es',
     });
     assert.equal(options.cache, 'default');
     return response({ markets: [match], nextCursor: null, hasMore: false });
   } });
-  const input = { sport: 'soccer', league: 'eng.1', sort: 'ending_soon', cursor: 'next-page', lang: 'es' };
+  const input = { sport: 'soccer', league: 'eng.1', sort: 'total_volume', cursor: 'next-page', resolutionAfter: 1_799_999_700, lang: 'es' };
   assert.deepEqual((await client.sportsEvents(input)).markets, [match]);
   match.league = 'eng.2';
   await assert.rejects(client.sportsEvents(input), /lista de eventos deportivos/);

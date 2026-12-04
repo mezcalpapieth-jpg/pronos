@@ -20,7 +20,7 @@ export function useWormCatalog({ category, q, limit = 24, sort, sport, league, t
     request.current = controller;
     consumedCursors.current.clear();
     // Keep the cutoff fixed across continuations. Five-minute buckets allow public cache reuse.
-    resolutionAfter.current = tag ? Math.floor(Date.now() / 300_000) * 300 : undefined;
+    resolutionAfter.current = Math.floor(Date.now() / 300_000) * 300;
     setPage({ ...emptyPage, queryKey });
     loadCatalog({ category, q, limit, sort, sport, league, tag, resolutionAfter: resolutionAfter.current, lang,
       signal: controller.signal }).then(data => {

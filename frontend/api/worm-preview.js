@@ -61,10 +61,10 @@ function readQuery(req) {
     }
   }
   if (query.view === 'weather_events') {
-    for (const key of ['limit', 'cursor']) if (Object.hasOwn(query, key)) keys.push(key);
+    for (const key of ['limit', 'cursor', 'resolutionAfter']) if (Object.hasOwn(query, key)) keys.push(key);
   }
   if (query.view === 'sports_events') {
-    for (const key of ['limit', 'cursor', 'league', 'sort']) if (Object.hasOwn(query, key)) keys.push(key);
+    for (const key of ['limit', 'cursor', 'league', 'sort', 'resolutionAfter']) if (Object.hasOwn(query, key)) keys.push(key);
   }
   if (query.view === 'funding' && Object.hasOwn(query, 'usdcAmount')) keys.push('usdcAmount');
   if (query.view === 'history' && Object.hasOwn(query, 'range')) keys.push('range');
@@ -83,6 +83,7 @@ function readQuery(req) {
     || (lang != null && !['es', 'en'].includes(lang))
     || (range != null && !Object.hasOwn(WORM_HISTORY_RANGES, range))
     || (depth != null && !/^(?:[1-9]\d?|100)$/.test(depth))
+    || (query.resolutionAfter != null && !/^[1-9]\d{0,11}$/.test(query.resolutionAfter))
     || (live != null && live !== '1')
     || (only != null && only !== 'onair')
     || (direction != null && !['deposit', 'cashout'].includes(direction))
@@ -98,7 +99,6 @@ function readQuery(req) {
   }
   if (query.view === 'markets') {
     if (query.limit != null && !/^(?:[1-9]\d?|100)$/.test(query.limit)) throw checkoutError('invalid_query');
-    if (query.resolutionAfter != null && !/^[1-9]\d{0,11}$/.test(query.resolutionAfter)) throw checkoutError('invalid_query');
     return { ...query, ...wormCatalogParameters({
       ...(query.limit != null ? { limit: Number(query.limit) } : {}), cursor: query.cursor ?? null,
       category: query.category ?? null, q: query.q ?? null, sort: query.sort ?? null,
@@ -108,12 +108,13 @@ function readQuery(req) {
   }
   if (query.view === 'weather_events' || query.view === 'sports_events') {
     if (query.limit != null && !/^(?:[1-9]\d?|100)$/.test(query.limit)) throw checkoutError('invalid_query');
-    const { limit, cursor, sort, sport, league } = wormCatalogParameters({
+    const { limit, cursor, sort, sport, league, resolutionAfter } = wormCatalogParameters({
       category: query.view === 'sports_events' ? 'sports' : 'weather',
       limit: Number(query.limit ?? 100), cursor: query.cursor, sport: query.sport,
       league: query.league, sort: query.sort ?? 'ending_soon',
+      resolutionAfter: query.resolutionAfter == null ? null : Number(query.resolutionAfter),
     });
-    return { ...query, limit, cursor, sort, sport, league };
+    return { ...query, limit, cursor, sort, sport, league, resolutionAfter };
   }
   return query;
 }
@@ -194,14 +195,14 @@ export function createWormPreviewHandler({
       let data;
       switch (view) {
         case 'markets':
-          data = await markets({ fetchImpl, limit, cursor, category, q, sort, sport, league,
+          data = await markets({ fetchImpl, now, limit, cursor, category, q, sort, sport, league,
             ...(tag ? { tag } : {}), ...(resolutionAfter != null ? { resolutionAfter } : {}) });
           break;
         case 'event':
           data = await event({ fetchImpl, eventId });
           break;
         case 'weather_events':
-          data = await weatherEvents({ fetchImpl, limit, cursor });
+          data = await weatherEvents({ fetchImpl, now, limit, cursor, resolutionAfter });
           break;
         case 'weather_event':
           data = await weatherEvent({ fetchImpl, eventId });
@@ -213,7 +214,7 @@ export function createWormPreviewHandler({
           data = await soccerCard({ eventId, fetchImpl, now });
           break;
         case 'sports_events':
-          data = await sportsEvents({ fetchImpl, limit, cursor, sport, league, sort });
+          data = await sportsEvents({ fetchImpl, now, limit, cursor, sport, league, sort, resolutionAfter });
           break;
         case 'sports_event':
           data = await sportsEvent({ fetchImpl, eventId });

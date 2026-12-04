@@ -88,10 +88,11 @@ function rules(value, depth = 0) {
 }
 
 const CATALOG_CATEGORIES = new Set(['politics', 'sports', 'crypto', 'wtf', 'tech', 'finance', 'weather']);
-const CATALOG_SORTS = new Set(['trending', 'ending_soon']);
+const CATALOG_SORTS = new Set(['trending', 'ending_soon', 'created', 'total_volume']);
 const CATALOG_SPORT_SLUG = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 const EVENT_ID = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const EVENT_RESPONSE_BYTES = 4 * 1024 * 1024;
+const SOCCER_EVENT_LOGOS = /^https:\/\/cdn\.worm\.wtf\/events\/logos\/sports\/(?:soccer|epl|lal|sea|fl1|bun|ligamx|mls|ucl|uel|ere|spl|elc|efa|bl2|fr2|es2|itsb)\.png$/;
 
 function cursorToken(value, code = 'invalid_query') {
   if (value == null) return null;
@@ -108,7 +109,7 @@ export function wormCatalogParameters({ limit = 20, cursor = null, category = nu
       || (sport != null && (category !== 'sports' || typeof sport !== 'string' || !CATALOG_SPORT_SLUG.test(sport)))
       || (league != null && (sport == null || typeof league !== 'string' || !CATALOG_SPORT_SLUG.test(league)))
       || (tag != null && !wormTopicFilter(category, tag))
-      || (resolutionAfter != null && (!tag || !validWormTopicCutoff(resolutionAfter)))) fail('invalid_query');
+      || (resolutionAfter != null && !validWormTopicCutoff(resolutionAfter))) fail('invalid_query');
   const phrase = q == null ? null : q.replace(/\s+/gu, ' ').trim() || null;
   if (phrase != null && (phrase.length < 2 || phrase.length > 200 || /[\x00-\x1f\x7f]/.test(phrase))) fail('invalid_query');
   return { limit, cursor: cursorToken(cursor), category, q: phrase, sort, sport, league,
@@ -173,9 +174,8 @@ function normalizedMarket(row) {
   const config = scalarFields(row.config, CONFIG_FIELDS);
   if (!Array.isArray(row.outcomes) || row.outcomes.length !== 2
     || !row.outcomes.some(o => o?.is_yes === true) || !row.outcomes.some(o => o?.is_yes === false)) fail('worm_invalid_data');
-  const resolution = row.resolution_date;
-  if (resolution != null && (!Number.isSafeInteger(resolution) || resolution <= 0
-    || resolution > 253_402_300_799)) fail('worm_invalid_data');
+  const resolutionAt = secondsDate(row.resolution_date);
+  if (row.resolution_date != null && !resolutionAt) fail('worm_invalid_data');
   const venues = row.venues ?? [];
   if (!Array.isArray(venues) || venues.length > 20) fail('worm_invalid_data');
   return {
@@ -184,9 +184,9 @@ function normalizedMarket(row) {
     category: text(row.category, 128), logo: text(row.logo, 2000), lastTradePrice: text(row.last_trade_price, 64),
     outcomes: row.outcomes.map(o => ({ is_yes: o.is_yes, text: text(o.text, 1000) })),
     provider: config?.kind ?? null, providerRole: 'default_backend',
-    resolutionAt: resolution == null ? null : new Date(resolution * 1000).toISOString(),
+    resolutionAt,
     // Resolution date is preserved, never presented as kickoff or a guaranteed withdrawal time.
-    resolutionTimestamp: resolution ?? null,
+    resolutionTimestamp: resolutionAt ? row.resolution_date : null,
     marginEnabled: row.margin_enabled === true, config, fees: feeFields(config, row),
     venues: venues.map(v => {
       if (!object(v)) fail('worm_invalid_data');
@@ -210,22 +210,35 @@ async function get(path, query, fetchImpl, options) {
   return { data: envelope.data, meta: envelope.meta ?? {} };
 }
 
-export async function getWormMarkets({ fetchImpl = globalThis.fetch, ...input } = {}) {
+function catalogResolutionCutoff(resolutionAfter, observedTime) {
+  // Keep the search filter stable within a cache interval, even on an older catalog link.
+  // Check exact market dates against the current time below.
+  return Math.max(resolutionAfter ?? 0, Math.floor(observedTime / 300_000) * 300);
+}
+
+function searchSummary(hit, type) {
+  if (!object(hit) || hit.result_type !== type || !object(hit.summary)) fail('worm_invalid_data');
+  return hit.summary;
+}
+
+function futureResolution(row, observedTime) {
+  return secondsDate(row?.resolution_date) != null && row.resolution_date * 1000 > observedTime;
+}
+
+export async function getWormMarkets({ fetchImpl = globalThis.fetch, now = Date.now, ...input } = {}) {
   const { limit, cursor, category, q, sort, sport, league, tag, resolutionAfter } = wormCatalogParameters(input);
+  const observedTime = now();
   const sportsFilters = { ...(sport ? { sport } : {}), ...(league ? { league } : {}) };
   const query = { state: 'open', limit, ...(cursor ? { cursor } : {}), ...(category ? { category } : {}),
     ...sportsFilters, ...(sort ? { sort } : {}), ...(q ? { q } : {}),
-    ...(tag ? { tag, mode: 'keyword', result_type: 'event' } : q ? { result_type: 'market' } : {}),
-    ...(resolutionAfter != null ? { resolution_time_gt: resolutionAfter } : {}) };
+    ...(tag ? { tag } : {}), mode: 'keyword', result_type: tag ? 'event' : 'market',
+    resolution_time_gt: catalogResolutionCutoff(resolutionAfter, observedTime) };
   // Keep the provider cursor with the filters and sort that produced it.
-  const { data, meta } = await get(q || tag ? '/search/' : '/markets/', query, fetchImpl,
-    tag ? { maxBytes: EVENT_RESPONSE_BYTES } : undefined);
+  const { data, meta } = await get('/search/', query, fetchImpl, { maxBytes: EVENT_RESPONSE_BYTES });
   if (!Array.isArray(data) || data.length > limit) fail('worm_invalid_data');
-  const rows = q && !tag ? data.map(hit => {
-    if (!object(hit) || hit.result_type !== 'market' || !object(hit.summary)) fail('worm_invalid_data');
-    return hit.summary;
-  }) : data;
-  const markets = tag ? rows.flatMap(hit => taggedEventMarkets(hit, category)) : rows.filter(row => row?.state === 'open').map(row => {
+  const rows = data.map(hit => searchSummary(hit, query.result_type));
+  const markets = tag ? rows.flatMap(event => catalogEventMarkets(event, category, observedTime))
+    : rows.filter(row => row.state === 'open' && futureResolution(row, observedTime)).map(row => {
     const market = normalizedMarket(row);
     // A scoped request supplies sport and league membership when the
     // public market summary omits those fields.
@@ -237,7 +250,7 @@ export async function getWormMarkets({ fetchImpl = globalThis.fetch, ...input } 
   });
   assertUniqueMarketIds(markets);
   const nextCursor = cursorToken(meta.next_cursor, 'worm_invalid_data');
-  return { source: 'worm', readOnly: true, observedAt: new Date().toISOString(),
+  return { source: 'worm', readOnly: true, observedAt: new Date(observedTime).toISOString(),
     markets, nextCursor, hasMore: nextCursor != null, pageSize: limit,
     filters: { category, q, ...sportsFilters, ...(tag ? { tag } : {}) }, sort, detailRequired: true };
 }
@@ -284,52 +297,51 @@ function openEventMarkets(event, category, limit) {
   return eventMarkets(parent, open.slice(0, limit));
 }
 
-function taggedEventMarkets(hit, category) {
-  if (!object(hit) || hit.result_type !== 'event') fail('worm_invalid_data');
-  const event = hit.summary;
-  const parent = eventParent(event);
+function catalogEventMarkets(event, category, observedTime) {
   if (event.category !== category) return [];
-  // Search results carry only compact child fields. Event detail supplies full rules.
-  const samples = event.markets.filter(row => row?.state === 'open').slice(0, 2);
+  const parent = eventParent(event);
   const series = event.live?.kind === 'crypto_series' ? event.live.market_spec : null;
   const endAt = secondsDate(series?.schedule?.expires_at);
-  return eventMarkets(parent, samples.map(row => ({ ...row, category, created: event.created })))
-    .map(market => ({ ...market, ...(endAt ? { endAt } : {}), ...(series?.condition?.period === 'm5' ? { crypto5min: true } : {}) }));
+  if (endAt && Date.parse(endAt) <= observedTime) return [];
+  // Keyword search verifies the group is upcoming. Its compact children normally omit their individual dates.
+  const samples = event.markets.filter(row => row?.state === 'open' && (row.category == null || row.category === category)
+    && (row.resolution_date == null || futureResolution(row, observedTime))).slice(0, 2);
+  return eventMarkets(parent, samples.map(row => ({ ...row, category, created: row.created ?? event.created,
+    ...(category === 'weather' ? { description: row.description ?? parent.description } : {}) })))
+    .map(market => ({ ...market, upcomingEvent: true, ...(endAt ? { endAt } : {}),
+      ...(series?.condition?.period === 'm5' ? { crypto5min: true } : {}) }));
 }
 
 function assertUniqueMarketIds(markets) {
   if (new Set(markets.map(market => market.id)).size !== markets.length) fail('worm_invalid_data');
 }
 
-async function getWormEventSamples(category, { limit = 100, cursor = null, sort = 'ending_soon',
-  sport = null, league = null, fetchImpl = globalThis.fetch } = {}) {
-  const parameters = wormCatalogParameters({ limit, cursor, category, sort: sort ?? 'ending_soon', sport, league });
-  const { data, meta } = await get('/events/', {
-    state: 'open', category: parameters.category, limit: parameters.limit, sort: parameters.sort,
+export async function getWormWeatherEvents({ limit = 100, cursor = null, resolutionAfter = null,
+  now = Date.now, fetchImpl = globalThis.fetch } = {}) {
+  const parameters = wormCatalogParameters({ limit, cursor, category: 'weather', resolutionAfter });
+  const observedTime = now();
+  // The event index includes daily weather series missing from Worm's market index.
+  const { data, meta } = await get('/search/', {
+    state: 'open', category: 'weather', limit, sort: 'ending_soon',
     ...(parameters.cursor ? { cursor: parameters.cursor } : {}),
-    ...(sport ? { sport } : {}), ...(league ? { league } : {}),
+    mode: 'keyword', result_type: 'event', resolution_time_gt: catalogResolutionCutoff(resolutionAfter, observedTime),
   }, fetchImpl, { maxBytes: EVENT_RESPONSE_BYTES });
   if (!Array.isArray(data) || data.length > limit) fail('worm_invalid_data');
-  // The event catalog supplies only short samples of each event's contracts.
-  const markets = data.flatMap(event => openEventMarkets(event, category, 2));
-  if (category === 'sports') {
-    for (const market of markets) {
-      market.sport ??= sport;
-      market.league ??= league;
-    }
-  }
+  const markets = data.flatMap(hit => catalogEventMarkets(searchSummary(hit, 'event'), 'weather', observedTime));
   assertUniqueMarketIds(markets);
   const nextCursor = cursorToken(meta.next_cursor, 'worm_invalid_data');
-  return { source: 'worm', readOnly: true, observedAt: new Date().toISOString(),
+  return { source: 'worm', readOnly: true, observedAt: new Date(observedTime).toISOString(),
     markets, nextCursor, hasMore: nextCursor != null, pageSize: limit };
 }
 
-export function getWormWeatherEvents({ limit, cursor, fetchImpl } = {}) {
-  return getWormEventSamples('weather', { limit, cursor, fetchImpl });
-}
-
-export function getWormSportsEvents(input) {
-  return getWormEventSamples('sports', input);
+export async function getWormSportsEvents({ sport, league, sort, limit = 100, ...input } = {}) {
+  // A future group index entry can still include open contracts whose exact resolution date has passed.
+  const { source, readOnly, observedAt, markets, nextCursor, hasMore, pageSize } = await getWormMarkets({
+    ...input, category: 'sports', sport, league, sort: sort ?? 'ending_soon', limit,
+  });
+  return { source, readOnly, observedAt, nextCursor, hasMore, pageSize, markets: markets.filter(market =>
+    market.category === 'sports' && market.sport === sport && (!league || market.league === league)
+    && EVENT_ID.test(market.eventId ?? '')) };
 }
 
 async function readWormEvent({ eventId, fetchImpl = globalThis.fetch } = {}) {
@@ -352,8 +364,9 @@ function fixtureOutcomePrice(value) {
 }
 
 function fixtureOutcomes(event, parent) {
-  const sport = catalogMetadata(event).sport;
-  if (event.category !== 'sports' || (sport && sport !== 'soccer')) return [];
+  const sport = catalogMetadata(event).sport ?? event.live?.sports_event?.sport?.slug;
+  // The event detail often omits sport. Use known Worm soccer league assets only when taxonomy is absent.
+  if (event.category !== 'sports' || (sport ? sport !== 'soccer' : !SOCCER_EVENT_LOGOS.test(parent.logo ?? ''))) return [];
   const names = parent.title?.split(/\s+v(?:s)?\.?\s+/iu).map(fixtureName);
   if (names?.length !== 2 || names.some(name => !name) || names[0] === names[1]) return [];
   const [home, away] = names;

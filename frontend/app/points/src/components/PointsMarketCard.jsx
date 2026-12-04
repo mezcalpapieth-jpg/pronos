@@ -263,7 +263,7 @@ export default function PointsMarketCard({ market, userPosition, returnState }) 
   const wormPercent = isWorm ? new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 2 }) : null;
   const lastTrade = isWorm && market.lastTradePrice != null ? wormPercent.format(Number(market.lastTradePrice)) : null;
   const wormDate = isWorm ? wormCardDateLabel(market, lang) : null;
-  const hasOutcomePrices = !isWorm || prices.some(price => price != null);
+  const hasOutcomePrices = !isWorm;
 
   function navigateToTeam(e, team) {
     if (!team) return;
@@ -314,9 +314,9 @@ export default function PointsMarketCard({ market, userPosition, returnState }) 
       data-market-source={isWorm ? 'worm' : undefined}
       ref={cardRef}
       onClick={navigateToCardTarget}
-      role="button"
-      tabIndex={0}
-      onKeyDown={(e) => {
+      role={isWorm ? undefined : 'button'}
+      tabIndex={isWorm ? undefined : 0}
+      onKeyDown={isWorm ? undefined : (e) => {
         if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
         e.preventDefault();
         navigateToCardTarget();
@@ -489,8 +489,9 @@ export default function PointsMarketCard({ market, userPosition, returnState }) 
         </div>
       )}
 
-      {isWorm && market.status === 'active' && (
-        <WormCardBook marketId={market.id} cardRef={cardRef} lang={lang} outcomeLabel={market.yesOutcome} />
+      {isWorm && (
+        <WormCardBook marketId={market.id} cardRef={cardRef} lang={lang} market={market} live={market.status === 'active'}
+          returnState={{ from: location.pathname + location.search, returnState }} linkOutcomes />
       )}
       <div className="mock-card-footer">
         {isWorm ? (
@@ -498,7 +499,11 @@ export default function PointsMarketCard({ market, userPosition, returnState }) 
             <span className="mock-card-vol">
               {lastTrade != null && <>{lang === 'en' ? 'Last traded' : 'Último precio'} <span className="points-ui-number">{lastTrade}</span></>}
             </span>
-            <span className="mock-card-deadline">{wormDate ?? (lang === 'en' ? 'View market' : 'Ver mercado')} →</span>
+            <Link className="worm-event-card-link" to={marketDetailPath}
+              aria-label={`${lang === 'en' ? 'View market' : 'Ver mercado'} · ${marketTitle}`}
+              state={{ from: location.pathname + location.search, returnState }} onClick={event => event.stopPropagation()}>
+              <span className="mock-card-deadline">{wormDate ?? (lang === 'en' ? 'View market' : 'Ver mercado')} →</span>
+            </Link>
           </>
         ) : (
           <>

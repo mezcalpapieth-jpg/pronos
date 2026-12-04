@@ -41,7 +41,7 @@ function WeatherContract({ market, lang, returnState }) {
       <Link ref={ref} to={wormMarketPath(market.id)} state={returnState}>
         <div className="worm-weather-contract-title">
           <span>{market.contractTitle}</span>
-          <WormCardBook marketId={market.id} cardRef={ref} lang={lang} outcomeLabel={market.yesOutcome} />
+          <WormCardBook marketId={market.id} cardRef={ref} lang={lang} market={market} live={market.state === 'open'} />
         </div>
         <span className="worm-weather-row-arrow" aria-hidden="true">→</span>
       </Link>

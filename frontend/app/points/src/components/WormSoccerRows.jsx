@@ -5,6 +5,7 @@ import { teamProfilePath } from '@app/lib/teamProfiles.js';
 import { wormMarketPath } from '@app/lib/wormRoutes.js';
 import { wormClient } from '../lib/useWormCatalog.js';
 import { wormSoccerCrest, wormSoccerMatchRows, wormSoccerTeamProfile } from '../lib/wormSoccerMatch.js';
+import { wormOutcomePath, wormTeamMatch, wormTeamScope } from '../lib/wormOutcomePreview.js';
 import './WormSoccerRows.css';
 
 let directoryCache;
@@ -22,7 +23,8 @@ function loadDirectoryLogos() {
   return directoryRequest;
 }
 
-function useDirectoryLogos(enabled) {
+export function useWormTeamDirectory(teams) {
+  const enabled = teams.some(team => team?.espnLeaguePath && !team.logoUrl);
   const [logos, setLogos] = useState(directoryCache);
   useEffect(() => {
     if (!enabled || logos) return undefined;
@@ -46,16 +48,17 @@ function SoccerCrest({ logo, label }) {
 
 function useSoccerTeamCrests(rows, league, eventLogo) {
   const teams = rows.map(row => wormSoccerTeamProfile(row, league));
-  const logos = useDirectoryLogos(teams.some(team => team?.espnLeaguePath && !team.logoUrl));
+  const logos = useWormTeamDirectory(teams);
   return rows.map((row, index) => {
     const team = teams[index];
     return { row, team, logo: wormSoccerCrest(row, team, logos, eventLogo) };
   });
 }
 
-function SoccerTeamLink({ team, logo, lang, withName = false }) {
+export function WormTeamCrestLink({ team, logo, lang, withName = false }) {
   return (
     <Link className={`worm-soccer-team-link${withName ? ' worm-soccer-team-link-named' : ''}`} to={teamProfilePath(team)}
+      onClick={event => event.stopPropagation()}
       aria-label={lang === 'en' ? `Team profile · ${team.name}` : `Perfil del equipo · ${team.name}`}>
       <SoccerCrest key={logo} logo={logo} label={team.name} />
       {withName && <span>{team.name}</span>}
@@ -63,10 +66,14 @@ function SoccerTeamLink({ team, logo, lang, withName = false }) {
   );
 }
 
-export function WormSoccerMarketTeams({ eventId, lang }) {
+export function WormMarketTeams({ market, eventId, lang }) {
+  const direct = wormTeamMatch(market);
+  const { sport } = wormTeamScope(market);
+  const needsSoccerFallback = direct.length === 0 && (!sport || sport === 'soccer');
+  const directory = useWormTeamDirectory(direct);
   const [detail, setDetail] = useState(null);
   useEffect(() => {
-    if (!eventId) return undefined;
+    if (!eventId || !needsSoccerFallback) return undefined;
     const controller = new AbortController();
     wormClient.soccerCard(eventId, { signal: controller.signal }).then(card => {
       if (!controller.signal.aborted) setDetail(card);
@@ -74,16 +81,18 @@ export function WormSoccerMarketTeams({ eventId, lang }) {
       // The child market's book, chart, and rules load independently.
     });
     return () => controller.abort();
-  }, [eventId]);
+  }, [eventId, needsSoccerFallback]);
   const fixture = detail?.eventId === eventId ? detail : null;
   const rows = wormSoccerMatchRows(fixture?.outcomes).filter(row => row.role !== 'draw');
-  const teams = useSoccerTeamCrests(rows, fixture?.league, fixture?.logo).filter(({ team, logo }) => team || logo);
+  const backup = useSoccerTeamCrests(rows, fixture?.league, fixture?.logo).filter(({ team, logo }) => team || logo);
+  const teams = direct.length > 0 ? direct.map(team => ({ team, row: { marketId: team.slug },
+    logo: team.logoUrl || directory[`${team.sport}:${team.slug}`] })) : backup;
   if (!teams.length) return null;
   return (
     <ul className="worm-soccer-market-teams" aria-label={lang === 'en' ? 'Match teams' : 'Equipos del partido'}>
       {teams.map(({ row, team, logo }) => (
         <li key={row.marketId}>
-          {team ? <SoccerTeamLink team={team} logo={logo} lang={lang} withName /> : (
+          {team ? <WormTeamCrestLink team={team} logo={logo} lang={lang} withName /> : (
             <span className="worm-soccer-team-link worm-soccer-team-link-named">
               <SoccerCrest key={logo} logo={logo} /> <span>{row.title}</span>
             </span>
@@ -107,16 +116,18 @@ export default function WormSoccerRows({ rows, lang, league, eventLogo, returnSt
           const title = row.role === 'draw' ? (en ? 'Draw' : 'Empate') : team?.name || row.title;
           return (
             <li key={row.marketId} className="worm-soccer-row-layout" data-worm-event-market={row.marketId} data-match-outcome={row.role}>
-              {team ? <SoccerTeamLink team={team} logo={logo} lang={lang} /> : <SoccerCrest key={logo} logo={logo} />}
-              <Link className="points-card-outcome worm-soccer-match-row" to={wormMarketPath(row.marketId)} state={returnState}>
-                <span className="points-card-outcome-label">{title}</span>
-                <span className="points-card-odds points-ui-number is-yes" data-outcome="yes">
+              {team ? <WormTeamCrestLink team={team} logo={logo} lang={lang} /> : <SoccerCrest key={logo} logo={logo} />}
+              <div className="points-card-outcome worm-soccer-match-row">
+                <Link className="points-card-outcome-label" to={wormMarketPath(row.marketId)} state={returnState}>{title}</Link>
+                <Link className="points-card-odds points-ui-number is-yes" data-outcome="yes"
+                  to={wormOutcomePath(row.marketId, 'yes')} state={returnState}>
                   <span>{en ? 'Yes' : 'Sí'}</span><span>{formatPrice(row.yesPrice)}</span>
-                </span>
-                <span className="points-card-odds points-ui-number is-no" data-outcome="no">
+                </Link>
+                <Link className="points-card-odds points-ui-number is-no" data-outcome="no"
+                  to={wormOutcomePath(row.marketId, 'no')} state={returnState}>
                   <span>No</span><span>{formatPrice(row.noPrice)}</span>
-                </span>
-              </Link>
+                </Link>
+              </div>
             </li>
           );
         })}

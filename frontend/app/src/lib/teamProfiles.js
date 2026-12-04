@@ -1,12 +1,20 @@
-function normalizeKey(value) {
+import { ESPN_LEAGUE_TEAMS, ESPN_SOCCER_CUP_ROSTERS } from './espnTeamCatalog.js';
+
+export function normalizeTeamName(value) {
   return String(value || '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
+    .replace(/ø/g, 'o')
+    .replace(/ß/g, 'ss')
+    .replace(/æ/g, 'ae')
+    .replace(/ł/g, 'l')
     .replace(/&/g, ' and ')
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 }
+
+const normalizeKey = normalizeTeamName;
 
 function slugify(value) {
   return normalizeKey(value).replace(/\s+/g, '-');
@@ -159,7 +167,7 @@ const SOCCER_TEAMS = [
   ['hamburg', 'Hamburg', 'Bundesliga', 'Alemania', ['Hamburger SV', 'HSV']],
   ['heidenheim', 'Heidenheim', 'Bundesliga', 'Alemania', ['1. FC Heidenheim', 'FC Heidenheim']],
   ['hoffenheim', 'Hoffenheim', 'Bundesliga', 'Alemania', ['TSG Hoffenheim']],
-  ['koln', 'Köln', 'Bundesliga', 'Alemania', ['Koln', 'FC Köln', '1. FC Koln', '1. FC Köln']],
+  ['koln', 'Köln', 'Bundesliga', 'Alemania', ['Koln', 'FC Köln', '1. FC Koln', '1. FC Köln', 'FC Cologne']],
   ['mainz', 'Mainz', 'Bundesliga', 'Alemania', ['Mainz 05', '1. FSV Mainz 05']],
   ['rb-leipzig', 'RB Leipzig', 'Bundesliga', 'Alemania', ['Leipzig', 'RasenBallsport Leipzig']],
   ['st-pauli', 'St. Pauli', 'Bundesliga', 'Alemania', ['FC St. Pauli', 'St Pauli']],
@@ -601,7 +609,7 @@ const TEAM_HOME_LOCATIONS = {
   'washington-commanders': us('District of Columbia', 'Washington'),
 };
 
-export const TEAM_PROFILES = [
+const LEGACY_PROFILES = [
   ...SOCCER_TEAMS,
   ...NBA_TEAMS,
   ...MLB_TEAMS,
@@ -613,39 +621,179 @@ export const TEAM_PROFILES = [
   homeLocation: TEAM_HOME_LOCATIONS[team.slug] || null,
 }));
 
-export function marketSportToTeamSport(sport) {
+function leagueSlug(value) {
+  return String(value || '').split('/').pop();
+}
+
+const CUP_KEYS = new Map(ESPN_SOCCER_CUP_ROSTERS.flatMap(cup => [
+  [normalizeKey(cup.slug), cup.slug],
+  [normalizeKey(leagueSlug(cup.path)), cup.slug],
+  [normalizeKey(cup.name), cup.slug],
+]));
+
+const CUP_MEMBERSHIPS = new Map();
+for (const cup of ESPN_SOCCER_CUP_ROSTERS) {
+  for (const id of cup.teamIds) {
+    const competitions = CUP_MEMBERSHIPS.get(id) || [];
+    CUP_MEMBERSHIPS.set(id, [...competitions, cup.slug]);
+  }
+}
+
+function catalogTeams() {
+  const profiles = new Map();
+  const groups = [...ESPN_LEAGUE_TEAMS, ...ESPN_SOCCER_CUP_ROSTERS.map(cup => ({
+    ...cup,
+    sport: 'soccer',
+    league: cup.name,
+  }))];
+  for (const group of groups) {
+    for (const [id, name, logo, ...aliases] of group.rows) {
+      const key = `${group.sport}:${id}`;
+      if (profiles.has(key)) continue;
+      profiles.set(key, {
+        name,
+        sport: group.sport,
+        league: group.league,
+        country: group.country || null,
+        aliases,
+        espnTeamId: id,
+        espnLeaguePath: group.path,
+        espnCatalog: true,
+        logoUrl: logo && `https://a.espncdn.com/i/teamlogos/${logo}`,
+        competitions: group.sport === 'soccer' ? CUP_MEMBERSHIPS.get(id) || [] : [],
+      });
+    }
+  }
+  return profiles;
+}
+
+function scoreCatalogMatch(profile, candidate) {
+  if (candidate.sport !== profile.sport || !profile.espnLeaguePath) return 0;
+  if (profile.sport !== 'soccer' && candidate.espnLeaguePath !== profile.espnLeaguePath) return 0;
+  if (candidate.country && profile.country && candidate.country !== profile.country) return 0;
+  const names = [profile.name, profile.slug, ...profile.aliases].map(normalizeKey);
+  const candidateName = normalizeKey(candidate.name);
+  const candidateAliases = candidate.aliases.map(normalizeKey);
+  const idMatches = String(profile.espnTeamId) === candidate.espnTeamId;
+  const leagueMatches = profile.espnLeaguePath === candidate.espnLeaguePath;
+  if (candidateName === names[0]) return 10 + Number(idMatches) + Number(leagueMatches);
+  if (names.includes(candidateName)) return 7 + Number(idMatches) + Number(leagueMatches);
+  if (candidateAliases.includes(names[0])) return 5 + Number(idMatches) + Number(leagueMatches);
+  if (idMatches && (leagueMatches || names.some(name => candidateAliases.includes(name)))) return 4;
+  return 0;
+}
+
+function mergeCatalogProfiles() {
+  const remaining = catalogTeams();
+  const catalogPaths = new Set(ESPN_LEAGUE_TEAMS.map(group => group.path));
+  const profiles = LEGACY_PROFILES.map(profile => {
+    let bestScore = 0;
+    let key = null;
+    for (const [candidateKey, candidate] of remaining) {
+      const score = scoreCatalogMatch(profile, candidate);
+      if (score > bestScore) {
+        key = candidateKey;
+        bestScore = score;
+      } else if (score > 0 && score === bestScore) {
+        key = null;
+      }
+    }
+    if (!key) return profile.sport === 'soccer'
+      ? { ...profile, competitions: [], catalogArchived: catalogPaths.has(profile.espnLeaguePath) }
+      : profile;
+    const candidate = remaining.get(key);
+    remaining.delete(key);
+    return {
+      ...profile,
+      ...candidate,
+      slug: profile.slug,
+      name: profile.name,
+      country: candidate.country || profile.country,
+      logoUrl: candidate.logoUrl || profile.logoUrl,
+      aliases: [...new Set([...profile.aliases, candidate.name, ...candidate.aliases])],
+    };
+  });
+  const paths = new Set(profiles.map(team => `${team.sport}:${team.slug}`));
+  for (const team of remaining.values()) {
+    const baseSlug = slugify(team.name);
+    const duplicate = paths.has(`${team.sport}:${baseSlug}`);
+    const slug = duplicate ? `${baseSlug}-${team.espnTeamId}` : baseSlug;
+    paths.add(`${team.sport}:${slug}`);
+    profiles.push({ ...team, slug, homeLocation: null });
+  }
+  return profiles;
+}
+
+export const TEAM_PROFILES = mergeCatalogProfiles();
+
+const LEGACY_PATHS = new Set(LEGACY_PROFILES.map(team => `${team.sport}:${team.slug}`));
+const PROFILES_BY_PATH = new Map(TEAM_PROFILES.map(team => [`${team.sport}:${team.slug}`, team]));
+const PROFILES_BY_NAME = new Map();
+for (const team of TEAM_PROFILES) {
+  const names = new Set([team.name, team.slug, ...team.aliases].map(normalizeKey));
+  if (['nhl', 'basketball', 'nfl', 'baseball'].includes(team.sport) && team.name.startsWith('New York ')) {
+    names.add(normalizeKey(team.name.replace('New York ', 'NY ')));
+  }
+  for (const name of names) {
+    const key = `${team.sport}:${name}`;
+    const teams = PROFILES_BY_NAME.get(key) || [];
+    teams.push(team);
+    PROFILES_BY_NAME.set(key, teams);
+  }
+}
+
+const SPORT_KEYS = new Map(Object.entries({
+  nba: 'basketball',
+  mlb: 'baseball', lmb: 'baseball', lmp: 'baseball',
+  futbol: 'soccer', 'football soccer': 'soccer',
+  football: 'nfl', 'american football': 'nfl', hockey: 'nhl', 'ice hockey': 'nhl',
+  'college football': 'ncaaf', 'ncaa football': 'ncaaf',
+  'mens college basketball': 'ncaab', 'ncaam': 'ncaab', 'ncaa basketball': 'ncaab',
+  'womens college basketball': 'ncaaw', 'ncaa womens basketball': 'ncaaw',
+}));
+const LEAGUE_SPORTS = {
+  football: ['nfl', 'ncaaf'],
+  'american football': ['nfl', 'ncaaf'],
+  nfl: ['nfl', 'ncaaf'],
+  basketball: ['basketball', 'ncaab', 'ncaaw', 'wnba'],
+};
+
+export function marketSportToTeamSport(sport, league) {
   const key = normalizeKey(sport);
-  if (key === 'nba') return 'basketball';
-  if (key === 'mlb' || key === 'lmb' || key === 'lmp') return 'baseball';
-  if (key === 'soccer' || key === 'futbol' || key === 'football soccer') return 'soccer';
-  if (key === 'nfl' || key === 'football') return 'nfl';
-  if (key === 'baseball' || key === 'basketball') return key;
-  return key || null;
+  const leagueKey = normalizeKey(leagueSlug(league));
+  const leagueSport = SPORT_KEYS.get(leagueKey) || leagueKey;
+  if (LEAGUE_SPORTS[key]?.includes(leagueSport)) return leagueSport;
+  return SPORT_KEYS.get(key) || key || null;
 }
 
 export function findTeamProfile(sport, teamSlug) {
-  const profileSport = marketSportToTeamSport(sport);
-  const slug = slugify(teamSlug);
-  return TEAM_PROFILES.find(team => (
-    team.sport === profileSport && team.slug === slug
-  )) || null;
+  return PROFILES_BY_PATH.get(`${marketSportToTeamSport(sport)}:${slugify(teamSlug)}`) || null;
 }
 
-export function findTeamByName(sport, label) {
+function teamInLeague(team, league) {
+  const leagueKey = normalizeKey(leagueSlug(league));
+  const key = leagueKey === 'sui' ? 'sui 1' : leagueKey === 'rou1' ? 'rou 1' : leagueKey;
+  if (!key) return false;
+  const cup = CUP_KEYS.get(key);
+  if (cup) return team.competitions?.includes(cup);
+  return key === normalizeKey(team.league) || key === normalizeKey(leagueSlug(team.espnLeaguePath));
+}
+
+export function findTeamByName(sport, label, league) {
   const sportKey = normalizeKey(sport);
-  const profileSport = marketSportToTeamSport(sport);
-  if (!profileSport || !label) return null;
-  const key = normalizeKey(label);
-  const requestedLeague = sportKey === 'lmb' || sportKey === 'lmp' || sportKey === 'mlb'
-    ? sportKey
-    : null;
-  const matches = (team) => {
-    if (team.sport !== profileSport) return false;
-    if (requestedLeague && normalizeKey(team.league) !== requestedLeague) return false;
-    const names = [team.name, team.slug, ...(team.aliases || [])];
-    return names.some(name => normalizeKey(name) === key);
-  };
-  return TEAM_PROFILES.find(matches) || null;
+  const profileSport = marketSportToTeamSport(sport, league);
+  const name = normalizeKey(label);
+  if (!profileSport || !name) return null;
+  const baseballLeague = ['lmb', 'lmp', 'mlb'].includes(sportKey) ? sportKey : null;
+  const matches = PROFILES_BY_NAME.get(`${profileSport}:${name}`) || [];
+  const scoped = matches.filter(team => teamInLeague(team, baseballLeague || league));
+  const candidates = scoped.length || baseballLeague ? scoped : matches;
+  if (candidates.length === 1) return candidates[0];
+  const exact = candidates.filter(team => normalizeKey(team.name) === name);
+  if (exact.length === 1) return exact[0];
+  // Preserve native routes for shared names such as Liverpool unless a league disambiguates.
+  const native = exact.filter(team => LEGACY_PATHS.has(`${team.sport}:${team.slug}`));
+  return native.length === 1 ? native[0] : null;
 }
 
 export function teamProfilePath(team) {

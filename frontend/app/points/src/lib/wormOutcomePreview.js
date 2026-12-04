@@ -1,0 +1,58 @@
+import { findTeamByName } from '../../../src/lib/teamProfiles.js';
+import { wormMarketPath } from '../../../src/lib/wormRoutes.js';
+
+const badgeScopes = new Map([
+  ['epl', ['soccer', 'eng.1']], ['laliga', ['soccer', 'esp.1']], ['serie-a', ['soccer', 'ita.1']],
+  ['bundesliga', ['soccer', 'ger.1']], ['ligue-1', ['soccer', 'fra.1']], ['liga-mx', ['soccer', 'mex.1']],
+  ['nba', ['basketball', 'nba']], ['nfl', ['football', 'nfl']], ['nhl', ['hockey', 'nhl']],
+  ['mlb', ['baseball', 'mlb']], ['ncaaf', ['football', 'college-football']], ['ncaam', ['basketball', 'mens-college-basketball']],
+]);
+const teamSports = ['soccer', 'basketball', 'nfl', 'baseball', 'hockey', 'ncaaf', 'ncaab'];
+
+export function wormTeamScope(market = {}) {
+  const badge = /^https:\/\/cdn\.worm\.wtf\/events\/logos\/sports\/([a-z0-9-]+)\.[a-z0-9]+$/i;
+  const code = badge.exec(market.eventLogo ?? market.logo)?.[1]?.toLowerCase();
+  const [sport, league] = badgeScopes.get(code) ?? [];
+  return { sport: market.sport || sport, league: market.league || league };
+}
+
+export function wormTeamMatch(market = {}) {
+  const matchTitle = market.eventTitle || market.title;
+  if (typeof matchTitle !== 'string') return [];
+  const names = matchTitle.replace(/\s+\([A-Za-z]{3,9}\s+\d{1,2},\s+\d{4}\)$/, '').split(/\s+v(?:s)?\.?\s+/iu);
+  if (names.length !== 2 || names.some(name => !name.trim())) return [];
+  const { sport, league } = wormTeamScope(market);
+  const candidateSports = sport ? [sport] : teamSports;
+  const matches = new Map();
+  for (const candidate of candidateSports) {
+    const teams = names.map(name => findTeamByName(candidate, name, league));
+    if (teams.every(Boolean) && teams[0].slug !== teams[1].slug) {
+      matches.set(teams.map(team => `${team.sport}/${team.slug}`).join(':'), teams);
+    }
+  }
+  return matches.size === 1 ? [...matches.values()][0] : [];
+}
+
+export function wormPrimaryTeamMarket(markets, eventTitle) {
+  const matchup = /\s+v(?:s)?\.?\s+/iu.test(eventTitle ?? '');
+  return markets.find(market => market.title === eventTitle)
+    ?? (matchup ? markets.find(market => /^match winner$/i.test(market.title)) : undefined);
+}
+
+export function wormOutcomeOptions(market = {}, lang = 'es') {
+  const options = market.outcomeOptions ?? market.outcomes;
+  const supplied = Array.isArray(options) ? options : [];
+  return [true, false].map(isYes => {
+    const side = isYes ? 'yes' : 'no';
+    const providerLabel = supplied.find(option => option?.is_yes === isYes)?.text;
+    const label = !providerLabel || /^(?:yes|sí|no)$/i.test(providerLabel)
+      ? (isYes ? (lang === 'en' ? 'Yes' : 'Sí') : 'No') : providerLabel;
+    const raw = isYes ? market.probabilityYes : market.probabilityNo;
+    const price = (typeof raw === 'number' || typeof raw === 'string' && /^\d+(?:\.\d+)?$/.test(raw)) ? Number(raw) : NaN;
+    return { side, label, reference: Number.isFinite(price) && price >= 0 && price <= 1 ? price : null };
+  });
+}
+
+export function wormOutcomePath(marketId, side) {
+  return `${wormMarketPath(marketId)}?outcome=${side === 'no' ? 'no' : 'yes'}`;
+}

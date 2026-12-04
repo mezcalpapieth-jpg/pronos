@@ -9,7 +9,7 @@ import { wormClient } from '../lib/useWormCatalog.js';
 import { localizeWormMarket, toWormPronosCard, WORM_CATEGORIES } from '../lib/wormDiscovery.js';
 import '@app/pages/WormPreviewPage.css';
 import './PointsExternalMarkets.css';
-import { WormSoccerMarketTeams } from '../components/WormSoccerRows.jsx';
+import { WormMarketTeams } from '../components/WormSoccerRows.jsx';
 import './PointsWormMarket.css';
 
 function outcomeLabel(market, outcome, lang) {
@@ -70,14 +70,14 @@ function MarketChart({ id, market, lang }) {
   );
 }
 
-function BookDepth({ books, market, lang }) {
+function BookDepth({ books, market, lang, initialOutcome }) {
   const en = lang === 'en';
-  const [outcome, setOutcome] = useState('yes');
+  const [outcome, setOutcome] = useState(initialOutcome || 'yes');
   const book = books[outcome]?.book;
   const levels = Math.max(book?.asks.length ?? 0, book?.bids.length ?? 0);
   const shares = new Intl.NumberFormat(en ? 'en-US' : 'es-MX', { maximumFractionDigits: 6 });
   return (
-    <details className="worm-depth">
+    <details className="worm-depth" open={initialOutcome ? true : undefined}>
       <summary>{en ? 'Market depth' : 'Profundidad del libro'}</summary>
       <div className="external-market-filters worm-history-ranges" role="group" aria-label={en ? 'Outcome' : 'Resultado'}>
         {['yes', 'no'].map(side => (
@@ -167,7 +167,7 @@ function SnapshotPanel({ id, market, lang }) {
   );
 }
 
-function OrderBook({ id, market, lang }) {
+function OrderBook({ id, market, lang, initialOutcome }) {
   const en = lang === 'en';
   const [refresh, setRefresh] = useState(0);
   const [books, setBooks] = useState({});
@@ -225,7 +225,7 @@ function OrderBook({ id, market, lang }) {
             {en ? 'Best prices shown by Worm. Snapshot only.' : 'Mejores precios visibles en Worm. Pueden cambiar.'}
             {observedAt && <> {en ? 'Fetched' : 'Consulta'} {time(observedAt, lang)}.</>}
           </p>}
-          {!loading && hasQuote && <BookDepth books={books} market={market} lang={lang} />}
+          {!loading && hasQuote && <BookDepth key={initialOutcome} books={books} market={market} lang={lang} initialOutcome={initialOutcome} />}
         </>
       )}
     </section>
@@ -236,6 +236,7 @@ function WormMarketDetail({ id, lang }) {
   const en = lang === 'en';
   const location = useLocation();
   const [params] = useSearchParams();
+  const selectedOutcome = ['yes', 'no'].includes(params.get('outcome')) ? params.get('outcome') : undefined;
   const previous = location.state?.from;
   const [market, setMarket] = useState(null);
   const [error, setError] = useState('');
@@ -280,7 +281,9 @@ function WormMarketDetail({ id, lang }) {
           <p className="external-original-title">
             {card.categoryLabel}{geo && ` · ${geo.approximate ? '≈ ' : ''}${geo.name}`}
           </p>
-          {parent && card.category === 'deportes' && <WormSoccerMarketTeams eventId={card.eventId} lang={lang} />}
+          {['deportes', 'esports'].includes(card.category) && (
+            <WormMarketTeams market={market} eventId={parent ? card.eventId : undefined} lang={lang} />
+          )}
           {parent && !backToEvent && <Link className="external-market-back worm-detail-parent" to={parent}>
             {en ? 'View all event markets' : 'Ver mercados del evento'} →
           </Link>}
@@ -289,7 +292,7 @@ function WormMarketDetail({ id, lang }) {
       {!error && (
         <div className="external-detail-grid worm-catalog-readouts">
           <MarketChart id={id} market={localized} lang={lang} />
-          <OrderBook id={id} market={localized} lang={lang} />
+          <OrderBook id={id} market={localized} lang={lang} initialOutcome={selectedOutcome} />
           {card && (
             <>
               {market.state === 'open' && <SnapshotPanel id={id} market={localized} lang={lang} />}

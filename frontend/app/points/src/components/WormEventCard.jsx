@@ -4,10 +4,11 @@ import { useLang, useT } from '@app/lib/i18n.js';
 import { wormEventPath } from '@app/lib/wormRoutes.js';
 import { wormClient } from '../lib/useWormCatalog.js';
 import { formatWormEventDate, wormEventSchedule } from '../lib/wormEvents.js';
+import { wormPrimaryTeamMarket, wormTeamMatch, wormTeamScope } from '../lib/wormOutcomePreview.js';
 import { wormSoccerMatchRows } from '../lib/wormSoccerMatch.js';
 import WormCardBook from './WormCardBook.jsx';
 import WormMarketArtwork from './WormMarketArtwork.jsx';
-import WormSoccerRows from './WormSoccerRows.jsx';
+import WormSoccerRows, { WormMarketTeams } from './WormSoccerRows.jsx';
 
 function useSoccerCard(eventId, cardRef, enabled) {
   const [detail, setDetail] = useState(null);
@@ -45,14 +46,17 @@ export default function WormEventCard({ market, leagueName }) {
   const en = lang === 'en';
   const t = useT();
   const cardRef = useRef(null);
-  const [bookSample, secondSample] = market.contracts;
-  const soccer = market.sport === 'soccer';
+  const [bookSample] = market.contracts;
+  const { sport } = wormTeamScope(bookSample);
+  const soccer = sport === 'soccer';
   const detail = useSoccerCard(market.wormEventId, cardRef, soccer);
   const primaryRows = wormSoccerMatchRows(detail?.card?.outcomes);
   const eventPath = wormEventPath(market.wormEventId);
   const eventState = { from: location.pathname + location.search };
   const childState = { from: eventPath, returnState: eventState };
   const { startAt, startAtSource, endAt } = wormEventSchedule(market.contracts);
+  const nextResolution = market.contracts.map(contract => contract.resolutionAt)
+    .filter(value => Number.isFinite(Date.parse(value))).sort((a, b) => Date.parse(a) - Date.parse(b))[0];
   const startLabel = startAtSource === 'original_schedule' ? (en ? 'Original start' : 'Inicio original')
     : (en ? 'Scheduled start' : 'Inicio previsto');
   const label = market.displayTitle;
@@ -66,25 +70,30 @@ export default function WormEventCard({ market, leagueName }) {
             {startLabel} · <time dateTime={startAt}>{formatWormEventDate(startAt, lang)}</time> CDMX
           </p>
         )}
-        {endAt && (
+        {(endAt || nextResolution) && (
           <p className="points-card-subtitle">
-            {en ? 'Next close' : 'Próximo cierre'} · <time dateTime={endAt}>{formatWormEventDate(endAt, lang)}</time> CDMX
+            {endAt ? (en ? 'Next close' : 'Próximo cierre') : (en ? 'Expected resolution' : 'Resolución prevista')}
+            {' · '}<time dateTime={endAt || nextResolution}>{formatWormEventDate(endAt || nextResolution, lang)}</time> CDMX
           </p>
         )}
       </div>
     </div>
   );
-  const Card = soccer ? 'article' : Link;
+  const sports = market.category === 'deportes' || market.category === 'esports';
+  const matchWinner = sports && wormPrimaryTeamMarket(market.contracts, bookSample.eventTitle);
+  const previews = matchWinner ? [matchWinner] : market.contracts.slice(0, 2);
+  const winnerNamesAppearInRows = matchWinner && wormTeamMatch(matchWinner).length === 2
+    && matchWinner.outcomeOptions?.length === 2
+    && matchWinner.outcomeOptions.every(option => option?.text && !/^(?:yes|no|sí)$/i.test(option.text));
   const footer = <span className="mock-card-deadline">{en ? 'View markets' : 'Ver mercados'} →</span>;
 
   return (
-    <Card
+    <article
       ref={cardRef}
       className="mock-card points-market-card points-ui-card"
       data-market-source="worm"
       data-worm-event={market.wormEventId}
       style={{ color: 'inherit', textDecoration: 'none' }}
-      {...(soccer ? {} : { to: eventPath, state: eventState })}
     >
       <div className="mock-card-header">
         <div className="points-card-badges">
@@ -92,29 +101,25 @@ export default function WormEventCard({ market, leagueName }) {
         </div>
       </div>
       <div className="mock-card-body">
-        {soccer ? <Link className="worm-event-card-link" to={eventPath} state={eventState}>{title}</Link> : title}
+        <Link className="worm-event-card-link" to={eventPath} state={eventState}>{title}</Link>
+        {sports && !soccer && !winnerNamesAppearInRows && (
+          <WormMarketTeams market={bookSample} lang={lang} />
+        )}
         {primaryRows.length > 0 && (
           <WormSoccerRows rows={primaryRows} lang={lang} league={detail.card.league || bookSample.league}
             eventLogo={detail.card.logo || bookSample.logo} returnState={childState} />
         )}
-        {soccer && detail && primaryRows.length === 0 && (
-          <p className="worm-soccer-odds-caption">
-            {en ? 'Match result odds are unavailable. Open the event to see its markets.'
-              : 'No hay probabilidades del resultado. Abre el evento para ver sus mercados.'}
-          </p>
-        )}
+        {primaryRows.length === 0 && previews.map(contract => (
+          <WormCardBook key={contract.id} marketId={contract.id} cardRef={cardRef} lang={lang} market={contract}
+            live={contract.state === 'open'} label={contract === matchWinner ? undefined : contract.contractTitle}
+            returnState={childState} linkOutcomes />
+        ))}
       </div>
-      <WormCardBook
-        marketId={primaryRows[0]?.marketId || bookSample.id}
-        cardRef={cardRef}
-        lang={lang}
-        label={primaryRows[0]?.title || bookSample.contractTitle}
-        outcomeLabel={primaryRows.length > 0 ? (en ? 'Yes' : 'Sí') : bookSample.yesOutcome}
-      />
-      {!soccer && secondSample && <span className="points-worm-event-option">{secondSample.contractTitle}</span>}
+      {primaryRows.length > 0 && <WormCardBook marketId={primaryRows[0].marketId} cardRef={cardRef} lang={lang}
+        live={primaryRows[0].state === 'open'} label={primaryRows[0].title} returnState={childState} linkOutcomes />}
       <div className="mock-card-footer">
-        {soccer ? <Link className="worm-event-card-link" to={eventPath} state={eventState} aria-label={`${en ? 'View markets' : 'Ver mercados'} · ${label}`}>{footer}</Link> : footer}
+        <Link className="worm-event-card-link" to={eventPath} state={eventState} aria-label={`${en ? 'View markets' : 'Ver mercados'} · ${label}`}>{footer}</Link>
       </div>
-    </Card>
+    </article>
   );
 }

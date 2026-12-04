@@ -76,3 +76,45 @@ test('team schedule normalizes ESPN event logos and object scores', () => {
   assert.equal(row.statusCompleted, true);
   assert.equal(row.finalScore, '2-1');
 });
+
+
+test('one current-season soccer schedule yields only confirmed competitive cup participation', async () => {
+  const originalFetch = global.fetch;
+  const makeEvent = (id, league, date, { year = 2026, teamId = '359', cancelled = false } = {}) => ({
+    id,
+    date,
+    league,
+    season: { year, displayName: `${year}-27 ${league.name}` },
+    competitions: [{
+      competitors: [{ homeAway: 'home', team: { id: teamId, displayName: 'Arsenal' } }],
+      status: { type: { completed: true, name: cancelled ? 'STATUS_CANCELED' : 'STATUS_FINAL' } },
+    }],
+  });
+  const champions = { name: 'UEFA Champions League', slug: 'uefa.champions', isTournament: true };
+  const carabao = { name: 'English Carabao Cup', slug: 'eng.league_cup', isTournament: true };
+  const domestic = { name: 'English Premier League', slug: 'eng.1', isTournament: false };
+  const data = { season: { year: 2026 }, events: [
+    makeEvent('later', champions, '2026-10-12T19:00Z'),
+    makeEvent('first', champions, '2026-09-10T18:00Z'),
+    makeEvent('prior-season', carabao, '2025-11-18T18:00Z', { year: 2025 }),
+    makeEvent('wrong-team', carabao, '2026-09-08T18:00Z', { teamId: '4' }),
+    makeEvent('canceled', carabao, '2026-11-18T18:00Z', { cancelled: true }),
+    makeEvent('domestic', domestic, '2026-11-01T18:00Z'),
+  ] };
+  global.fetch = async (url) => {
+    assert.match(String(url), /\/soccer\/eng\.1\/teams\/359\/schedule\?league=all$/);
+    return { ok: true, json: async () => data };
+  };
+  try {
+    const result = await _internal.fetchEspnSchedule({
+      sport: 'soccer', league: 'Premier League', espnTeamId: '359', espnLeaguePath: 'soccer/eng.1', logoUrl: 'logo.png',
+    });
+    assert.deepEqual(result.schedule.map(event => event.sourceEventId), ['domestic']);
+    assert.deepEqual(result.competitions, [{
+      slug: 'uefa.champions', name: 'UEFA Champions League', seasonLabel: '2026-27',
+      firstMatchAt: '2026-09-10T18:00Z', lastMatchAt: '2026-10-12T19:00Z', nextMatchAt: null,
+    }]);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});

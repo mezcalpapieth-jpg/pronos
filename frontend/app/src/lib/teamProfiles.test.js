@@ -38,7 +38,7 @@ test('team profiles include Europa and Conference League finalists', () => {
 });
 
 test('team profiles include full top soccer league directories', () => {
-  const soccerTeams = TEAM_PROFILES.filter(team => team.sport === 'soccer');
+  const soccerTeams = TEAM_PROFILES.filter(team => team.sport === 'soccer' && !team.catalogArchived);
   const countLeague = league => soccerTeams.filter(team => team.league === league).length;
 
   assert.equal(countLeague('Bundesliga'), 18);
@@ -87,4 +87,28 @@ test('Mexican baseball directory teams expose static logos', () => {
 
   assert.deepEqual(missing, []);
   assert.match(findTeamByName('lmp', 'Tomateros de Culiacán')?.logoUrl || '', /team-logos\/678\.svg$/);
+});
+
+
+test('current league directory enriches legacy paths and adds active teams', () => {
+  assert.equal(findTeamByName('soccer', 'Wolves')?.league, 'Championship');
+  assert.equal(findTeamByName('soccer', 'Coventry City', 'eng.1')?.logoUrl, 'https://a.espncdn.com/i/teamlogos/soccer/500/388.png');
+  assert.equal(findTeamProfile('soccer', 'koln')?.espnTeamId, '122');
+  assert.equal(findTeamProfile('soccer', 'mazatlan')?.catalogArchived, true);
+  assert.equal(findTeamByName('soccer', 'Liverpool', 'eng.1')?.espnTeamId, '364');
+  assert.equal(findTeamByName('soccer', 'Liverpool', 'conmebol.libertadores')?.espnTeamId, '5492');
+  assert.ok(findTeamByName('soccer', 'Arsenal').competitions.includes('uefa-cl'));
+  assert.equal(findTeamByName('soccer', 'Chelsea', 'uefa.wchampions')?.espnTeamId, '19970');
+  assert.equal(findTeamByName('soccer', 'Chelsea', 'eng.1')?.espnTeamId, '363');
+  assert.equal(findTeamByName('soccer', 'Bodø/Glimt', 'nor.1')?.espnLeaguePath, 'soccer/nor.1');
+});
+
+test('official league aliases resolve new profiles without ambiguous college crests', () => {
+  assert.equal(findTeamByName('basketball', 'Lakers', 'nba')?.logoUrl, 'https://a.espncdn.com/i/teamlogos/nba/500/lal.png');
+  assert.equal(findTeamByName('hockey', 'NY Rangers', 'nhl')?.logoUrl, 'https://a.espncdn.com/i/teamlogos/nhl/500/nyr.png');
+  assert.equal(teamProfilePath(findTeamByName('basketball', 'Duke', 'mens-college-basketball')), '/teams/ncaab/duke-blue-devils');
+  assert.equal(teamProfilePath(findTeamByName('football', 'Michigan', 'college-football')), '/teams/ncaaf/michigan-wolverines');
+  assert.equal(teamProfilePath(findTeamByName('basketball', 'Duke', 'womens-college-basketball')), '/teams/ncaaw/duke-blue-devils');
+  assert.equal(teamProfilePath(findTeamByName('basketball', 'Liberty', 'wnba')), '/teams/wnba/new-york-liberty');
+  assert.equal(findTeamByName('ncaab', 'Tigers'), null);
 });

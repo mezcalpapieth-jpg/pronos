@@ -64,8 +64,24 @@ function unknown(reason = 'location_not_provided') {
   return { status: 'unknown', reason, location: null };
 }
 
+function isWormEsports(market) {
+  return market.sport === 'esports' || [market.logo, market.eventLogo, market.event?.logo].some(value => {
+    try {
+      const url = new URL(value);
+      return url.origin === 'https://cdn.worm.wtf' && !url.username && !url.password
+        && /^\/events\/logos\/esports\/[a-z0-9-]+\.png$/i.test(url.pathname);
+    } catch {
+      return false;
+    }
+  });
+}
+
 export function classifyWormMarket(market = {}, { lang = 'es' } = {}) {
   const providerCategory = text(market?.providerCategory ?? market?.category, 128).toLowerCase();
+  if (providerCategory === 'sports' && isWormEsports(market)) {
+    return { providerCategory, category: 'esports', categoryTags: ['esports', 'deportes'], topicTags: ['esports', 'deportes'],
+      categoryLabel: 'Esports', providerCategoryLabel: lang === 'en' ? 'Sports' : 'Deportes', categoryTranslationKey: 'points.cat.esports' };
+  }
   const mapped = CATEGORY_BY_PROVIDER.get(providerCategory) ?? OTHER;
   return { providerCategory: providerCategory || null, category: mapped.category,
     categoryTags: [mapped.category], topicTags: mapped.category === 'other' ? [] : [mapped.category],
@@ -283,12 +299,13 @@ export function toWormPronosCard(market = {}, { lang = 'es' } = {}) {
     contractTitle: localized.title,
     ...classification,
     categoryTags: [...classification.categoryTags, ...(geoTags.length ? ['mexico'] : [])],
-    sport: text(market.sport, 64) || null, league: text(market.league, 64) || null,
+    sport: classification.category === 'esports' ? 'esports' : text(market.sport, 64) || null, league: text(market.league, 64) || null,
     createdAt: text(market.createdAt, 64) || null,
     startAt: text(market.startAt, 64) || null, startAtSource: text(market.startAtSource, 64) || null,
     endTime: endAt, endAt,
     status: market.state === 'open' ? 'active' : null,
-    outcomes, yesOutcome: outcomes[localized.outcomes.findIndex(outcome => outcome.is_yes)] ?? null,
+    outcomes, outcomeOptions: localized.outcomes,
+    yesOutcome: outcomes[localized.outcomes.findIndex(outcome => outcome.is_yes)] ?? null,
     geoLocations: location ? [location] : [], geoStatus: geography.status, geoReason: geography.reason,
     locationLabel: location?.name ?? null, locationApproximate: location?.approximate ?? null,
     geoTags,

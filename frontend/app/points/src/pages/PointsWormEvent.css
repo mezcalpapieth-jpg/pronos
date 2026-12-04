@@ -7,30 +7,16 @@
   background: var(--surface1);
 }
 
-.worm-event-contracts li + li {
+.worm-event-contracts > li + li {
   border-top: 1px solid var(--border);
 }
 
 .worm-event-contract {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content auto;
-  align-items: center;
-  gap: 12px;
   min-height: 64px;
   padding: 12px clamp(12px, 2vw, 20px);
   border-radius: 10px;
   color: var(--text-primary);
   text-decoration: none;
-}
-
-.worm-event-contract:hover,
-.worm-event-contract:focus-visible {
-  background: var(--surface2);
-}
-
-.worm-event-contract:focus-visible {
-  outline: 2px solid var(--orange);
-  outline-offset: -2px;
 }
 
 .worm-event-contract-summary {
@@ -50,48 +36,24 @@
   margin: 3px 0;
 }
 
-.worm-event-contract-outcomes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  min-width: 0;
-}
-
-.worm-event-outcome {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-width: 45px;
-  padding: 5px 8px;
-  border: 1px solid currentColor;
-  border-radius: 7px;
-  font: 600 12px/1.3 var(--font-body);
-  overflow-wrap: anywhere;
-}
-
-.worm-event-outcome[data-outcome='yes'] { color: var(--yes); }
-.worm-event-outcome[data-outcome='no'] { color: var(--red); }
-.worm-event-contract-arrow { color: var(--text-secondary); }
 .worm-event-more { margin-top: 16px; }
 
-@media (max-width: 560px) {
-  .worm-event-contract {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 8px 12px;
-  }
+.worm-event-contract .worm-outcome-preview {
+  width: 100%;
+}
 
-  .worm-event-contract-summary {
-    grid-column: 1;
-  }
+.worm-event-child-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  color: inherit;
+  text-decoration: none;
+}
 
-  .worm-event-contract-outcomes {
-    grid-column: 1;
-    grid-row: 2;
-  }
-
-  .worm-event-contract-arrow {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-  }
+.worm-event-child-link:is(:hover, :focus-visible) {
+  color: var(--orange);
+  text-decoration: underline;
 }

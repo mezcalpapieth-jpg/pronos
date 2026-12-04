@@ -32,6 +32,7 @@ export const CATEGORY_TABS = [
   { slug: 'nuevos-mercados', tKey: 'points.cat.worldCup', highlight: true },
   { slug: 'mexico',      tKey: 'points.cat.mexico'      },
   { slug: 'deportes',    tKey: 'points.cat.deportes'    },
+  ...(WORM_DISCOVERY ? [{ slug: 'esports', tKey: 'points.cat.esports' }] : []),
   { slug: 'musica',      tKey: 'points.cat.musica'      },
   { slug: 'politica',    tKey: 'points.cat.politica'    },
   { slug: 'ai',          tKey: 'points.cat.ai'           },

@@ -29,16 +29,17 @@ test('Worm has an independent read-only gate and validates before reading provid
   for (const invalid of [
     'view=markets&view=markets', 'view=markets&limit=1000', 'view=markets&limit=0',
     'view=markets&limit=01', 'view=markets&cursor=', 'view=markets&cursor=line%0Abreak',
-    'view=markets&category=made-up', 'view=markets&q=a', 'view=markets&sort=created',
+    'view=markets&category=made-up', 'view=markets&q=a', 'view=markets&sort=newest',
     'view=markets&lang=fr', 'view=markets&lang=es&lang=en',
     'view=markets&category=crypto&sport=soccer', 'view=markets&category=sports&league=nfl',
     'view=markets&cursor=a&cursor=b',
     'view=markets&tag=bitcoin', 'view=markets&category=finance&tag=bitcoin',
     'view=markets&category=crypto&tag=bitcoin,bnb', 'view=markets&category=crypto&tag=bitcoin&tag=bnb',
-    'view=markets&category=crypto&resolutionAfter=1799999700',
+    'view=markets&category=crypto&resolutionAfter=0',
     'view=markets&category=crypto&tag=bitcoin&resolutionAfter=1e9',
     'view=weather_events&limit=101', 'view=weather_events&cursor=', 'view=weather_events&cursor=a&cursor=b',
     'view=weather_events&category=sports', 'view=weather_events&sort=trending', 'view=weather_events&lang=pt',
+    'view=weather_events&resolutionAfter=1e9',
     'view=weather_event', 'view=weather_event&eventId=../markets',
     `view=weather_event&eventId=${ID}&eventId=${ID}`, `view=weather_event&eventId=${ID}&limit=2`,
     'view=event', 'view=event&eventId=../markets',
@@ -46,6 +47,7 @@ test('Worm has an independent read-only gate and validates before reading provid
     'view=sports_events', 'view=sports_events&sport=../soccer', 'view=sports_events&sport=',
     'view=sports_events&sport=soccer&league=../eng.1', 'view=sports_events&sport=soccer&limit=101',
     'view=sports_events&sport=soccer&sort=name', 'view=sports_events&sport=soccer&category=sports',
+    'view=sports_events&sport=soccer&resolutionAfter=253402300800',
     'view=book&marketId=bad&outcome=yes',
     `view=history&marketId=${ID}&lang=es`,
     `view=history&marketId=${ID}&range=31d`,
@@ -109,16 +111,18 @@ test('weather event browsing keeps the upstream cursor and returns bounded open 
     assert.equal(options.method ?? 'GET', 'GET');
     assert.equal(options.credentials, 'omit');
     // Live 100-event responses can exceed the generic public JSON limit.
-    const payload = url.pathname === '/events/'
-      ? JSON.stringify({ data: [weather, { ...weather, category: 'sports' }], meta: { next_cursor: cursor }, error: null }) + ' '.repeat(1_048_576)
+    const payload = url.pathname === '/search/'
+      ? JSON.stringify({ data: [weather, { ...weather, category: 'sports' }].map(summary => ({ result_type: 'event', summary })),
+        meta: { next_cursor: cursor }, error: null }) + ' '.repeat(1_048_576)
       : JSON.stringify({ data: weather, error: null });
     return new Response(payload);
   } });
-  const page = await request(handler, `view=weather_events&${new URLSearchParams({ limit: '2', cursor, lang: 'es' })}`);
+  const page = await request(handler, `view=weather_events&${new URLSearchParams({ limit: '2', cursor, lang: 'es', resolutionAfter: '1799999700' })}`);
   assert.equal(page.code, 200);
-  assert.equal(calls[0].pathname, '/events/');
+  assert.equal(calls[0].pathname, '/search/');
   assert.deepEqual(Object.fromEntries(calls[0].searchParams), {
-    state: 'open', category: 'weather', limit: '2', sort: 'ending_soon', cursor,
+    state: 'open', category: 'weather', limit: '2', sort: 'ending_soon', cursor, mode: 'keyword',
+    result_type: 'event', resolution_time_gt: '1799999700',
   });
   assert.equal(page.body.data.nextCursor, cursor);
   assert.equal(page.body.data.hasMore, true);
@@ -187,7 +191,7 @@ test('one Worm parent detail preserves every child ID and state in provider orde
   assert.equal((await request(handler, `view=event&eventId=${ID}`)).body.error, 'upstream_unavailable');
 });
 
-test('sports event listing requests provider matches with exact league scope and samples', async () => {
+test('sports event listing requests dated provider contracts with exact league scope', async () => {
   const calls = [];
   const samples = ['Tottenham Hotspur FC', 'Draw', 'Fulham FC'].map((title, index) => ({
     condition_id: ID.slice(0, -1) + (index + 1), title, category: 'sports', state: 'open',
@@ -196,20 +200,24 @@ test('sports event listing requests provider matches with exact league scope and
   const match = { condition_id: ID, title: 'Tottenham Hotspur FC vs. Fulham FC', category: 'sports',
     description: 'In the upcoming Premier League game between Tottenham Hotspur FC and Fulham FC, originally scheduled for Thursday, December 3, 2026 at 3:00 PM ET (as of creation of the first market related to the event):',
     markets: samples };
-  const handler = createWormPreviewHandler({ env: ENABLED, fetchImpl: async target => {
+  const resolution = 1_800_000_000;
+  const handler = createWormPreviewHandler({ env: ENABLED, now: () => Date.UTC(2026, 11, 4), fetchImpl: async target => {
     calls.push(new URL(target));
-    return Response.json({ data: [match], meta: { next_cursor: 'more+data' }, error: null });
+    const data = samples.map((row, i) => ({ result_type: 'market', summary: { ...row,
+      resolution_date: i === 2 ? 1_790_000_000 : resolution, event: match } }));
+    return Response.json({ data, meta: { next_cursor: 'more+data' }, error: null });
   } });
-  const listing = await request(handler, 'view=sports_events&sport=soccer&league=eng.1&limit=20&cursor=first%2Bpage&lang=es');
+  const listing = await request(handler, 'view=sports_events&sport=soccer&league=eng.1&limit=20&cursor=first%2Bpage&lang=es&sort=total_volume&resolutionAfter=1799999700');
   assert.equal(listing.code, 200);
-  assert.equal(calls[0].pathname, '/events/');
+  assert.equal(calls[0].pathname, '/search/');
   assert.deepEqual(Object.fromEntries(calls[0].searchParams), {
-    state: 'open', category: 'sports', limit: '20', sort: 'ending_soon', cursor: 'first+page', sport: 'soccer', league: 'eng.1',
+    state: 'open', category: 'sports', limit: '20', sort: 'total_volume', cursor: 'first+page', sport: 'soccer', league: 'eng.1',
+    mode: 'keyword', result_type: 'market', resolution_time_gt: '1799999700',
   });
   assert.equal(listing.body.data.nextCursor, 'more+data');
   assert.equal(listing.body.data.hasMore, true);
-  assert.deepEqual(listing.body.data.markets.map(row => [row.eventId, row.title, row.sport, row.league, row.startAt]),
-    samples.slice(0, 2).map(row => [ID, row.title, 'soccer', 'eng.1', '2026-12-03T20:00:00.000Z']));
+  assert.deepEqual(listing.body.data.markets.map(row => [row.eventId, row.title, row.sport, row.league, row.startAt, row.resolutionAt]),
+    samples.slice(0, 2).map(row => [ID, row.title, 'soccer', 'eng.1', '2026-12-03T20:00:00.000Z', new Date(resolution * 1000).toISOString()]));
   assert.match(listing.headers['Vercel-CDN-Cache-Control'], /s-maxage=30/);
 });
 
@@ -223,13 +231,15 @@ test('catalog accepts bounded optional filters, preserves opaque cursor, and ret
     limit: '100', cursor: 'opaque.Token+/=?&', category: 'weather', q: '  Mexico  City ',
   })}`);
   assert.equal(filtered.code, 200);
-  const { fetchImpl, ...parameters } = calls[0];
+  const { fetchImpl, now, ...parameters } = calls[0];
   assert.equal(typeof fetchImpl, 'function');
+  assert.equal(typeof now, 'function');
   assert.deepEqual(parameters, { limit: 100, cursor: 'opaque.Token+/=?&', category: 'weather', q: 'Mexico City', sort: null, sport: null, league: null });
   assert.match(filtered.headers['Vercel-CDN-Cache-Control'], /s-maxage=30/);
   assert.equal(filtered.body.policy.tradingEnabled, false);
   await request(handler, 'view=markets');
-  const { fetchImpl: ignored, ...defaults } = calls[1];
+  const { fetchImpl: ignored, now: defaultClock, ...defaults } = calls[1];
+  assert.equal(defaultClock, now);
   assert.deepEqual(defaults, { limit: 20, cursor: null, category: null, q: null, sort: null, sport: null, league: null });
   await request(handler, 'view=markets&sort=trending');
   assert.equal(calls[2].sort, 'trending');
@@ -374,38 +384,43 @@ test('card books batch read-only top-of-book quotes, reuse their timestamps and 
   const calls = [];
   const handler = createWormPreviewHandler({ env: ENABLED, now: () => current, book: async params => {
     calls.push(params);
-    if (params.marketId === other) throw new Error('Unlisted');
-    return { bestBid: '0.41', bestAsk: '0.43', observedAt: new Date(current).toISOString() };
+    if (params.marketId === other && params.outcome === 'yes') throw new Error('Unlisted');
+    return { bestBid: params.outcome === 'yes' ? '0.41' : '0.55',
+      bestAsk: params.outcome === 'yes' ? '0.43' : '0.56', observedAt: new Date(current).toISOString() };
   } });
   const query = 'view=card_books&marketIds=' + [ID, other].join(',');
   const [first, concurrent] = await Promise.all([request(handler, query), request(handler, query)]);
   assert.equal(first.code, 200);
   assert.deepEqual(first.body, concurrent.body);
   assert.deepEqual(calls.map(({ marketId, outcome, depth }) => ({ marketId, outcome, depth })), [
-    { marketId: ID, outcome: 'yes', depth: 1 }, { marketId: other, outcome: 'yes', depth: 1 },
+    { marketId: ID, outcome: 'yes', depth: 1 }, { marketId: ID, outcome: 'no', depth: 1 },
+    { marketId: other, outcome: 'yes', depth: 1 }, { marketId: other, outcome: 'no', depth: 1 },
   ]);
   assert.equal(first.body.policy.tradingEnabled, false);
+  const yes = { bestBid: '0.41', bestAsk: '0.43', observedAt: new Date(NOW).toISOString() };
+  const no = { bestBid: '0.55', bestAsk: '0.56', observedAt: new Date(NOW).toISOString() };
+  const missing = { bestBid: null, bestAsk: null, observedAt: null };
   assert.deepEqual(first.body.data.books, [
-    { marketId: ID, bestBid: '0.41', bestAsk: '0.43', observedAt: new Date(NOW).toISOString() },
-    { marketId: other, bestBid: null, bestAsk: null, observedAt: null },
+    { marketId: ID, ...yes, outcomes: { yes, no } },
+    { marketId: other, ...missing, outcomes: { yes: missing, no } },
   ]);
   assert.equal(first.headers['Cache-Control'], 'no-store');
 
   current += 10_000;
   const cached = await request(handler, query);
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 6);
   assert.equal(cached.body.data.books[0].observedAt, new Date(NOW).toISOString());
 
   current += 20_000;
   const refreshed = await request(handler, 'view=card_books&marketIds=' + ID);
-  assert.equal(calls.length, 4);
+  assert.equal(calls.length, 8);
   assert.equal(refreshed.body.data.books[0].observedAt, new Date(current).toISOString());
   assert.equal(refreshed.headers['Vercel-CDN-Cache-Control'], 'public, s-maxage=10');
 
   for (const ids of ['', 'bad', [ID, ID].join(','), Array.from({ length: 7 }, (_, index) => (index + 1) + ID.slice(1)).join(',')]) {
     assert.equal((await request(handler, 'view=card_books&marketIds=' + ids)).code, 400);
   }
-  assert.equal(calls.length, 4);
+  assert.equal(calls.length, 8);
 });
 
 test('sports event detail reads all open contracts by provider event ID and localizes the complete result', async () => {

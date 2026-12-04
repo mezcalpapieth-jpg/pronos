@@ -157,6 +157,51 @@
 .team-profile-content.has-table {
   grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
 }
+.team-profile-sidebar {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.team-directory-leagues {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  min-height: 32px;
+  padding: 6px 12px;
+  background: var(--surface2);
+  color: var(--text-primary);
+  cursor: pointer;
+  font: 11px var(--font-mono);
+}
+.team-competition-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 16px;
+}
+.team-competition-list li {
+  padding: 12px 0;
+}
+.team-competition-list li + li {
+  border-top: 1px solid var(--border);
+}
+.team-competition-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--text-primary);
+  font-size: 13px;
+}
+.team-competition-row span,
+.team-competition-date {
+  color: var(--text-muted);
+  font: 11px var(--font-mono);
+}
+.team-competition-row span {
+  white-space: nowrap;
+}
+.team-competition-date {
+  margin-top: 5px;
+}
 .team-league-table {
   border: 1px solid var(--border);
   border-radius: 8px;

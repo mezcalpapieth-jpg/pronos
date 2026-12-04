@@ -4,6 +4,7 @@ import { useLang } from '@app/lib/i18n.js';
 import { orderPointsMarkets } from '@app/lib/pointsMarketOrdering.js';
 import { validWormEventId } from '@app/lib/wormRoutes.js';
 import PointsMarketCard from '../components/PointsMarketCard.jsx';
+import { WormMarketTeams } from '../components/WormSoccerRows.jsx';
 import { wormClient } from '../lib/useWormCatalog.js';
 import { toWormPronosCard } from '../lib/wormDiscovery.js';
 import { formatWormEventDate, wormEventSchedule } from '../lib/wormEvents.js';
@@ -50,6 +51,7 @@ function SportsEvent({ eventId }) {
           {active?.venues?.length > 0 && <span>· {active.venues.join(' / ')}</span>}
         </div>
         <h1>{title}</h1>
+        {cards.length > 0 && <WormMarketTeams market={cards[0]} lang={lang} />}
         {startAt && (
           <p className="external-original-title">
             {startLabel} · <time dateTime={startAt}>{formatWormEventDate(startAt, lang)}</time> CDMX

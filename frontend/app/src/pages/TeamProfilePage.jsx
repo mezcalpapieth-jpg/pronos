@@ -4,6 +4,7 @@ import Nav from '../components/Nav.jsx';
 import CategoryBar from '../components/CategoryBar.jsx';
 import Footer from '../components/Footer.jsx';
 import { findTeamByName, findTeamProfile } from '../lib/teamProfiles.js';
+import { useLang } from '../lib/i18n.js';
 import { teamInterestPayload, trackInterest } from '../lib/interest.js';
 import { mergeScheduleWithMarkets } from '../lib/teamProfileSchedule.js';
 import { isFeaturedTeam, toggleFeaturedTeam } from '../lib/featuredTeams.js';
@@ -67,7 +68,7 @@ function matchText(row) {
 function marketMatchesTeam(team, market) {
   const sport = market?.sport || market?.league || team?.sport;
   const outcomes = Array.isArray(market?.outcomes) ? market.outcomes : [];
-  return outcomes.some(label => findTeamByName(sport, label)?.slug === team.slug);
+  return outcomes.some(label => findTeamByName(sport, label, market?.league)?.slug === team.slug);
 }
 
 function rowTimeMs(row) {
@@ -289,14 +290,48 @@ function LeagueTablePanel({ table }) {
   );
 }
 
+function CupParticipationPanel({ competitions, lang }) {
+  const english = lang === 'en';
+  const heading = english ? 'Cup competitions' : 'Copas y torneos';
+  const formatter = new Intl.DateTimeFormat(english ? 'en-US' : 'es-MX', { dateStyle: 'medium' });
+  return (
+    <aside className="team-league-table" aria-label={heading}>
+      <div className="team-league-table-header">
+        <h3>{heading}</h3>
+      </div>
+      <ul className="team-competition-list">
+        {competitions.map(cup => {
+          const date = cup.nextMatchAt || cup.lastMatchAt || cup.firstMatchAt;
+          const label = cup.nextMatchAt ? (english ? 'Next match' : 'Próximo partido')
+            : cup.lastMatchAt ? (english ? 'Last match' : 'Último partido')
+              : (english ? 'Fixture' : 'Partido');
+          return (
+            <li key={cup.slug}>
+              <div className="team-competition-row">
+                <strong>{cup.name}</strong>
+                <span>{cup.seasonLabel}</span>
+              </div>
+              <div className="team-competition-date">
+                {label} · <time dateTime={date}>{formatter.format(Date.parse(date))}</time>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </aside>
+  );
+}
+
 function TeamProfileBody({ surface }) {
   const { sport, teamSlug } = useParams();
   const navigate = useNavigate();
+  const lang = useLang();
   const team = findTeamProfile(sport, teamSlug);
   const [schedule, setSchedule] = useState([]);
   const [sourceTeam, setSourceTeam] = useState(null);
   const [markets, setMarkets] = useState([]);
   const [leagueTable, setLeagueTable] = useState(null);
+  const [cupParticipation, setCupParticipation] = useState(null);
   const [warning, setWarning] = useState(null);
   const [view, setView] = useState('active-pending');
   const [loading, setLoading] = useState(true);
@@ -321,6 +356,7 @@ function TeamProfileBody({ surface }) {
           setWarning(scheduleData.warning || null);
           setMarkets((marketRows || []).filter(market => marketMatchesTeam(team, market)));
           setLeagueTable(standingsData?.table || null);
+          setCupParticipation({ team, competitions: scheduleData.competitions || [] });
         }
       } catch (e) {
         if (!cancelled) setError(e?.message || 'No se pudo cargar el equipo.');
@@ -344,6 +380,9 @@ function TeamProfileBody({ surface }) {
       action: 'view',
     });
   }, [surface, team?.sport, team?.slug]);
+
+  const teamCups = cupParticipation?.team === team ? cupParticipation.competitions : [];
+  const hasSidebar = leagueTable?.rows?.length || teamCups.length;
 
   const rows = useMemo(() => {
     if (!team) return [];
@@ -536,7 +575,7 @@ function TeamProfileBody({ surface }) {
         })}
       </section>
 
-      <div className={`team-profile-content${leagueTable?.rows?.length ? ' has-table' : ''}`}>
+      <div className={`team-profile-content${hasSidebar ? ' has-table' : ''}`}>
         <section>
           <div style={{
             display: 'flex',
@@ -593,7 +632,12 @@ function TeamProfileBody({ surface }) {
           )}
         </section>
 
-        <LeagueTablePanel table={leagueTable} />
+        {hasSidebar > 0 && (
+          <div className="team-profile-sidebar">
+            <LeagueTablePanel table={leagueTable} />
+            {teamCups.length > 0 && <CupParticipationPanel competitions={teamCups} lang={lang} />}
+          </div>
+        )}
       </div>
     </main>
   );

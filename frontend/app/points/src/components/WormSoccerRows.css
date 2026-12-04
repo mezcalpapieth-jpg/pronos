@@ -134,3 +134,16 @@
   border: 1px solid var(--border);
   font: 600 13px/1.35 var(--font-body);
 }
+
+.worm-soccer-match-row a {
+  text-decoration: none;
+}
+
+.worm-soccer-match-row a:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: -2px;
+}
+
+.worm-soccer-match-row a.points-card-odds {
+  min-height: 36px;
+}

@@ -91,7 +91,7 @@ export async function buildDirectoryLogos(profiles = TEAM_PROFILES) {
       logos[key] = profile.logoUrl;
       continue;
     }
-    if (!profile.espnLeaguePath) continue;
+    if (!profile.espnLeaguePath || profile.espnCatalog || profile.catalogArchived) continue;
     const group = profilesByLeaguePath.get(profile.espnLeaguePath) || [];
     group.push(profile);
     profilesByLeaguePath.set(profile.espnLeaguePath, group);

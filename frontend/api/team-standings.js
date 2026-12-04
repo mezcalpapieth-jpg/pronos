@@ -2,8 +2,8 @@
  * GET /api/team-standings?sport=soccer&team=arsenal
  *
  * Compact league-table reader for team profile pages. Football-data is
- * authoritative for the supported soccer domestic leagues. ESPN fills the
- * keyless gap for Liga MX and MLS.
+ * preferred for supported domestic soccer leagues. ESPN supplies public
+ * standings when the preferred provider is unavailable.
  */
 import { applyCors } from './_lib/cors.js';
 import { findTeamProfile } from '../app/src/lib/teamProfiles.js';
@@ -40,8 +40,6 @@ const EUROPEAN_COMPETITION_TABLES = {
     espnPath: 'soccer/uefa.europa.conf',
   },
 };
-
-const ESPN_STANDINGS_LEAGUES = new Set(['Liga MX', 'MLS']);
 
 function normalizeKey(value) {
   return String(value || '')
@@ -171,9 +169,9 @@ export function competitionCodeForLeagueSlug(leagueSlug) {
 
 export function espnStandingsPathForProfile(profile) {
   if (profile?.sport !== 'soccer') return null;
-  if (!ESPN_STANDINGS_LEAGUES.has(profile?.league)) return null;
-  const path = String(profile?.espnLeaguePath || '');
-  return path.startsWith('soccer/') ? path : null;
+  if (profile.catalogArchived) return null;
+  const path = String(profile.espnLeaguePath || '');
+  return /^soccer\/[a-z]{3}\.[1-9]$/.test(path) ? path : null;
 }
 
 export function espnStandingsPathForLeagueSlug(leagueSlug) {
@@ -388,8 +386,21 @@ async function fetchEspnStandings(profile) {
 }
 
 async function fetchTeamStandings(profile) {
-  if (competitionCodeForProfile(profile)) return fetchFootballDataStandings(profile);
-  if (espnStandingsPathForProfile(profile)) return fetchEspnStandings(profile);
+  const competitionCode = competitionCodeForProfile(profile);
+  const espnPath = espnStandingsPathForProfile(profile);
+  if (competitionCode && process.env.FOOTBALL_DATA_API_KEY && !profile.catalogArchived) {
+    try {
+      const preferred = await fetchFootballDataStandings(profile);
+      if (preferred.table?.rows?.length || !espnPath) return preferred;
+    } catch (error) {
+      if (!espnPath) throw error;
+      console.warn('[team-standings] football-data domestic standings failed; falling back to ESPN', {
+        league: profile.league,
+        message: error?.message,
+      });
+    }
+  }
+  if (espnPath) return fetchEspnStandings(profile);
   return { table: null, warning: 'standings_not_supported' };
 }
 

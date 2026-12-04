@@ -45,6 +45,7 @@ export function groupWormWeatherCards(markets, lang = 'es') {
     const group = groups.get(city.slug);
     if (group) {
       group.marketCount += 1;
+      if (!group.sample && market.state === 'open' && market.contractTitle) group.sample = market;
       continue;
     }
     const card = {
@@ -56,6 +57,7 @@ export function groupWormWeatherCards(markets, lang = 'es') {
       displayTitle: city.name,
       weatherCity: city.slug,
       marketCount: 1,
+      sample: market.state === 'open' && market.contractTitle ? market : null,
       geoLocations: [city.location],
     };
     groups.set(city.slug, card);

@@ -28,7 +28,7 @@ export function groupWormEventCards(markets) {
     event.contracts.push(market);
   }
   return cards.map(card => {
-    if (card.contracts?.length === 1 && card.wormEventId && card.category !== 'deportes'
+    if (card.contracts?.length === 1 && card.wormEventId && card.category !== 'deportes' && card.category !== 'esports'
       && card.displayTitle === card.contracts[0].contractTitle) return card.contracts[0];
     return card;
   });
