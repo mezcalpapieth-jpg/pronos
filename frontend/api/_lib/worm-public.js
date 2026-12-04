@@ -1,5 +1,6 @@
 // Public Worm data only. No wallet, key, draft, order or execution endpoints.
 import { WORM_HISTORY_RANGES } from '../../shared/worm-history.js';
+import { wormSoccerArtworkScope, wormSoccerFixtureNames } from '../../shared/worm-soccer-artwork.js';
 import { validWormTopicCutoff, wormTopicFilter } from '../../shared/worm-topic-filters.js';
 import { publicJson } from './mxn-checkout-data.js';
 import { readWormOddsHistory } from './worm-odds-history.js';
@@ -92,7 +93,6 @@ const CATALOG_SORTS = new Set(['trending', 'ending_soon', 'created', 'total_volu
 const CATALOG_SPORT_SLUG = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 const EVENT_ID = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const EVENT_RESPONSE_BYTES = 4 * 1024 * 1024;
-const SOCCER_EVENT_LOGOS = /^https:\/\/cdn\.worm\.wtf\/events\/logos\/sports\/(?:soccer|epl|lal|sea|fl1|bun|ligamx|mls|ucl|uel|ere|spl|elc|efa|bl2|fr2|es2|itsb)\.png$/;
 
 function cursorToken(value, code = 'invalid_query') {
   if (value == null) return null;
@@ -369,9 +369,9 @@ function fixtureOutcomePrice(value) {
 function fixtureOutcomes(event, parent) {
   const sport = catalogMetadata(event).sport ?? event.live?.sports_event?.sport?.slug;
   // The event detail often omits sport. Use known Worm soccer league assets only when taxonomy is absent.
-  if (event.category !== 'sports' || (sport ? sport !== 'soccer' : !SOCCER_EVENT_LOGOS.test(parent.logo ?? ''))) return [];
-  const names = parent.title?.split(/\s+v(?:s)?\.?\s+/iu).map(fixtureName);
-  if (names?.length !== 2 || names.some(name => !name) || names[0] === names[1]) return [];
+  if (event.category !== 'sports' || (sport ?? wormSoccerArtworkScope(parent.logo)?.sport) !== 'soccer') return [];
+  const names = wormSoccerFixtureNames(parent.title).map(fixtureName);
+  if (names.length !== 2 || names[0] === names[1]) return [];
   const [home, away] = names;
   const result = new Map();
   for (const row of event.markets) {

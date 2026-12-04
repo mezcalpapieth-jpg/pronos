@@ -1,24 +1,4 @@
-const SOCCER_LEAGUES = [
-  ['eng.1', 'epl', 'Premier League', 'Premier League'],
-  ['esp.1', 'lal', 'LaLiga', 'LALIGA'],
-  ['ita.1', 'sea', 'Serie A', 'SERIE A'],
-  ['fra.1', 'fl1', 'Ligue 1', 'LIGUE 1'],
-  ['ger.1', 'bun', 'Bundesliga', 'BUND'],
-  ['mex.1', 'ligamx', 'Liga MX', 'LIGA MX'],
-  ['usa.1', 'mls', 'MLS', 'MLS'],
-  ['uefa.champions', 'ucl', 'Champions League', 'UCL'],
-  ['uefa.europa', 'uel', 'Europa League', 'UEL'],
-  ['por.1', null, 'Primeira Liga', 'LIGA PT'],
-  ['aus.1', null, 'A-League', 'A-LEAGUE'],
-  ['ned.1', 'ere', 'Eredivisie', 'ERE'],
-  ['ksa.1', 'spl', 'Saudi Pro League', 'SPL'],
-  ['eng.2', 'elc', 'EFL Championship', 'EFL'],
-  ['eng.fa', 'efa', 'FA Cup', 'FA CUP'],
-  ['ger.2', 'bl2', '2. Bundesliga', '2. BUND'],
-  ['fra.2', 'fr2', 'Ligue 2', 'LIGUE 2'],
-  ['esp.2', 'es2', 'LaLiga 2', 'LALIGA 2'],
-  ['ita.2', 'itsb', 'Serie B', 'SERIE B'],
-];
+import { WORM_SOCCER_LEAGUES, wormSoccerArtworkScope } from '../../../../shared/worm-soccer-artwork.js';
 
 const GENERIC_SPORTS_IMAGES = new Set(['soccer', 'sports', 'football', 'basketball', 'baseball']);
 
@@ -49,12 +29,9 @@ export function wormCardArtwork(market, leagueName) {
     ? market.contracts.map(row => providerImage(row.eventThumbnail)).find(Boolean)
     : providerImage(sample.eventThumbnail);
   const images = [ownLogo, eventLogo, eventThumbnail];
-  const league = sample.league || market.league;
+  const league = sample.league || market.league || wormSoccerArtworkScope((eventLogo || ownLogo)?.href)?.league;
   const sports = market.category === 'deportes';
-  const imageKey = sportsImageKey(eventLogo || ownLogo);
-  const known = sports && (league
-    ? SOCCER_LEAGUES.find(([slug]) => slug === league)
-    : SOCCER_LEAGUES.find(([, key]) => key && imageKey === key));
+  const known = sports && WORM_SOCCER_LEAGUES.find(([slug]) => slug === league);
   // An explicit league from a scoped feed takes precedence over its artwork.
   const label = sports ? leagueName || known?.[2] : null;
   const rawPrice = sample.lastTradePrice;

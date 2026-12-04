@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { WORM_SOCCER_LEAGUES, wormSoccerFixtureNames } from '../../../../shared/worm-soccer-artwork.js';
 import { wormOutcomeBuyPrice, wormOutcomeOptions, wormOutcomePath, wormPrimaryTeamMarket, wormTeamMatch, wormTeamScope } from './wormOutcomePreview.js';
 
 const id = '5U7QVeRBg6kT6hXSnzYtv88KYw94JYu11sJoNsdBG8kG';
@@ -54,6 +55,18 @@ test('match context only uses verified team identities and local profiles for Wo
   assert.deepEqual(wormTeamMatch({ title: 'Buffalo Sabres vs. Vancouver Canucks', sport: 'hockey', league: 'nhl' }).map(team => team.slug),
     ['buffalo-sabres', 'vancouver-canucks']);
   assert.deepEqual(wormTeamMatch({ title: 'Eagles vs. Tigers' }), []);
+});
+
+test('unscoped Sports and Trending cards recognize the same soccer fixtures as the Soccer tab', () => {
+  const logo = key => `https://cdn.worm.wtf/events/logos/sports/${key}.png`;
+  for (const [league, key] of WORM_SOCCER_LEAGUES.filter(([, key]) => key)) {
+    assert.deepEqual(wormTeamScope({ eventLogo: logo(key) }), wormTeamScope({ sport: 'soccer', league }));
+  }
+  assert.equal(wormTeamScope({ eventLogo: logo('soccer') }).sport, 'soccer');
+  assert.equal(wormTeamScope({ eventLogo: logo('lal'), sport: 'basketball' }).sport, 'basketball');
+  assert.equal(wormTeamScope({ eventLogo: logo('lal').replace('cdn.worm.wtf', 'unrelated.example') }).sport, undefined);
+  assert.deepEqual(wormSoccerFixtureNames('Sevilla FC vs. Málaga CF'), ['Sevilla FC', 'Málaga CF']);
+  assert.deepEqual(wormSoccerFixtureNames('LALIGA: 2027 Champion'), []);
 });
 
 test('the verified match winner leads without swapping provider contracts or treating futures as fixtures', () => {

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useLang, useT } from '@app/lib/i18n.js';
 import { wormEventPath, wormMarketPath, wormOscarsPath } from '@app/lib/wormRoutes.js';
+import { wormSoccerFixtureNames } from '../../../../shared/worm-soccer-artwork.js';
 import { wormClient } from '../lib/useWormCatalog.js';
 import { formatWormEventDate, wormEventSchedule } from '../lib/wormEvents.js';
 import { wormOutcomeOptions, wormPrimaryTeamMarket, wormTeamMatch, wormTeamScope } from '../lib/wormOutcomePreview.js';
@@ -38,7 +39,7 @@ function useSoccerCard(eventId, cardRef, enabled) {
       controller.abort();
     };
   }, [eventId, cardRef, enabled]);
-  return detail?.eventId === eventId ? detail : null;
+  return enabled && detail?.eventId === eventId ? detail : null;
 }
 
 export default function WormEventCard({ market, leagueName }) {
@@ -48,8 +49,11 @@ export default function WormEventCard({ market, leagueName }) {
   const t = useT();
   const cardRef = useRef(null);
   const [bookSample] = market.contracts;
-  const { sport } = wormTeamScope(bookSample);
-  const soccer = sport === 'soccer';
+  const sports = market.category === 'deportes' || market.category === 'esports';
+  // The unfiltered Sports and Trending feeds can omit sport and league.
+  const soccerContract = market.category === 'deportes' && market.contracts.find(contract =>
+    wormTeamScope(contract).sport === 'soccer' && wormSoccerFixtureNames(contract.eventTitle).length === 2);
+  const soccer = Boolean(soccerContract);
   const detail = useSoccerCard(market.wormEventId, cardRef, soccer);
   const primaryRows = wormSoccerMatchRows(detail?.card?.outcomes);
   const eventPath = market.oscarsYear ? wormOscarsPath(market.oscarsYear) : wormEventPath(market.wormEventId);
@@ -80,7 +84,6 @@ export default function WormEventCard({ market, leagueName }) {
       </div>
     </div>
   );
-  const sports = market.category === 'deportes' || market.category === 'esports';
   const matchWinner = sports && wormPrimaryTeamMarket(market.contracts, bookSample?.eventTitle);
   const previews = matchWinner ? [matchWinner] : market.contracts.slice(0, 2);
   const directContract = !soccer && !market.oscarsYear && previews.length === 1 ? previews[0] : null;
@@ -108,8 +111,8 @@ export default function WormEventCard({ market, leagueName }) {
           <WormMarketTeams market={bookSample} lang={lang} />
         )}
         {primaryRows.length > 0 && (
-          <WormSoccerRows rows={primaryRows} lang={lang} league={detail.card.league || bookSample.league}
-            eventLogo={detail.card.logo || bookSample.logo} returnState={childState} />
+          <WormSoccerRows rows={primaryRows} lang={lang} league={detail.card.league || soccerContract.league}
+            eventLogo={detail.card.logo || soccerContract.eventLogo} returnState={childState} />
         )}
         {primaryRows.length === 0 && (!soccer || detail) && previews.map(contract => (
           <WormCardBook key={contract.id} marketId={contract.id} cardRef={cardRef} lang={lang} market={contract}

@@ -1,9 +1,8 @@
 import { findTeamByName } from '../../../src/lib/teamProfiles.js';
 import { wormMarketPath } from '../../../src/lib/wormRoutes.js';
+import { wormSoccerArtworkScope } from '../../../../shared/worm-soccer-artwork.js';
 
 const badgeScopes = new Map([
-  ['epl', ['soccer', 'eng.1']], ['laliga', ['soccer', 'esp.1']], ['serie-a', ['soccer', 'ita.1']],
-  ['bundesliga', ['soccer', 'ger.1']], ['ligue-1', ['soccer', 'fra.1']], ['liga-mx', ['soccer', 'mex.1']],
   ['nba', ['basketball', 'nba']], ['nfl', ['football', 'nfl']], ['nhl', ['hockey', 'nhl']],
   ['mlb', ['baseball', 'mlb']], ['ncaaf', ['football', 'college-football']], ['ncaam', ['basketball', 'mens-college-basketball']],
 ]);
@@ -11,9 +10,12 @@ const teamSports = ['soccer', 'basketball', 'nfl', 'baseball', 'hockey', 'ncaaf'
 
 export function wormTeamScope(market = {}) {
   const badge = /^https:\/\/cdn\.worm\.wtf\/events\/logos\/sports\/([a-z0-9-]+)\.[a-z0-9]+$/i;
-  const code = badge.exec(market.eventLogo ?? market.logo)?.[1]?.toLowerCase();
-  const [sport, league] = badgeScopes.get(code) ?? [];
-  return { sport: market.sport || sport, league: market.league || league };
+  const logo = market.eventLogo ?? market.logo;
+  const soccer = wormSoccerArtworkScope(logo);
+  const code = badge.exec(logo)?.[1]?.toLowerCase();
+  const [inferredSport, inferredLeague] = soccer ? [soccer.sport, soccer.league] : badgeScopes.get(code) ?? [];
+  const sport = market.sport || inferredSport;
+  return { sport, league: market.league || (sport === inferredSport ? inferredLeague : undefined) };
 }
 
 export function wormTeamMatch(market = {}) {
