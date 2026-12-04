@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useLang, useT } from '@app/lib/i18n.js';
-import { wormEventPath, wormMarketPath } from '@app/lib/wormRoutes.js';
+import { wormEventPath, wormMarketPath, wormOscarsPath } from '@app/lib/wormRoutes.js';
 import { wormClient } from '../lib/useWormCatalog.js';
 import { formatWormEventDate, wormEventSchedule } from '../lib/wormEvents.js';
 import { wormPrimaryTeamMarket, wormTeamMatch, wormTeamScope } from '../lib/wormOutcomePreview.js';
 import { wormSoccerMatchRows } from '../lib/wormSoccerMatch.js';
+import { wormOscarsTitle } from '../lib/wormOscars.js';
 import WormCardBook from './WormCardBook.jsx';
 import WormMarketArtwork from './WormMarketArtwork.jsx';
 import WormSoccerRows, { WormMarketTeams } from './WormSoccerRows.jsx';
@@ -51,7 +52,7 @@ export default function WormEventCard({ market, leagueName }) {
   const soccer = sport === 'soccer';
   const detail = useSoccerCard(market.wormEventId, cardRef, soccer);
   const primaryRows = wormSoccerMatchRows(detail?.card?.outcomes);
-  const eventPath = wormEventPath(market.wormEventId);
+  const eventPath = market.oscarsYear ? wormOscarsPath(market.oscarsYear) : wormEventPath(market.wormEventId);
   const eventState = { from: location.pathname + location.search };
   const childState = { from: eventPath, returnState: eventState };
   const { startAt, startAtSource, endAt } = wormEventSchedule(market.contracts);
@@ -59,7 +60,7 @@ export default function WormEventCard({ market, leagueName }) {
     .filter(value => Number.isFinite(Date.parse(value))).sort((a, b) => Date.parse(a) - Date.parse(b))[0];
   const startLabel = startAtSource === 'original_schedule' ? (en ? 'Original start' : 'Inicio original')
     : (en ? 'Scheduled start' : 'Inicio previsto');
-  const label = market.displayTitle;
+  const label = market.oscarsYear ? wormOscarsTitle(market.oscarsYear, lang) : market.displayTitle;
   const title = (
     <div className="points-card-title-row" style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
       <WormMarketArtwork market={market} lang={lang} leagueName={leagueName} />
@@ -82,7 +83,7 @@ export default function WormEventCard({ market, leagueName }) {
   const sports = market.category === 'deportes' || market.category === 'esports';
   const matchWinner = sports && wormPrimaryTeamMarket(market.contracts, bookSample?.eventTitle);
   const previews = matchWinner ? [matchWinner] : market.contracts.slice(0, 2);
-  const directContract = !soccer && previews.length === 1 ? previews[0] : null;
+  const directContract = !soccer && !market.oscarsYear && previews.length === 1 ? previews[0] : null;
   const cardPath = directContract ? wormMarketPath(directContract.id) : eventPath;
   const footerLabel = directContract ? (en ? 'View market' : 'Ver mercado') : (en ? 'View markets' : 'Ver mercados');
   const winnerNamesAppearInRows = matchWinner && wormTeamMatch(matchWinner).length === 2
@@ -114,7 +115,8 @@ export default function WormEventCard({ market, leagueName }) {
         {primaryRows.length === 0 && (!soccer || detail) && previews.map(contract => (
           <WormCardBook key={contract.id} marketId={contract.id} cardRef={cardRef} lang={lang} market={contract}
             live={contract.state === 'open'}
-            label={contract === matchWinner || label === contract.contractTitle ? undefined : contract.contractTitle}
+            label={market.oscarsYear ? contract.displayTitle
+              : contract === matchWinner || label === contract.contractTitle ? undefined : contract.contractTitle}
             returnState={directContract ? eventState : childState} linkOutcomes />
         ))}
       </div>

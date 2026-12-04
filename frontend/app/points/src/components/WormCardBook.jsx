@@ -27,6 +27,8 @@ export default function WormCardBook({ marketId, cardRef, lang, label, market, r
           const team = teams[index];
           const preview = book?.outcomes?.[row.side];
           const purchasePrice = wormOutcomeBuyPrice(preview);
+          const reference = book?.references?.[row.side];
+          const referencePrice = wormOutcomeBuyPrice(reference);
           const sideLabel = row.side === 'yes' ? (en ? 'Yes' : 'Sí') : 'No';
           const prices = (
             <span className={`points-card-odds points-ui-number is-${row.side}`}>
@@ -35,7 +37,12 @@ export default function WormCardBook({ marketId, cardRef, lang, label, market, r
             </span>
           );
           const contents = <>
-            <span className="points-card-outcome-label">{row.label}</span>
+            <span className="points-card-outcome-label">
+              {row.label}
+              {referencePrice != null && <small className="points-worm-card-book-label" data-reference-at={reference.observedAt}>
+                {' · '}{en ? 'Last reference' : 'Última referencia'} {percent.format(referencePrice)}
+              </small>}
+            </span>
             {prices}
           </>;
           return (

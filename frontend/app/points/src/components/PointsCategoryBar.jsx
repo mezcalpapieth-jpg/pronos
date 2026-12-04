@@ -28,10 +28,6 @@ const WORM_DISCOVERY = import.meta.env.VITE_WORM_PREVIEW_ENABLED === 'true';
 export const CATEGORY_TABS = [
   { slug: 'noticias',    tKey: 'points.cat.noticias',   news: true },
   { slug: 'all',         tKey: 'points.cat.trending'    },
-  ...(WORM_DISCOVERY ? [
-    { slug: 'neta', tKey: 'points.cat.neta' },
-    { slug: 'weather', tKey: 'points.topic.weather' },
-  ] : []),
   ...(stocksEnabled ? [{ slug: 'stocks', tKey: 'points.cat.stocks' }] : []),
   { slug: 'nuevos-mercados', tKey: 'points.cat.worldCup', highlight: true },
   { slug: 'mexico',      tKey: 'points.cat.mexico'      },
@@ -39,9 +35,13 @@ export const CATEGORY_TABS = [
   ...(WORM_DISCOVERY ? [{ slug: 'esports', tKey: 'points.cat.esports' }] : []),
   { slug: 'musica',      tKey: 'points.cat.musica'      },
   { slug: 'politica',    tKey: 'points.cat.politica'    },
-  { slug: 'ai',          tKey: 'points.cat.ai'           },
+  ...(!WORM_DISCOVERY ? [{ slug: 'ai', tKey: 'points.cat.ai' }] : []),
   { slug: 'crypto',      tKey: 'points.cat.crypto'      },
   { slug: 'finanzas',    tKey: 'points.cat.finanzas'    },
+  ...(WORM_DISCOVERY ? [
+    { slug: 'weather', tKey: 'points.topic.weather' },
+    { slug: 'neta', tKey: 'points.cat.neta' },
+  ] : []),
   { slug: 'infraestructura', tKey: 'points.cat.infraestructura' },
   { slug: 'porresolver', tKey: 'points.cat.porresolver' },
   { slug: 'resueltos',   tKey: 'points.cat.resueltos'   },

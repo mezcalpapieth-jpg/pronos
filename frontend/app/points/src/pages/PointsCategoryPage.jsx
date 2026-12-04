@@ -35,6 +35,7 @@ import {
 } from '../lib/pointsCategoryFilters.js';
 import { AICM_HUB_PATH, isAicmDelayMarket } from '../lib/aicmMarkets.js';
 import PointsMarketCard from '../components/PointsMarketCard.jsx';
+import WormCatalogPager from '../components/WormCatalogPager.jsx';
 import WormEventCard from '../components/WormEventCard.jsx';
 import WormWeatherCityCard from '../components/WormWeatherCityCard.jsx';
 import { groupWormEventCards } from '../lib/wormEvents.js';
@@ -350,15 +351,22 @@ export default function PointsCategoryPage() {
   const wormSort = { trending: 'trending', closing: 'ending_soon', volume: 'total_volume', new: 'created' }[sort];
   const wormQuery = searchQuery.replace(/\s+/g, ' ');
   const wormSearch = wormQuery.length >= 2 && wormQuery.length <= 120 ? wormQuery : undefined;
+  // Neta and Entertainment reuse the same event catalog and filter by topic locally.
+  const wtfEventGrouping = wormSearch ? undefined : 'event';
   const wormCatalog = useWormCatalog({
     category: wormCategory,
     sport: wormSport,
     league: wormLeague,
     tag: selectedWormTopic?.tag,
+    group: wormCategory === 'wtf' ? wtfEventGrouping : undefined,
     q: wormSearch,
     sportsEvents: Boolean(wormSport && !wormSearch),
-    limit: wormSport ? 100 : 48, sort: wormSort, lang,
+    limit: wormSport || wormCategory === 'wtf' ? 100 : 64, sort: wormSort, lang,
     enabled: wormEnabled,
+  });
+  const entertainmentCatalog = useWormCatalog({
+    category: 'wtf', group: wtfEventGrouping, q: wormSearch, limit: 100, sort: wormSort, lang,
+    enabled: wormEnabled && slug === 'musica',
   });
   const weatherShelf = wormCategory === 'weather';
   const weatherCatalog = useWormCatalog({
@@ -366,7 +374,8 @@ export default function PointsCategoryPage() {
     enabled: wormEnabled && !wormSearch && (weatherShelf || (slug === 'mexico' && topic === 'all')),
   });
   const wormCards = useMemo(() => {
-    const byId = new Map([...wormCatalog.markets, ...weatherCatalog.markets].map(market => [market.id, market]));
+    const byId = new Map([...wormCatalog.markets, ...entertainmentCatalog.markets, ...weatherCatalog.markets]
+      .map(market => [market.id, market]));
     return [...byId.values()].map(market => {
       const card = toWormPronosCard(market, { lang });
       if (!card) return null;
@@ -374,7 +383,8 @@ export default function PointsCategoryPage() {
       if (market.sport !== wormSport || (wormLeague && market.league !== wormLeague)) return null;
       return { ...card, sport: isEsports ? 'esports' : sport, league: isBoxing ? 'boxing' : selectedWormLeague ?? card.league };
     }).filter(Boolean);
-  }, [wormCatalog.markets, weatherCatalog.markets, lang, sport, isEsports, isBoxing, selectedWormLeague, wormSport, wormLeague]);
+  }, [wormCatalog.markets, entertainmentCatalog.markets, weatherCatalog.markets, lang, sport, isEsports, isBoxing,
+    selectedWormLeague, wormSport, wormLeague]);
 
   useEffect(() => {
     if (routeSlug !== slug) {
@@ -524,11 +534,11 @@ export default function PointsCategoryPage() {
     if (!weatherShelf) return cards;
     return [...cards.filter(card => card.weatherCity), ...cards.filter(card => !card.weatherCity)];
   }, [filtered, lang, weatherShelf]);
-  const wormPending = leaguePending || wormCatalog.pending || weatherCatalog.pending;
-  const wormPages = [wormCatalog, weatherCatalog].filter(page => page.nextCursor || page.error);
-  const wormCanLoadMore = wormPages.some(page => page.nextCursor);
+  const wormCatalogs = [wormCatalog, entertainmentCatalog, weatherCatalog];
+  const wormPending = leaguePending || wormCatalogs.some(page => page.pending);
+  const wormCanLoadMore = wormCatalogs.some(page => page.nextCursor);
   const gridLoading = !filtered.length && (loading || (wormPending && !wormCanLoadMore));
-  const gridError = !filtered.length && (error || wormCatalog.error || weatherCatalog.error);
+  const gridError = !filtered.length && (error || wormCatalogs.some(page => page.error));
 
   function setSport(next) {
     const params = new URLSearchParams(searchParams);
@@ -661,7 +671,7 @@ export default function PointsCategoryPage() {
           marginBottom: 16,
           paddingBottom: 4,
         }}>
-          {RESUELTOS_CATEGORIES.map(c => (
+          {RESUELTOS_CATEGORIES.filter(c => !wormPreview || c.key !== 'ai').map(c => (
             <button
               key={c.key}
               className={`filter-btn${resueltosCat === c.key ? ' active' : ''}`}
@@ -904,22 +914,7 @@ export default function PointsCategoryPage() {
           before={showAicmHubCard ? <AicmInfrastructureHubCard /> : null}
         />
       )}
-      {wormPages.length > 0 && (
-        <button
-          className="filter-btn"
-          type="button"
-          style={{ marginTop: 16 }}
-          disabled={wormPending}
-          onClick={() => wormPages.forEach(page => {
-            if (page.nextCursor) page.loadMore();
-            else page.retry();
-          })}
-        >
-          {wormPending ? t('points.home.loading') : (
-            wormCanLoadMore ? (lang === 'en' ? 'Load more' : 'Cargar más') : (lang === 'en' ? 'Retry' : 'Reintentar')
-          )}
-        </button>
-      )}
+      <WormCatalogPager key={`${slug}?${searchParams.toString()}`} catalogs={wormCatalogs} pending={leaguePending} />
     </section>
   );
 }

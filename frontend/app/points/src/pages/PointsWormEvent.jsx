@@ -1,46 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import { useLang } from '@app/lib/i18n.js';
-import { validWormEventId, wormMarketPath } from '@app/lib/wormRoutes.js';
-import WormCardBook from '../components/WormCardBook.jsx';
+import { validWormEventId } from '@app/lib/wormRoutes.js';
+import WormEventContract from '../components/WormEventContract.jsx';
 import WormSoccerRows, { WormMarketTeams } from '../components/WormSoccerRows.jsx';
 import { wormClient } from '../lib/useWormCatalog.js';
-import { classifyWormMarket, localizeWormMarket } from '../lib/wormDiscovery.js';
-import { wormCardDateLabel } from '../lib/wormCardDate.js';
+import { classifyWormMarket } from '../lib/wormDiscovery.js';
 import { formatWormEventDate, wormEventSchedule } from '../lib/wormEvents.js';
 import { wormSoccerMatchRows } from '../lib/wormSoccerMatch.js';
 import { wormPrimaryTeamMarket, wormTeamScope } from '../lib/wormOutcomePreview.js';
 import './PointsExternalMarkets.css';
 import './PointsWormEvent.css';
-
-const STATES = {
-  closed: { en: 'Closed', es: 'Cerrado' },
-  resolved: { en: 'Resolved', es: 'Resuelto' },
-  canceled: { en: 'Canceled', es: 'Cancelado' },
-  cancelled: { en: 'Canceled', es: 'Cancelado' },
-};
-
-function EventContract({ market, lang, returnState }) {
-  const ref = useRef(null);
-  const localized = localizeWormMarket(market, lang);
-  const state = STATES[market.state]?.[lang];
-  const date = wormCardDateLabel({ ...market, source: 'worm' }, lang);
-
-  return (
-    <li ref={ref} data-worm-event-market={market.id}>
-      <div className="worm-event-contract">
-        <div className="worm-event-contract-summary">
-          <Link className="worm-event-child-link" to={wormMarketPath(market.id)} state={returnState}>
-            <strong>{localized.title}</strong><span aria-hidden="true">→</span>
-          </Link>
-          {(state || date) && <span className="worm-event-contract-meta">{[state, date].filter(Boolean).join(' · ')}</span>}
-          <WormCardBook marketId={market.id} cardRef={ref} lang={lang} market={localized}
-            live={market.state === 'open'} returnState={returnState} linkOutcomes />
-        </div>
-      </div>
-    </li>
-  );
-}
 
 function WormEventDetail({ eventId }) {
   const lang = useLang();
@@ -89,7 +59,7 @@ function WormEventDetail({ eventId }) {
   const canExpand = (primaryRows.length > 0 || primaryMarket) && otherMarkets.length > 0;
 
   const renderContract = market => (
-    <EventContract key={market.id} market={{ ...market, sport: market.sport ?? event.sport, league: market.league ?? event.league,
+    <WormEventContract key={market.id} market={{ ...market, sport: market.sport ?? event.sport, league: market.league ?? event.league,
       eventLogo: market.eventLogo ?? event.logo }} lang={lang} returnState={returnState} />
   );
 

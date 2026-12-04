@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { toWormPronosCard } from './wormDiscovery.js';
 import { groupWormEventCards, wormEventSchedule } from './wormEvents.js';
+import { isWormOscarsMarket, wormOscarsCatalogYear, wormOscarsYear } from './wormOscars.js';
 
 const EVENT = '79xjtUL7Z9b5kq6KNhjJykFsrRvbhqZZdFc4DZEjY2XL';
 const OTHER_EVENT = 'FhgQKJpnDtxGbnwzbUs2expNdh6G4ZznWppp544xiLG4';
@@ -43,6 +44,37 @@ test('one Treasury parent preserves its thresholds without conflating another ev
   assert.deepEqual(groups[0].contracts, [first, second]);
   assert.deepEqual(groups[1].contracts, [anotherDay]);
   assert.equal(groups[2], standalone);
+});
+
+test('Oscar cards combine different provider events by ceremony and preserve their child contracts', () => {
+  const picture = card('picture', { category: 'wtf', sport: null, title: 'The Odyssey',
+    eventTitle: 'Oscars 2027: Best Picture Nominations', translations: null });
+  const director = card('director', { category: 'wtf', sport: null, title: 'Christopher Nolan', eventId: OTHER_EVENT,
+    eventTitle: 'Oscars 2027: Best Director Winner', translations: null });
+  const differentYear = card('different-year', { category: 'wtf', sport: null, title: 'Toy Story 5',
+    eventId: 'A'.repeat(43), eventTitle: 'Best Animated Feature at the 2028 Oscars', translations: null });
+  const unconnected = card('not-an-oscar', { category: 'wtf', sport: null, title: 'Oscar Isaac',
+    eventId: 'B'.repeat(43), eventTitle: 'The White Lotus S4: Cast', translations: null });
+  const groups = groupWormEventCards([picture, unconnected, director, differentYear]);
+  assert.equal(groups.length, 3);
+  assert.equal(groups[0].oscarsYear, 2027);
+  assert.deepEqual(groups[0].contracts, [picture, director]);
+  assert.equal(groups[1].oscarsYear, undefined);
+  assert.equal(groups[2].oscarsYear, 2028);
+  assert.deepEqual(groups[2].contracts, [differentYear]);
+  assert.equal(groupWormEventCards([picture])[0].oscarsYear, 2027);
+});
+
+test('the verified Oscars tag includes specials with unstated years when one active edition is known', () => {
+  const published = { eventTitle: 'Oscars 2027: Best Picture Winner' };
+  const tagOnly = { title: '↑ 40%', eventTitle: "You Can See Everything's Best Picture odds hit 40% by January 31?",
+    catalogTag: 'oscars' };
+  assert.equal(wormOscarsYear(published), 2027);
+  assert.equal(wormOscarsYear(tagOnly, wormOscarsCatalogYear([published, tagOnly])), 2027);
+  assert.equal(wormOscarsYear(tagOnly, wormOscarsCatalogYear([published, { title: '2028 Oscars: Best Picture' }])), null);
+  assert.equal(wormOscarsYear({ title: 'Will Tom Holland receive an Oscar nomination?',
+    resolutionAt: '2027-01-21T17:00:00Z' }), 2027);
+  assert.equal(isWormOscarsMarket({ title: 'Oscar Isaac', eventTitle: 'The White Lotus S4: Cast' }), false);
 });
 
 test('event schedule preserves an original start separately from the earliest published close', () => {

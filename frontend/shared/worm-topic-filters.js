@@ -33,6 +33,7 @@ export const WORM_TOPIC_FILTERS = {
 };
 
 export function wormTopicFilter(category, tag) {
+  if (category === 'wtf' && tag === 'oscars') return { tag };
   return Object.hasOwn(WORM_TOPIC_FILTERS, category)
     ? WORM_TOPIC_FILTERS[category].find(filter => filter.tag === tag)
     : undefined;

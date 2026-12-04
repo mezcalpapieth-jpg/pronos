@@ -24,9 +24,9 @@ test('points category bar shows Infrastructure while preserving the main categor
   assert.ok(sportsIndex >= 0, 'Sports tab should exist');
   assert.ok(financeIndex >= 0, 'Finance tab should exist');
   assert.ok(pendingIndex >= 0, 'Pending tab should exist');
-  assert.ok(aiIndex >= 0, 'AI tab should exist');
+  assert.ok(aiIndex >= 0, 'AI tab should remain available outside Worm');
   assert.match(source, /points\.cat\.worldCup/);
-  assert.match(source, /points\.cat\.ai/);
+  assert.match(source, /!WORM_DISCOVERY \? \[\{ slug: 'ai', tKey: 'points\.cat\.ai' \}\]/);
   assert.ok(newMarketsIndex < mexicoIndex, 'Nuevos mercados should stay before Mexico & Latam');
   assert.ok(mexicoIndex < sportsIndex, 'Mexico & Latam should appear before Deportes');
   assert.ok(financeIndex < infrastructureIndex, 'Infrastructure should appear after Finanzas');
@@ -37,7 +37,7 @@ test('points category bar shows Infrastructure while preserving the main categor
 
 test('points categories share a pill and selected-page state with small feature indicators', () => {
   assert.match(source, /'points-category-pill'/);
-  assert.match(source, /WORM_DISCOVERY \? \[\s*\{ slug: 'neta', tKey: 'points.cat.neta' \},\s*\{ slug: 'weather', tKey: 'points.topic.weather' \}/);
+  assert.match(source, /slug: 'finanzas',\s*tKey: 'points\.cat\.finanzas'\s*\},\s*\.\.\.\(WORM_DISCOVERY \? \[\s*\{ slug: 'weather', tKey: 'points\.topic\.weather' \},\s*\{ slug: 'neta', tKey: 'points\.cat\.neta' \}/);
   assert.match(marketCss, /\.points-category-pill--neta \{\s*background: linear-gradient/);
   assert.match(source, /aria-current=\{active === cat.slug \? 'page' : undefined\}/);
   assert.match(source, /cat.news && <span className="points-category-news-dot"/);

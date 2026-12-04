@@ -251,6 +251,30 @@ test('catalog accepts bounded optional filters, preserves opaque cursor, and ret
     ['politics', 'mexico-election', 1_799_999_700, 'next+page']);
 });
 
+test('Neta can page by provider event with two child previews and a stable cursor', async () => {
+  const calls = [];
+  const markets = ['1', '2', '3'].map(suffix => ({
+    condition_id: ID.slice(0, -1) + suffix, title: 'Aliens confirmed?', category: 'wtf', state: 'open',
+    outcomes: [{ is_yes: true, text: 'Yes' }, { is_yes: false, text: 'No' }],
+  }));
+  const handler = createWormPreviewHandler({ env: ENABLED, fetchImpl: async (target) => {
+    calls.push(new URL(target));
+    return new Response(JSON.stringify({ data: [{ result_type: 'event',
+      summary: { condition_id: ID, title: 'Alien disclosure', category: 'wtf', markets } }],
+    meta: { next_cursor: 'event+cursor' } }));
+  } });
+  const page = await request(handler, 'view=markets&category=wtf&group=event&limit=1&cursor=event%2Bcursor');
+  assert.equal(page.code, 200);
+  assert.equal(calls[0].searchParams.get('result_type'), 'event');
+  assert.equal(calls[0].searchParams.get('cursor'), 'event+cursor');
+  assert.equal(page.body.data.nextCursor, 'event+cursor');
+  assert.deepEqual(page.body.data.markets.map(row => [row.id, row.eventId]),
+    markets.slice(0, 2).map(row => [row.condition_id, ID]));
+  assert.equal((await request(handler, 'view=markets&category=sports&group=event')).code, 400);
+  assert.equal((await request(handler, 'view=markets&category=wtf&tag=oscars&group=event')).code, 400);
+  assert.equal(calls.length, 1);
+});
+
 test('Spanish catalog and detail use localized overlays while preserving Worm source and deadline', async () => {
   const source = {
     id: ID, title: '25°C or higher', eventTitle: 'Highest temperature in Mexico City on December 3?',
@@ -378,49 +402,49 @@ test('native detail accepts bounded history windows and uncached outcome depth',
   assert.equal(result.headers['Vercel-CDN-Cache-Control'], undefined);
 });
 
-test('card books batch read-only top-of-book quotes, reuse their timestamps and tolerate a missing book', async () => {
+test('card books read one side from Worm, cache both outcomes and tolerate a missing book', async () => {
   const other = '2' + ID.slice(1);
   let current = NOW;
   const calls = [];
   const handler = createWormPreviewHandler({ env: ENABLED, now: () => current, book: async params => {
     calls.push(params);
     if (params.marketId === other && params.outcome === 'yes') throw new Error('Unlisted');
-    return { bestBid: params.outcome === 'yes' ? '0.41' : '0.55',
-      bestAsk: params.outcome === 'yes' ? '0.43' : '0.56', observedAt: new Date(current).toISOString() };
+    return { bestBid: params.outcome === 'yes' ? '0.44849' : '0.55',
+      bestAsk: params.outcome === 'yes' ? null : '0.56', observedAt: new Date(current).toISOString() };
   } });
   const query = 'view=card_books&marketIds=' + [ID, other].join(',');
   const [first, concurrent] = await Promise.all([request(handler, query), request(handler, query)]);
   assert.equal(first.code, 200);
   assert.deepEqual(first.body, concurrent.body);
   assert.deepEqual(calls.map(({ marketId, outcome, depth }) => ({ marketId, outcome, depth })), [
-    { marketId: ID, outcome: 'yes', depth: 1 }, { marketId: ID, outcome: 'no', depth: 1 },
+    { marketId: ID, outcome: 'yes', depth: 1 },
     { marketId: other, outcome: 'yes', depth: 1 }, { marketId: other, outcome: 'no', depth: 1 },
   ]);
   assert.equal(first.body.policy.tradingEnabled, false);
-  const yes = { bestBid: '0.41', bestAsk: '0.43', observedAt: new Date(NOW).toISOString() };
-  const no = { bestBid: '0.55', bestAsk: '0.56', observedAt: new Date(NOW).toISOString() };
+  const yes = { bestBid: '0.44849', bestAsk: null, observedAt: new Date(NOW).toISOString() };
+  const no = { bestBid: null, bestAsk: '0.55151', observedAt: yes.observedAt };
   const missing = { bestBid: null, bestAsk: null, observedAt: null };
   assert.deepEqual(first.body.data.books, [
     { marketId: ID, ...yes, outcomes: { yes, no } },
-    { marketId: other, ...missing, outcomes: { yes: missing, no } },
+    { marketId: other, ...missing, outcomes: { yes: missing, no: { bestBid: '0.55', bestAsk: '0.56', observedAt: yes.observedAt } } },
   ]);
   assert.equal(first.headers['Cache-Control'], 'no-store');
 
   current += 10_000;
   const cached = await request(handler, query);
-  assert.equal(calls.length, 6);
+  assert.equal(calls.length, 5);
   assert.equal(cached.body.data.books[0].observedAt, new Date(NOW).toISOString());
 
   current += 20_000;
   const refreshed = await request(handler, 'view=card_books&marketIds=' + ID);
-  assert.equal(calls.length, 8);
+  assert.equal(calls.length, 6);
   assert.equal(refreshed.body.data.books[0].observedAt, new Date(current).toISOString());
   assert.equal(refreshed.headers['Vercel-CDN-Cache-Control'], 'public, s-maxage=10');
 
   for (const ids of ['', 'bad', [ID, ID].join(','), Array.from({ length: 7 }, (_, index) => (index + 1) + ID.slice(1)).join(',')]) {
     assert.equal((await request(handler, 'view=card_books&marketIds=' + ids)).code, 400);
   }
-  assert.equal(calls.length, 8);
+  assert.equal(calls.length, 6);
 });
 
 test('sports event detail reads all open contracts by provider event ID and localizes the complete result', async () => {

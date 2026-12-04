@@ -102,18 +102,19 @@ function cursorToken(value, code = 'invalid_query') {
 }
 
 export function wormCatalogParameters({ limit = 20, cursor = null, category = null, q = null, sort = null,
-  sport = null, league = null, tag = null, resolutionAfter = null } = {}) {
+  sport = null, league = null, tag = null, group = null, resolutionAfter = null } = {}) {
   if (!Number.isInteger(limit) || limit < 1 || limit > 100
       || (category != null && !CATALOG_CATEGORIES.has(category))
       || (sort != null && !CATALOG_SORTS.has(sort)) || (q != null && typeof q !== 'string')
       || (sport != null && (category !== 'sports' || typeof sport !== 'string' || !CATALOG_SPORT_SLUG.test(sport)))
       || (league != null && (sport == null || typeof league !== 'string' || !CATALOG_SPORT_SLUG.test(league)))
       || (tag != null && !wormTopicFilter(category, tag))
+      || (group != null && (group !== 'event' || category !== 'wtf' || tag != null))
       || (resolutionAfter != null && !validWormTopicCutoff(resolutionAfter))) fail('invalid_query');
   const phrase = q == null ? null : q.replace(/\s+/gu, ' ').trim() || null;
   if (phrase != null && (phrase.length < 2 || phrase.length > 200 || /[\x00-\x1f\x7f]/.test(phrase))) fail('invalid_query');
   return { limit, cursor: cursorToken(cursor), category, q: phrase, sort, sport, league,
-    ...(tag ? { tag } : {}), ...(resolutionAfter != null ? { resolutionAfter } : {}) };
+    ...(tag ? { tag } : {}), ...(group ? { group } : {}), ...(resolutionAfter != null ? { resolutionAfter } : {}) };
 }
 
 function optionalString(value, max = 256) {
@@ -226,18 +227,20 @@ function futureResolution(row, observedTime) {
 }
 
 export async function getWormMarkets({ fetchImpl = globalThis.fetch, now = Date.now, ...input } = {}) {
-  const { limit, cursor, category, q, sort, sport, league, tag, resolutionAfter } = wormCatalogParameters(input);
+  const { limit, cursor, category, q, sort, sport, league, tag, group, resolutionAfter } = wormCatalogParameters(input);
   const observedTime = now();
   const sportsFilters = { ...(sport ? { sport } : {}), ...(league ? { league } : {}) };
+  const eventResults = Boolean(tag || group === 'event');
   const query = { state: 'open', limit, ...(cursor ? { cursor } : {}), ...(category ? { category } : {}),
     ...sportsFilters, ...(sort ? { sort } : {}), ...(q ? { q } : {}),
-    ...(tag ? { tag } : {}), mode: 'keyword', result_type: tag ? 'event' : 'market',
+    ...(tag ? { tag } : {}), mode: 'keyword', result_type: eventResults ? 'event' : 'market',
     resolution_time_gt: catalogResolutionCutoff(resolutionAfter, observedTime) };
   // Keep the provider cursor with the filters and sort that produced it.
   const { data, meta } = await get('/search/', query, fetchImpl, { maxBytes: EVENT_RESPONSE_BYTES });
   if (!Array.isArray(data) || data.length > limit) fail('worm_invalid_data');
   const rows = data.map(hit => searchSummary(hit, query.result_type));
-  const markets = tag ? rows.flatMap(event => catalogEventMarkets(event, category, observedTime))
+  const markets = eventResults ? rows.flatMap(event => catalogEventMarkets(event, category, observedTime))
+    .map(market => tag === 'oscars' ? { ...market, catalogTag: tag } : market)
     : rows.filter(row => row.state === 'open' && futureResolution(row, observedTime)).map(row => {
     const market = normalizedMarket(row);
     // A scoped request supplies sport and league membership when the
@@ -252,7 +255,7 @@ export async function getWormMarkets({ fetchImpl = globalThis.fetch, now = Date.
   const nextCursor = cursorToken(meta.next_cursor, 'worm_invalid_data');
   return { source: 'worm', readOnly: true, observedAt: new Date(observedTime).toISOString(),
     markets, nextCursor, hasMore: nextCursor != null, pageSize: limit,
-    filters: { category, q, ...sportsFilters, ...(tag ? { tag } : {}) }, sort, detailRequired: true };
+    filters: { category, q, ...sportsFilters, ...(tag ? { tag } : {}), ...(group ? { group } : {}) }, sort, detailRequired: true };
 }
 
 export async function getWormMarket({ marketId, fetchImpl = globalThis.fetch, includeEventSchedule = true } = {}) {
@@ -470,6 +473,13 @@ export async function getWormBook({ marketId, outcome = 'yes', depth = 100, fetc
     bids, asks, bestBid: bids[0]?.price ?? null, bestAsk: asks[0]?.price ?? null,
     observedAt: new Date().toISOString(), upstreamTimestamp: null, expiresAt: null,
     freshness: 'receipt_time_only', depthLimit: depth };
+}
+
+// Worm returns one outcome per book request. Opposite bids and asks are
+// complementary levels of the same book, with the same observation time.
+export function mirrorWormBookTop({ bestBid, bestAsk, observedAt }) {
+  const complement = price => price == null ? null : wire(SCALE - fixed(price, { max: SCALE - 1n }));
+  return { bestBid: complement(bestAsk), bestAsk: complement(bestBid), observedAt };
 }
 
 function sweepCash(rows, target) {

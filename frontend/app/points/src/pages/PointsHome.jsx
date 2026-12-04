@@ -40,6 +40,7 @@ import { fetchNews, fetchPublicMapMarkets } from '@app/lib/newsApi.js';
 import { enrichNewsItemsWithGeo } from '@app/lib/newsGeo.js';
 import NewsMapView from '@app/components/NewsMapView.jsx';
 import PointsMarketCard from '../components/PointsMarketCard.jsx';
+import WormCatalogPager from '../components/WormCatalogPager.jsx';
 import WormEventCard from '../components/WormEventCard.jsx';
 import WormWeatherCityCard from '../components/WormWeatherCityCard.jsx';
 import { groupWormEventCards } from '../lib/wormEvents.js';
@@ -188,13 +189,11 @@ export default function PointsHome({ onOpenLogin }) {
   const sort = resolvePointsMarketSort(searchParams.get('sort'), defaultSort);
   const wormQuery = searchQuery.trim().replace(/\s+/gu, ' ');
   const canSearchWorm = wormQuery.length >= 2 && wormQuery.length <= 120;
-  const {
-    markets: wormMarkets, pending: wormMarketPending, error: wormMarketError,
-    nextCursor: wormNextCursor, loadMore: loadMoreWorm, retry: retryWorm,
-  } = useWormCatalog({
-    q: canSearchWorm ? wormQuery : undefined, sort: sort === 'closing' ? 'ending_soon' : undefined, lang,
+  const wormCatalog = useWormCatalog({
+    q: canSearchWorm ? wormQuery : undefined, sort: sort === 'closing' ? 'ending_soon' : undefined, limit: 64, lang,
     enabled: wormDiscovery && trendingView === 'markets',
   });
+  const { markets: wormMarkets, pending: wormMarketPending, error: wormMarketError } = wormCatalog;
   const { markets: wormWeatherMarkets, pending: wormWeatherPending, error: wormWeatherError } = useWormCatalog({
     weatherEvents: true, limit: 48, lang, enabled: wormDiscovery && trendingView === 'map',
   });
@@ -663,18 +662,8 @@ export default function PointsHome({ onOpenLogin }) {
             </div>
           )
         )}
-        {trendingView === 'markets' && (wormNextCursor || wormMarketError) && (
-          <button
-            className="filter-btn"
-            type="button"
-            style={{ marginTop: 16 }}
-            disabled={wormMarketPending}
-            onClick={wormNextCursor ? loadMoreWorm : retryWorm}
-          >
-            {wormMarketPending ? t('points.home.loading') : (
-              wormNextCursor ? (lang === 'en' ? 'Load more' : 'Cargar más') : (lang === 'en' ? 'Retry' : 'Reintentar')
-            )}
-          </button>
+        {trendingView === 'markets' && (
+          <WormCatalogPager key={searchParams.toString()} catalogs={[wormCatalog]} />
         )}
       </section>
 

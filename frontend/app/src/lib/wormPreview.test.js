@@ -64,7 +64,8 @@ test('catalog malformed input is rejected before fetching, and invalid continuat
   let requests = 0;
   const client = createWormPreviewClient({ fetchImpl: async () => { requests++; return response({ markets: [] }); } });
   for (const input of [{ limit: 0 }, { limit: 101 }, { limit: '100' }, { cursor: '' }, { cursor: 'bad\n' },
-    { category: 'not-a-category' }, { q: 'a' }, { q: 42 }, { sort: 'newest' }, { resolutionAfter: 0 }]) {
+    { category: 'not-a-category' }, { category: 'sports', group: 'event' }, { category: 'wtf', group: 'other' },
+    { q: 'a' }, { q: 42 }, { sort: 'newest' }, { resolutionAfter: 0 }]) {
     await assert.rejects(client.markets(input), /filtros y la página/);
   }
   assert.equal(requests, 0);
@@ -89,6 +90,9 @@ test('tagged catalog requests preserve scope and accept two samples per parent',
     { ...calls[0], cursor }]);
   await assert.rejects(client.markets({ ...input, tag: 'bitcoin' }), /filtros y la página/);
   assert.equal(calls.length, 2);
+  const grouped = await client.markets({ limit: 1, category: 'wtf', group: 'event', cursor });
+  assert.equal(grouped.markets.length, 2);
+  assert.deepEqual(calls[2], { view: 'markets', limit: '1', cursor, category: 'wtf', group: 'event' });
 });
 
 test('weather hubs discover dates separately from the selected event contracts', async () => {
@@ -160,6 +164,38 @@ test('server errors are rendered using a safe local message', async () => {
     json: async () => ({ ok: false, error: 'private_upstream_diagnostic' }),
   }) });
   await assert.rejects(client.markets(), { message: 'No se pudo completar la consulta. Intenta nuevamente.' });
+});
+
+test('rate limited preview reads preserve the server retry delay and a safe message', async () => {
+  for (const [retryAfter, retryAfterMs] of [['12', 12_000], [null, 30_000], ['invalid', 30_000]]) {
+    const headers = new Headers(retryAfter == null ? {} : { 'Retry-After': retryAfter });
+    const client = createWormPreviewClient({ fetchImpl: async () => new Response(
+      JSON.stringify({ ok: false, error: 'worm_rate_limited' }), { status: 429, headers },
+    ) });
+    for (const request of [client.markets(), client.market(marketId), client.history(marketId)]) {
+      await assert.rejects(request, {
+        code: 'worm_rate_limited', retryAfterMs, message: /Las actualizaciones de Worm están en pausa/,
+      });
+    }
+  }
+});
+
+test('batched card books retain stale observation timestamps and a shared retry delay', async () => {
+  const secondId = '22222222222222222222222222222222';
+  const observedAt = '2026-12-04T20:01:00Z';
+  const books = [{ marketId, observedAt, stale: true, outcomes: { yes: { observedAt, bestAsk: '0.40' } } },
+    { marketId: secondId, observedAt: '2026-12-04T20:01:30Z' }];
+  const client = createWormPreviewClient({ fetchImpl: async (target, options) => {
+    assert.deepEqual(Object.fromEntries(new URL(target, 'https://pronos.example').searchParams), {
+      view: 'card_books', marketIds: `${secondId},${marketId}`,
+    });
+    assert.equal(options.cache, 'default');
+    return response({ books, retryAfterMs: 17_000 });
+  } });
+  assert.deepEqual(await client.cardBooks({ marketIds: [marketId, secondId] }), { books, retryAfterMs: 17_000 });
+  await assert.rejects(client.cardBooks({ marketIds: [marketId, marketId] }), /Selecciona mercados/);
+  const unrelated = createWormPreviewClient({ fetchImpl: async () => response({ books }) });
+  await assert.rejects(unrelated.cardBooks({ marketIds: [secondId] }), /no corresponden/);
 });
 
 test('request cancellation reaches the outstanding fetch', async () => {

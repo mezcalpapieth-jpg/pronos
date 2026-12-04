@@ -61,6 +61,74 @@ test('recognizes esports by provider metadata or the official league artwork', (
   assert.equal(classifyWormMarket({ category: 'sports', logo: logo.replace('cdn.worm.wtf', 'cdn.worm.wtf.example.org') }).category, 'deportes');
 });
 
+test('routes Worm entertainment contracts and their children to one matching topic', () => {
+  const fixtures = [
+    { eventTitle: 'Oscars 2027: Best Picture Nominations', title: 'The Odyssey', topic: 'cine' },
+    { title: 'Will Tom Holland receive an Oscar nomination?', topic: 'cine' },
+    { title: 'What will be the #2 global Netflix show this week?', topic: 'tv' },
+    { eventTitle: 'Golden Globes 2027: Best Performance in Stand-Up Comedy on Television Nominees', title: 'Nominee', topic: 'tv' },
+    { eventTitle: 'Grammys 2027: Album of the Year Winner', title: 'Taylor Swift', topic: 'musica' },
+    { title: 'Grammy Winner: Songwriter Of The Year, Non-Classical', topic: 'musica' },
+    { title: 'Bad Bunny Streams in 2026', topic: 'musica' },
+    { eventTitle: 'NITROUS: First Week Album Equivalent Units', title: '50k or more', topic: 'musica' },
+    { eventId: 'CJq6N5pGfXxWdKXWpfujF6qnUcid6zxKwEbQJUDSoS6H', eventTitle: 'NITROUS · Features', title: 'SZA', topic: 'musica' },
+    { title: 'Olivia Rodrigo: Highest daily view count (November 30, 2026 - December 6, 2026)', topic: 'farandula' },
+    { title: 'Dune: Part Three: Rotten Tomatoes score', topic: 'cine' },
+    { title: "Will Max Martin attend Taylor Swift's wedding?", topic: 'farandula' },
+  ];
+  for (const [index, { topic, ...fixture }] of fixtures.entries()) {
+    const card = toWormPronosCard({ id: `entertainment-${index}`, category: 'wtf', ...fixture });
+    assert.equal(card.providerCategory, 'wtf');
+    assert.equal(card.categoryLabel, 'Entretenimiento');
+    assert.ok(marketInCategory(card, 'musica'));
+    assert.deepEqual(card.topicTags, [topic]);
+    assert.ok(marketInTopic(card, topic));
+    assert.equal(marketInCategory(card, 'neta'), false);
+  }
+});
+
+test('keeps unspecified provider entertainment in its category without assigning a topic', () => {
+  const market = classifyWormMarket({ category: 'entertainment', title: 'Will it happen by December 31?' });
+  assert.ok(marketInCategory(market, 'musica'));
+  assert.deepEqual(market.topicTags, []);
+});
+
+test('keeps unusual WTF contracts in Neta and respects other upstream categories', () => {
+  for (const title of [
+    'Will the US confirm that aliens exist before 2027?',
+    'Will Oscar Isaac testify at trial?',
+    'Will Oscar López run for governor?',
+    'Skin cancer vaccine FDA approved by December 31, 2027?',
+  ]) {
+    const market = classifyWormMarket({ category: 'wtf', title, catalogTag: 'pop-culture' });
+    assert.ok(marketInCategory(market, 'neta'));
+    assert.equal(marketInTopic(market, 'farandula'), false);
+  }
+  const politics = classifyWormMarket({ category: 'politics', title: 'Will Taylor Swift mention the Oscars in her endorsement?' });
+  assert.ok(marketInCategory(politics, 'politica'));
+});
+
+test('uses the child resolution clause to verify the artist and album of a Features event', () => {
+  for (const artist of ['Doja Cat', 'Ken Carson', 'Swae Lee']) {
+    const description = `If ${artist} is featured on the album NITROUS, then the market resolves to Yes.\n\nResolution source: Spotify (https://open.spotify.com/).`;
+    const market = { id: artist, category: 'wtf', eventTitle: 'NITROUS · Features', title: artist, description };
+    const card = toWormPronosCard(market);
+    assert.ok(marketInCategory(card, 'musica'));
+    assert.deepEqual(card.topicTags, ['musica']);
+    assert.equal(marketInCategory(card, 'neta'), false);
+
+    for (const invalid of [
+      { description: '' },
+      { description: `${artist} is featured on the album NITROUS.` },
+      { title: 'Unknown Artist' },
+      { eventTitle: 'Another Album · Features' },
+      { eventTitle: 'NITROUS · Release' },
+    ]) {
+      assert.ok(marketInCategory(classifyWormMarket({ ...market, ...invalid }), 'neta'));
+    }
+  }
+});
+
 test('maps four explicit weather subjects to approximate existing city centroids', () => {
   for (const row of WEATHER) {
     const result = resolveWormMarketLocation({ ...row, category: 'weather' });

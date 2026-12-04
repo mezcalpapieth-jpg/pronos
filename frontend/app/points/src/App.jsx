@@ -26,7 +26,7 @@ import PointsIntroModal, { hasSeenIntro } from './components/PointsIntroModal.js
 import { trackPublicityConversion, trackPublicityLanding } from './lib/pointsApi.js';
 import { isVideoDemoActive } from './demo/demoFlag.js';
 import { usePointsExecution } from './lib/PointsExecution.jsx';
-import { WORM_CATALOG_PATH, WORM_EVENT_PATH, WORM_SPORTS_EVENT_PATH, WORM_WEATHER_CITY_PATH } from '@app/lib/wormRoutes.js';
+import { WORM_CATALOG_PATH, WORM_EVENT_PATH, WORM_OSCARS_PATH, WORM_SPORTS_EVENT_PATH, WORM_WEATHER_CITY_PATH } from '@app/lib/wormRoutes.js';
 
 const PointsHome = lazy(() => import('./pages/PointsHome.jsx'));
 const PointsMarketDetail = lazy(() => import('./pages/PointsMarketDetail.jsx'));
@@ -44,6 +44,9 @@ const PointsWormSportsEvent = import.meta.env.VITE_WORM_PREVIEW_ENABLED === 'tru
   : null;
 const PointsWormEvent = import.meta.env.VITE_WORM_PREVIEW_ENABLED === 'true'
   ? lazy(() => import('./pages/PointsWormEvent.jsx'))
+  : null;
+const PointsWormOscars = import.meta.env.VITE_WORM_PREVIEW_ENABLED === 'true'
+  ? lazy(() => import('./pages/PointsWormOscars.jsx'))
   : null;
 const PointsWormStream = import.meta.env.VITE_WORM_PREVIEW_ENABLED === 'true'
   ? lazy(() => import('./pages/PointsWormStream.jsx'))
@@ -472,6 +475,9 @@ function Shell({ onOpenLogin, isAdmin }) {
           )}
           {PointsWormEvent && (
             <Route path={`${WORM_EVENT_PATH}/:eventId`} element={<PointsWormEvent />} />
+          )}
+          {PointsWormOscars && (
+            <Route path={`${WORM_OSCARS_PATH}/:year`} element={<PointsWormOscars />} />
           )}
           {PointsWormMarket && (
             <Route path={`${WORM_CATALOG_PATH}/:id?`} element={<PointsWormMarket />} />

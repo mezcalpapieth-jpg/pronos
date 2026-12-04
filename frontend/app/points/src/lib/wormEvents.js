@@ -1,19 +1,24 @@
 import { validWormEventId } from '../../../src/lib/wormRoutes.js';
+import { wormOscarsCatalogYear, wormOscarsTitle, wormOscarsYear } from './wormOscars.js';
 
 export function groupWormEventCards(markets) {
   const events = new Map();
   const cards = [];
+  const oscarsYear = wormOscarsCatalogYear(markets.filter(market => market.source === 'worm'));
   for (const market of markets) {
-    const title = market.eventLabel || market.eventTitle;
+    const awardYear = market.source === 'worm' ? wormOscarsYear(market, oscarsYear) : null;
+    const title = awardYear ? wormOscarsTitle(awardYear, 'es') : market.eventLabel || market.eventTitle;
     if (market.source !== 'worm' || !validWormEventId(market.eventId) || !title) {
       cards.push(market);
       continue;
     }
-    let event = events.get(market.eventId);
+    const groupId = awardYear ? `oscars-${awardYear}` : market.eventId;
+    let event = events.get(groupId);
     if (!event) {
       event = {
-        id: `worm-event-${market.eventId}`,
+        id: `worm-event-${groupId}`,
         wormEventId: market.eventId,
+        ...(awardYear ? { oscarsYear: awardYear } : {}),
         source: 'worm',
         category: market.category,
         categoryLabel: market.categoryLabel,
@@ -22,13 +27,13 @@ export function groupWormEventCards(markets) {
         sport: market.sport,
         contracts: [],
       };
-      events.set(market.eventId, event);
+      events.set(groupId, event);
       cards.push(event);
     }
     event.contracts.push(market);
   }
   return cards.map(card => {
-    if (card.contracts?.length === 1 && card.wormEventId && card.category !== 'deportes' && card.category !== 'esports'
+    if (card.contracts?.length === 1 && card.wormEventId && !card.oscarsYear && card.category !== 'deportes' && card.category !== 'esports'
       && card.displayTitle === card.contracts[0].contractTitle) return card.contracts[0];
     return card;
   });

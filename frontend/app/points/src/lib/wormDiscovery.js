@@ -1,4 +1,5 @@
 import { extractNewsLocations, normalizeGeoLocationToCountry } from '../../../src/lib/newsGeo.js';
+import { isWormOscarsMarket } from './wormOscars.js';
 
 // Reuse Pronos category slugs and translation keys. Technology/science are not
 // evidence of AI; unrecognized provider categories stay visible under Other.
@@ -24,6 +25,18 @@ const ADDITIONAL_CATEGORIES = [
 
 const CATEGORY_BY_PROVIDER = new Map([...WORM_CATEGORIES, ...ADDITIONAL_CATEGORIES].map(item => [item.providerCategory, item]));
 const OTHER = CATEGORY_BY_PROVIDER.get('other');
+const ENTERTAINMENT = CATEGORY_BY_PROVIDER.get('entertainment');
+// The compact Worm catalog omits the child rules for Don Toliver's album features.
+const NITROUS_FEATURES_EVENT = 'CJq6N5pGfXxWdKXWpfujF6qnUcid6zxKwEbQJUDSoS6H';
+// Worm also puts news and novelty questions under WTF and Pop Culture. Use
+// explicit entertainment subjects from the market or its parent event.
+const ENTERTAINMENT_SUBJECTS = [
+  ['tv', /\b(?:emmys|emmy (?:awards|winner|nomination)|love island|saturday night live|snl|netflix (?:show|series)|(?:limited|drama|comedy|television) series|(?:on|made for) television)\b/],
+  ['cine', /\b(?:box office|golden globes|critics choice awards|netflix movie|film festival|best picture odds|highest grossing movie|rotten tomatoes score)\b/],
+  ['musica', /\b(?:grammys|grammy (?:awards|winner|nomination)|billboard (?:200|hot 100)|lollapalooza|coachella|spotify streams|streams in 20\d{2}|album (?:sales|equivalent units|of the year)|release a new (?:album|song)|announce a new tour|halftime show performers|top \d+ song|stagecoach 20\d{2} headliners?)\b/],
+  ['musica', /(?:^where will .+ perform this year$|\bperform at (?:madison square garden|las vegas sphere)\b)/],
+  ['farandula', /\b(?:taylor swift(?: s)? (?:wedding|views on)|highest daily view count|vogue (?:us )?20\d{2} cover models|sports illustrated swimsuit issue|call her daddy)\b/],
+];
 const CITY_ALIASES = new Map([['mexico city', 'Ciudad de México']]);
 // Bounded weather subjects observed in Worm's 2026-12-01 weather catalog. These
 // names resolve to the EXISTING newsGeo city table; no station coordinates are
@@ -76,6 +89,25 @@ function isWormEsports(market) {
   });
 }
 
+function isAlbumFeatureMarket(eventTitle, artist, description) {
+  const album = normalized(text(eventTitle).match(/^(.+?)\s*[·:]\s*features$/i)?.[1]);
+  if (!album || !artist) return false;
+  const clause = text(description, 32_000)
+    .match(/^If (.{1,300}?) is featured on the album (.{1,300}?), then the market resolves to Yes\./i);
+  return clause != null && normalized(clause[1]) === artist && normalized(clause[2]) === album;
+}
+
+function entertainmentTopic(market) {
+  if (isWormOscarsMarket(market)) return 'cine';
+  const eventTitle = market.eventTitle ?? market.event?.title;
+  const title = normalized(market.title);
+  const isNitrousFeature = (market.eventId ?? market.event?.condition_id) === NITROUS_FEATURES_EVENT
+    && normalized(eventTitle) === 'nitrous features';
+  if (isNitrousFeature || isAlbumFeatureMarket(eventTitle, title, market.description)) return 'musica';
+  const subjects = [normalized(eventTitle), title];
+  return ENTERTAINMENT_SUBJECTS.find(([, pattern]) => subjects.some(subject => pattern.test(subject)))?.[0];
+}
+
 export function classifyWormMarket(market = {}, { lang = 'es' } = {}) {
   const providerCategory = text(market?.providerCategory ?? market?.category, 128).toLowerCase();
   if (providerCategory === 'sports' && isWormEsports(market)) {
@@ -83,8 +115,14 @@ export function classifyWormMarket(market = {}, { lang = 'es' } = {}) {
       categoryLabel: 'Esports', providerCategoryLabel: lang === 'en' ? 'Sports' : 'Deportes', categoryTranslationKey: 'points.cat.esports' };
   }
   const mapped = CATEGORY_BY_PROVIDER.get(providerCategory) ?? OTHER;
+  const topic = ['wtf', 'entertainment'].includes(providerCategory) ? entertainmentTopic(market) : null;
+  if (topic) {
+    return { providerCategory, category: ENTERTAINMENT.category, categoryTags: [ENTERTAINMENT.category],
+      topicTags: [topic], categoryLabel: ENTERTAINMENT.label[lang] ?? ENTERTAINMENT.label.es,
+      providerCategoryLabel: mapped.label[lang] ?? mapped.label.es, categoryTranslationKey: ENTERTAINMENT.tKey };
+  }
   return { providerCategory: providerCategory || null, category: mapped.category,
-    categoryTags: [mapped.category], topicTags: mapped.category === 'other' ? [] : [mapped.category],
+    categoryTags: [mapped.category], topicTags: mapped === ENTERTAINMENT || mapped.category === 'other' ? [] : [mapped.category],
     categoryLabel: (mapped.category === 'other' ? OTHER : mapped).label[lang] ?? mapped.label.es,
     providerCategoryLabel: mapped.label[lang] ?? mapped.label.es, categoryTranslationKey: mapped.tKey };
 }
@@ -296,6 +334,7 @@ export function toWormPronosCard(market = {}, { lang = 'es' } = {}) {
   return {
     id, source: 'worm', surface: 'worm', readOnly: true, executionReady: false,
     title, question: displayTitle, eventId, eventTitle, eventLabel, displayTitle,
+    catalogTag: text(market.catalogTag, 64) || null,
     contractTitle: localized.title,
     ...classification,
     categoryTags: [...classification.categoryTags, ...(geoTags.length ? ['mexico'] : [])],

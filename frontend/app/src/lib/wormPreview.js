@@ -1,9 +1,11 @@
+import { WORM_CARD_BOOK_BATCH_SIZE } from '../../../shared/worm-card-books.js';
 import { WORM_HISTORY_RANGES } from '../../../shared/worm-history.js';
 import { validWormTopicCutoff, wormTopicFilter } from '../../../shared/worm-topic-filters.js';
 import { validWormEventId } from './wormRoutes.js';
 
 const ENDPOINT = '/api/worm-preview';
 export const WORM_TICKETS_MXN = [100, 300, 1000];
+const DEFAULT_RETRY_MS = 30_000;
 
 const ERRORS = {
   worm_preview_disabled: 'La vista previa de Worm está deshabilitada en este entorno.',
@@ -12,6 +14,7 @@ const ERRORS = {
   market_not_trading: 'El mercado ya no acepta operaciones.',
   invalid_market_id: 'Selecciona un mercado de la lista.',
   upstream_unavailable: 'El proveedor no respondió. Intenta nuevamente.',
+  worm_rate_limited: 'Las actualizaciones de Worm están en pausa. Intenta nuevamente en unos segundos.',
   stale_quote: 'La cotización caducó. Solicita una nueva.',
   stale_book: 'El libro está desactualizado. Vuelve a consultar.',
   funding_unavailable: 'Las rutas de fondeo no respondieron. Intenta nuevamente.',
@@ -28,7 +31,7 @@ const CATEGORIES = new Set(['politics', 'sports', 'crypto', 'wtf', 'tech', 'fina
 const CATALOG_SORTS = new Set(['trending', 'ending_soon', 'created', 'total_volume']);
 const sportSlug = value => typeof value === 'string' && /^[a-z0-9][a-z0-9._-]{0,63}$/.test(value);
 const validCursor = value => typeof value === 'string' && value.length <= 2000 && /^[\x21-\x7e]+$/.test(value);
-const PUBLIC_READS = ['markets', 'market', 'history', 'weather_events', 'weather_event', 'sports_catalog', 'soccer_card', 'sports_events', 'sports_event', 'event', 'snapshot', 'stream'];
+const PUBLIC_READS = ['markets', 'market', 'history', 'weather_events', 'weather_event', 'sports_catalog', 'soccer_card', 'sports_events', 'sports_event', 'event', 'snapshot', 'stream', 'card_books'];
 const validSnapshot = (result, id) => result?.source === 'worm' && result.readOnly === true
   && result.marketId === id && result.quoteOutcome === 'yes' && Number.isFinite(Date.parse(result.observedAt))
   && result.price && result.liquidity && result.movement && Array.isArray(result.sparkline);
@@ -42,6 +45,26 @@ function validMarketPage(result, maximum) {
 
 function validWeatherEventMarket(market) {
   return market.category === 'weather' && market.state === 'open' && marketId(market.eventId);
+}
+
+function retryDelay(milliseconds) {
+  return Number.isSafeInteger(milliseconds) && milliseconds > 0 ? Math.min(milliseconds, 2_147_483_647) : null;
+}
+
+function responseError(response, body) {
+  const providerCode = typeof body?.error === 'string' ? body.error : body?.error?.code;
+  const code = response.status === 429 ? 'worm_rate_limited' : providerCode;
+  if (typeof code !== 'string' || !Object.hasOwn(ERRORS, code)) {
+    return new Error('No se pudo completar la consulta. Intenta nuevamente.');
+  }
+
+  const error = Object.assign(new Error(ERRORS[code]), { code });
+  if (code === 'worm_rate_limited') {
+    const retryAfter = response.headers?.get?.('Retry-After');
+    const milliseconds = /^\d+$/.test(retryAfter ?? '') ? Number(retryAfter) * 1000 : NaN;
+    error.retryAfterMs = retryDelay(milliseconds) ?? DEFAULT_RETRY_MS;
+  }
+  return error;
 }
 
 export function wormQuoteExpired(expiresAt, now = Date.now()) {
@@ -64,10 +87,7 @@ export function createWormPreviewClient({ fetchImpl = globalThis.fetch, timeoutM
         headers: { Accept: 'application/json' }, signal: controller.signal,
       });
       const body = await response.json().catch(() => null);
-      if (!response.ok || body?.ok !== true || !body.data || typeof body.data !== 'object') {
-        const code = typeof body?.error === 'string' ? body.error : body?.error?.code;
-        throw new Error(ERRORS[code] || 'No se pudo completar la consulta. Intenta nuevamente.');
-      }
+      if (!response.ok || body?.ok !== true || !body.data || typeof body.data !== 'object') throw responseError(response, body);
       return body.data;
     } catch (error) {
       if (controller.signal.aborted && !signal?.aborted) {
@@ -89,13 +109,14 @@ export function createWormPreviewClient({ fetchImpl = globalThis.fetch, timeoutM
 
   return {
     async markets({ signal, cursor = null, limit = 20, category = null, q = null, sort = null,
-      sport = null, league = null, tag = null, resolutionAfter = null, lang = 'en' } = {}) {
+      sport = null, league = null, tag = null, group = null, resolutionAfter = null, lang = 'en' } = {}) {
       const phrase = typeof q === 'string' ? q.replace(/\s+/gu, ' ').trim() || null : null;
       if (!Number.isInteger(limit) || limit < 1 || limit > 100 || (cursor != null && !validCursor(cursor))
         || (category != null && !CATEGORIES.has(category)) || (sort != null && !CATALOG_SORTS.has(sort))
         || (sport != null && (category !== 'sports' || !sportSlug(sport)))
         || (league != null && (!sport || !sportSlug(league)))
         || (tag != null && !wormTopicFilter(category, tag))
+        || (group != null && (group !== 'event' || category !== 'wtf' || tag != null))
         || (resolutionAfter != null && !validWormTopicCutoff(resolutionAfter))
         || (q != null && typeof q !== 'string')
         || (phrase != null && (phrase.length < 2 || phrase.length > 200 || /[\x00-\x1f\x7f]/.test(phrase)))) {
@@ -103,9 +124,9 @@ export function createWormPreviewClient({ fetchImpl = globalThis.fetch, timeoutM
       }
       const result = await request({ view: 'markets', limit, ...(cursor ? { cursor } : {}),
         ...(category ? { category } : {}), ...(phrase ? { q: phrase } : {}), ...(sort ? { sort } : {}),
-        ...(sport ? { sport } : {}), ...(league ? { league } : {}), ...(tag ? { tag } : {}),
+        ...(sport ? { sport } : {}), ...(league ? { league } : {}), ...(tag ? { tag } : {}), ...(group ? { group } : {}),
         ...(resolutionAfter != null ? { resolutionAfter } : {}), ...(lang === 'es' ? { lang } : {}) }, signal);
-      if (!validMarketPage(result, tag ? limit * 2 : limit)) {
+      if (!validMarketPage(result, tag || group ? limit * 2 : limit)) {
         throw new Error('La lista de mercados está incompleta. Actualiza la consulta.');
       }
       return result;
@@ -249,6 +270,18 @@ export function createWormPreviewClient({ fetchImpl = globalThis.fetch, timeoutM
         throw new Error('El libro recibido no corresponde al resultado seleccionado.');
       }
       return result;
+    },
+    async cardBooks({ marketIds, signal }) {
+      if (!Array.isArray(marketIds) || !marketIds.length || marketIds.length > WORM_CARD_BOOK_BATCH_SIZE
+        || !marketIds.every(marketId) || new Set(marketIds).size !== marketIds.length) {
+        throw new Error('Selecciona mercados de la lista.');
+      }
+      const result = await request({ view: 'card_books', marketIds: [...marketIds].sort().join(',') }, signal);
+      if (!Array.isArray(result.books) || !result.books.every(book => marketIds.includes(book?.marketId))
+        || new Set(result.books.map(book => book.marketId)).size !== result.books.length) {
+        throw new Error('Los precios recibidos no corresponden a los mercados seleccionados.');
+      }
+      return { books: result.books, retryAfterMs: retryDelay(result.retryAfterMs) };
     },
     async trade(input, { signal } = {}) {
       if (!['buy', 'sell'].includes(input.side) || !WORM_TICKETS_MXN.includes(input.mxnAmount)) {

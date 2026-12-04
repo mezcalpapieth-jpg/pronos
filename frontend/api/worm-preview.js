@@ -14,6 +14,8 @@ import { createWormCardBooks } from './_lib/worm-card-books.js';
 import { createWormSnapshotService } from './_lib/worm-snapshot.js';
 import { createWormStreamService } from './_lib/worm-stream.js';
 import { readSession } from './_lib/session.js';
+import { createWormSharedStore } from './_lib/worm-shared-store.js';
+import { createWormBudgetFetch, createWormSharedReads, wormSharedStoreUnavailable } from './_lib/worm-shared-reads.js';
 
 const POLICY = Object.freeze({
   mode: 'read_only', tradingEnabled: false, fundingEnabled: false, leverage: 1,
@@ -49,6 +51,29 @@ const CATALOG_CACHE_SECONDS = Object.fromEntries([
 ]);
 const UNIT = 1_000_000n;
 
+function responseCacheSeconds({ view, range, live, only }, data) {
+  if (view === 'history' && WORM_HISTORY_RANGES[range]?.interval === '5m') return 30;
+  if (view === 'snapshot') return live ? 15 : 30;
+  if (view === 'stream' && !only) return 60;
+  if (view === 'card_books' && !data?.retryAfterMs && data?.books.length
+    && data.books.every(row => row.observedAt != null && !row.stale)) return 10;
+  return CATALOG_CACHE_SECONDS[view];
+}
+
+function sharedReadPolicy(query) {
+  if (query.view === 'book') return { freshMs: 5_000 };
+  if (query.view === 'stream') return query.only ? null : { freshMs: 60_000 };
+  if (query.view === 'snapshot') return { freshMs: 15_000 };
+  const ttl = CATALOG_CACHE_SECONDS[query.view] && responseCacheSeconds(query);
+  return ttl ? { freshMs: ttl * 1000, retentionMs: (ttl + 120) * 1000 } : null;
+}
+
+function publicReadKey(query) {
+  // Translation is applied after the read, so both languages reuse the same data.
+  const fields = Object.keys(query).filter(key => key !== 'lang').sort();
+  return 'public-read:' + JSON.stringify(fields.map(key => [key, query[key]]));
+}
+
 function readQuery(req) {
   const search = new URL(req.url || '/', 'http://localhost').searchParams;
   const query = req.query ?? Object.fromEntries(search);
@@ -56,7 +81,7 @@ function readQuery(req) {
   if ((query.view === 'market' || MARKET_LIST_VIEWS.includes(query.view))
     && Object.hasOwn(query, 'lang')) keys.push('lang');
   if (query.view === 'markets') {
-    for (const key of ['limit', 'cursor', 'category', 'q', 'sort', 'sport', 'league', 'tag', 'resolutionAfter']) {
+    for (const key of ['limit', 'cursor', 'category', 'q', 'sort', 'sport', 'league', 'tag', 'group', 'resolutionAfter']) {
       if (Object.hasOwn(query, key)) keys.push(key);
     }
   }
@@ -103,7 +128,7 @@ function readQuery(req) {
       ...(query.limit != null ? { limit: Number(query.limit) } : {}), cursor: query.cursor ?? null,
       category: query.category ?? null, q: query.q ?? null, sort: query.sort ?? null,
       sport: query.sport ?? null, league: query.league ?? null,
-      tag: query.tag, resolutionAfter: query.resolutionAfter == null ? null : Number(query.resolutionAfter),
+      tag: query.tag, group: query.group, resolutionAfter: query.resolutionAfter == null ? null : Number(query.resolutionAfter),
     }) };
   }
   if (query.view === 'weather_events' || query.view === 'sports_events') {
@@ -173,10 +198,72 @@ export function createWormPreviewHandler({
   trade = getWormTradeEstimate,
   funding = getWormFundingOptions,
   session = readSession,
-  snapshot = createWormSnapshotService({ market, book, fetchImpl, now }),
-  stream = createWormStreamService({ snapshot, now }),
+  snapshot,
+  stream,
+  sharedStore,
 } = {}) {
-  const cardBooks = createWormCardBooks({ book, fetchImpl, now });
+  let store = sharedStore;
+  let requiresStore = env.VERCEL === '1';
+  if (store === undefined && env.WORM_PREVIEW_ENABLED === 'true') {
+    try {
+      store = createWormSharedStore({ env, fetchImpl });
+    } catch {
+      requiresStore = true;
+    }
+  }
+  const budgetFetch = store && createWormBudgetFetch({ store, fetchImpl, now });
+  const pagesFetch = budgetFetch ? budgetFetch('pages') : fetchImpl;
+  const cardsFetch = budgetFetch ? budgetFetch('cards') : fetchImpl;
+  const readShared = store && createWormSharedReads({ store, now });
+  const cardBooks = createWormCardBooks({ book, fetchImpl: cardsFetch, now, readShared });
+  const loadSnapshot = snapshot ?? createWormSnapshotService({ market, book, fetchImpl: pagesFetch, now });
+  const loadStream = stream ?? createWormStreamService({ snapshot: loadSnapshot, now });
+
+  async function readView({ view, marketId, marketIds, eventId, outcome, side, direction, mxnAmount, usdcAmount,
+    cursor, limit, category, q, sort, sport, league, tag, group, resolutionAfter, range, depth, live, only }, req, res) {
+    switch (view) {
+      case 'markets':
+        return markets({ fetchImpl: pagesFetch, now, limit, cursor, category, q, sort, sport, league,
+          ...(tag ? { tag } : {}), ...(group ? { group } : {}), ...(resolutionAfter != null ? { resolutionAfter } : {}) });
+      case 'event':
+        return event({ fetchImpl: pagesFetch, eventId });
+      case 'weather_events':
+        return weatherEvents({ fetchImpl: pagesFetch, now, limit, cursor, resolutionAfter });
+      case 'weather_event':
+        return weatherEvent({ fetchImpl: pagesFetch, eventId });
+      case 'sports_catalog':
+        return sportsCatalog({ fetchImpl: pagesFetch });
+      case 'soccer_card':
+        return soccerCard({ eventId, fetchImpl: pagesFetch, now });
+      case 'sports_events':
+        return sportsEvents({ fetchImpl: pagesFetch, now, limit, cursor, sport, league, sort, resolutionAfter });
+      case 'sports_event':
+        return sportsEvent({ fetchImpl: pagesFetch, eventId });
+      case 'market':
+        return market({ marketId, fetchImpl: pagesFetch });
+      case 'history':
+        return history({ marketId, range, fetchImpl: pagesFetch, now });
+      case 'book':
+        return book({ marketId, outcome, depth: depth != null ? Number(depth) : undefined, fetchImpl: pagesFetch });
+      case 'card_books':
+        return cardBooks(marketIds);
+      case 'snapshot':
+        if (live === '1' && (await loadStream({ only: 'onair' })).onAir?.marketId !== marketId) {
+          throw checkoutError('invalid_query');
+        }
+        return loadSnapshot({ marketId });
+      case 'stream':
+        return loadStream({ only });
+      case 'trade': {
+        const conversion = tradeFx(await fx(), side, BigInt(mxnAmount), now());
+        const estimate = await trade({ marketId, outcome, side, usdcAmount: conversion.usdcAmount, fetchImpl: pagesFetch });
+        return tradePreview(estimate, conversion, Number(mxnAmount));
+      }
+      case 'funding':
+        return funding({ direction, mxnAmount: Number(mxnAmount), usdcAmount, fetchImpl, env, now, fx,
+          allowMeldQuote: env.WORM_MELD_ENABLED === 'true' && Boolean(session(req, res)?.sub) });
+    }
+  }
   return async function handler(req, res) {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -189,69 +276,15 @@ export function createWormPreviewHandler({
       return res.status(405).json({ ok: false, error: 'read_only_preview' });
     }
     try {
-      const { view, marketId, marketIds, eventId, outcome, side, direction, mxnAmount, usdcAmount, cursor, limit, category,
-        q, sort, lang, sport, league, tag, resolutionAfter, range, depth, live, only } = readQuery(req);
-      const ticket = Number(mxnAmount);
-      let data;
-      switch (view) {
-        case 'markets':
-          data = await markets({ fetchImpl, now, limit, cursor, category, q, sort, sport, league,
-            ...(tag ? { tag } : {}), ...(resolutionAfter != null ? { resolutionAfter } : {}) });
-          break;
-        case 'event':
-          data = await event({ fetchImpl, eventId });
-          break;
-        case 'weather_events':
-          data = await weatherEvents({ fetchImpl, now, limit, cursor, resolutionAfter });
-          break;
-        case 'weather_event':
-          data = await weatherEvent({ fetchImpl, eventId });
-          break;
-        case 'sports_catalog':
-          data = await sportsCatalog({ fetchImpl });
-          break;
-        case 'soccer_card':
-          data = await soccerCard({ eventId, fetchImpl, now });
-          break;
-        case 'sports_events':
-          data = await sportsEvents({ fetchImpl, now, limit, cursor, sport, league, sort, resolutionAfter });
-          break;
-        case 'sports_event':
-          data = await sportsEvent({ fetchImpl, eventId });
-          break;
-        case 'market':
-          data = await market({ marketId, fetchImpl });
-          if (lang === 'es') [data] = await localizeMarkets([data], { detail: true });
-          break;
-        case 'history':
-          data = await history({ marketId, range, fetchImpl, now });
-          break;
-        case 'book':
-          data = await book({ marketId, outcome, depth: depth != null ? Number(depth) : undefined, fetchImpl });
-          break;
-        case 'card_books':
-          data = await cardBooks(marketIds);
-          break;
-        case 'snapshot':
-          if (live === '1' && (await stream({ only: 'onair' })).onAir?.marketId !== marketId) {
-            throw checkoutError('invalid_query');
-          }
-          data = await snapshot({ marketId });
-          break;
-        case 'stream':
-          data = await stream({ only });
-          break;
-        case 'trade': {
-          const conversion = tradeFx(await fx(), side, BigInt(mxnAmount), now());
-          const estimate = await trade({ marketId, outcome, side, usdcAmount: conversion.usdcAmount, fetchImpl });
-          data = tradePreview(estimate, conversion, ticket);
-          break;
-        }
-        case 'funding':
-          data = await funding({ direction, mxnAmount: ticket, usdcAmount, fetchImpl, env, now, fx,
-            allowMeldQuote: env.WORM_MELD_ENABLED === 'true' && Boolean(session(req, res)?.sub) });
-          break;
-      }
+      const query = readQuery(req);
+      const { view, lang, range } = query;
+      if (requiresStore && !store && view !== 'funding') throw wormSharedStoreUnavailable();
+      const policy = sharedReadPolicy(query);
+      const result = readShared && policy
+        ? await readShared(publicReadKey(query), () => readView(query, req, res), policy)
+        : { data: await readView(query, req, res) };
+      let { data } = result;
+      if (lang === 'es' && view === 'market') [data] = await localizeMarkets([data], { detail: true });
       if (lang === 'es' && MARKET_LIST_VIEWS.includes(view) && Array.isArray(data.markets)) {
         const localizedMarkets = await localizeMarkets(data.markets);
         const localizedTitle = view === 'event'
@@ -259,19 +292,23 @@ export function createWormPreviewHandler({
           : null;
         data = { ...data, markets: localizedMarkets, ...(localizedTitle ? { localizedTitle } : {}) };
       }
-      const shortHistory = view === 'history' && WORM_HISTORY_RANGES[range]?.interval === '5m';
-      const snapshotTtl = view === 'snapshot' ? (live ? 15 : 30) : null;
-      const streamTtl = view === 'stream' && !only ? 60 : null;
-      const freshBookTtl = view === 'card_books' && data.books.every(row => row.observedAt != null) ? 10 : null;
-      const freshTtl = freshBookTtl ?? snapshotTtl ?? streamTtl ?? (shortHistory ? 30 : null);
-      const ttl = freshTtl ?? CATALOG_CACHE_SECONDS[view];
-      if (ttl) {
-        const stale = freshTtl == null ? `, stale-while-revalidate=${ttl}` : '';
+      const seconds = responseCacheSeconds(query, data);
+      const remaining = result.freshUntil ? Math.floor((result.freshUntil - now()) / 1000) : seconds;
+      const ttl = result.stale ? 0 : Math.min(seconds, remaining);
+      if (ttl > 0) {
+        const shortHistory = view === 'history' && WORM_HISTORY_RANGES[range]?.interval === '5m';
+        const revalidate = !shortHistory && CATALOG_CACHE_SECONDS[view] != null;
+        const stale = revalidate ? `, stale-while-revalidate=${ttl}` : '';
         res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
         res.setHeader('Vercel-CDN-Cache-Control', `public, s-maxage=${ttl}${stale}`);
       }
+      if (result.stale) data = { ...data, stale: true, ...(result.retryAfterMs ? { retryAfterMs: result.retryAfterMs } : {}) };
       return res.status(200).json({ ok: true, data, policy: POLICY });
     } catch (error) {
+      if (['worm_rate_limited', 'worm_store_unavailable', 'worm_read_pending'].includes(error?.code)) {
+        res.setHeader('Retry-After', String(Math.max(1, Math.ceil(error.retryAfterMs / 1000))));
+        return res.status(error.code === 'worm_rate_limited' ? 429 : 503).json({ ok: false, error: error.code });
+      }
       if (error?.code === 'invalid_query') return res.status(400).json({ ok: false, error: error.code });
       if (['invalid_fx', 'stale_fx', 'market_not_trading', 'market_not_found'].includes(error?.code)) {
         return res.status(422).json({ ok: false, error: error.code });
