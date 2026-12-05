@@ -83,7 +83,7 @@ function readQuery(req) {
   if ((query.view === 'market' || MARKET_LIST_VIEWS.includes(query.view))
     && Object.hasOwn(query, 'lang')) keys.push('lang');
   if (query.view === 'markets') {
-    for (const key of ['limit', 'cursor', 'category', 'q', 'sort', 'sport', 'league', 'tag', 'group', 'resolutionAfter']) {
+    for (const key of ['limit', 'cursor', 'category', 'q', 'sort', 'sport', 'league', 'tag', 'group', 'geo', 'resolutionAfter']) {
       if (Object.hasOwn(query, key)) keys.push(key);
     }
   }
@@ -130,7 +130,7 @@ function readQuery(req) {
       ...(query.limit != null ? { limit: Number(query.limit) } : {}), cursor: query.cursor ?? null,
       category: query.category ?? null, q: query.q ?? null, sort: query.sort ?? null,
       sport: query.sport ?? null, league: query.league ?? null,
-      tag: query.tag, group: query.group, resolutionAfter: query.resolutionAfter == null ? null : Number(query.resolutionAfter),
+      tag: query.tag, group: query.group, geo: query.geo, resolutionAfter: query.resolutionAfter == null ? null : Number(query.resolutionAfter),
     }) };
   }
   if (query.view === 'weather_events' || query.view === 'sports_events') {
@@ -223,11 +223,12 @@ export function createWormPreviewHandler({
   const loadStream = stream ?? createWormStreamService({ snapshot: loadSnapshot, now });
 
   async function readView({ view, marketId, marketIds, eventId, outcome, side, direction, mxnAmount, usdcAmount,
-    cursor, limit, category, q, sort, sport, league, tag, group, resolutionAfter, range, depth, live, only }, req, res) {
+    cursor, limit, category, q, sort, sport, league, tag, group, geo, resolutionAfter, range, depth, live, only }, req, res) {
     switch (view) {
       case 'markets':
         return markets({ fetchImpl: pagesFetch, now, limit, cursor, category, q, sort, sport, league,
-          ...(tag ? { tag } : {}), ...(group ? { group } : {}), ...(resolutionAfter != null ? { resolutionAfter } : {}) });
+          ...(tag ? { tag } : {}), ...(group ? { group } : {}), ...(geo ? { geo } : {}),
+          ...(resolutionAfter != null ? { resolutionAfter } : {}) });
       case 'featured':
         return getWormFeaturedFeed({ env, featuredPins, market, event, fetchImpl: pagesFetch, readShared, now });
       case 'event':

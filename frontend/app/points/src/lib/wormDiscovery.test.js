@@ -329,3 +329,48 @@ test('native browse keeps each source ordered while including external rows befo
   assert.deepEqual(interleaveWormMarkets([], ['a', 'b']), ['a', 'b']);
   assert.deepEqual(interleaveWormMarkets([1, 2, 3], []), [1, 2, 3]);
 });
+
+test('regional Worm cards keep the original political or economic subject and the primary category', () => {
+  const examples = [
+    ['politics', 'Campeche Governor Election Winner', 'mexico', 'politica'],
+    ['politics', 'Baja California Sur Congress Election Winner', 'mexico', 'politica'],
+    ['politics', 'Claudia Sheinbaum out as President of Mexico by December 31?', 'mexico', 'politica'],
+    ['politics', 'US strike on Mexico by December 31?', 'mexico', 'politica'],
+    ['politics', 'Venezuela leader end of 2026?', 'latam', 'politica'],
+    ['politics', "Who will be the next President of Brazil's Chamber of Deputies?", 'latam', 'politica'],
+    ['finance', 'Central Bank of Colombia decision in December', 'latam', 'finanzas'],
+    ['finance', 'Mexico Nominal GDP in 2026', 'mexico', 'finanzas'],
+  ];
+  for (const [category, eventTitle, region, primary] of examples) {
+    const card = toWormPronosCard({ id: 'some-id', title: 'Market outcome', eventTitle, category,
+      translations: { es: { eventTitle: 'Título traducido sin el lugar original' } } });
+    assert.equal(card.eventLabel, 'Título traducido sin el lugar original');
+    assert.equal(card.category, primary);
+    assert.ok(marketInCategory(card, 'mexico'));
+    assert.ok(marketInGeo(card, region));
+    assert.equal(marketInGeo(card, region === 'mexico' ? 'latam' : 'mexico'), false);
+    assert.deepEqual(card.geoLocations, []);
+  }
+});
+
+test('regional membership rejects incidental country names, false artwork, and conflicting geography', () => {
+  const examples = [
+    { category: 'politics', eventTitle: 'New Mexico Governor Election Winner' },
+    { category: 'politics', eventTitle: 'Will the New York Governor meet the President of Mexico?' },
+    { category: 'politics', eventTitle: 'What race or ethnicity will the 2028 presidential winner identify as?', title: 'Latin American' },
+    { category: 'politics', eventTitle: 'Campeche Governor Election Winner', geography: { countryCode: 'US' } },
+    { category: 'sports', eventTitle: 'Cruz Azul vs. Toluca', eventLogo: 'https://cdn.worm.wtf.example.org/events/logos/sports/ligamx.png' },
+    { category: 'sports', eventTitle: 'Liga MX TV ratings?', sport: 'soccer', league: 'mex.1' },
+    { category: 'sports', eventTitle: 'Cruz Azul vs. Toluca', sport: 'soccer', league: 'mex.1', eventLogo: 'https://cdn.worm.wtf/events/logos/sports/epl.png' },
+  ];
+  for (const example of examples) {
+    const card = toWormPronosCard({ id: 'some-id', title: 'Market outcome', ...example });
+    assert.deepEqual(card.geoTags, [], example.eventTitle);
+  }
+  for (const scope of [{ sport: 'soccer', league: 'mex.1' }, { eventLogo: 'https://cdn.worm.wtf/events/logos/sports/ligamx.png' }]) {
+    const card = toWormPronosCard({ id: 'some-id', title: 'Cruz Azul', category: 'sports', eventTitle: 'Cruz Azul vs. Toluca', ...scope });
+    assert.ok(marketInCategory(card, 'mexico'));
+    assert.ok(marketInTopic(card, 'deportes'));
+    assert.deepEqual(card.geoTags, ['mexico']);
+  }
+});

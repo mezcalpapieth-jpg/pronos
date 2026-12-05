@@ -544,3 +544,18 @@ test('soccer card data is optional read-only metadata scoped to a single verifie
   assert.equal(result.headers['Vercel-CDN-Cache-Control'], 'public, s-maxage=30, stale-while-revalidate=30');
   assert.deepEqual(calls, [ID]);
 });
+
+test('Worm preview forwards selected geography and rejects arbitrary or ambiguous scopes', async () => {
+  const calls = [];
+  const handler = createWormPreviewHandler({ env: ENABLED, markets: async input => {
+    calls.push(input);
+    return { markets: [], nextCursor: null };
+  } });
+  assert.equal((await request(handler, 'view=markets&category=politics&geo=latam&cursor=region-page')).code, 200);
+  assert.equal(calls[0].geo, 'latam');
+  assert.equal(calls[0].category, 'politics');
+  assert.equal(calls[0].cursor, 'region-page');
+  assert.equal((await request(handler, 'view=markets&geo=../../latam')).code, 400);
+  assert.equal((await request(handler, 'view=markets&category=politics&geo=mexico&tag=mexico-election')).code, 400);
+  assert.equal(calls.length, 1);
+});

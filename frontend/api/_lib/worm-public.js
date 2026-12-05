@@ -1,4 +1,5 @@
 // Public Worm data only. No wallet, key, draft, order or execution endpoints.
+import { wormGeoSearchTags } from '../../shared/worm-geography.js';
 import { WORM_HISTORY_RANGES } from '../../shared/worm-history.js';
 import { wormSoccerArtworkScope, wormSoccerFixtureNames } from '../../shared/worm-soccer-artwork.js';
 import { validWormTopicCutoff, wormTopicFilter } from '../../shared/worm-topic-filters.js';
@@ -102,19 +103,21 @@ function cursorToken(value, code = 'invalid_query') {
 }
 
 export function wormCatalogParameters({ limit = 20, cursor = null, category = null, q = null, sort = null,
-  sport = null, league = null, tag = null, group = null, resolutionAfter = null } = {}) {
+  sport = null, league = null, tag = null, group = null, geo = null, resolutionAfter = null } = {}) {
   if (!Number.isInteger(limit) || limit < 1 || limit > 100
       || (category != null && !CATALOG_CATEGORIES.has(category))
       || (sort != null && !CATALOG_SORTS.has(sort)) || (q != null && typeof q !== 'string')
       || (sport != null && (category !== 'sports' || typeof sport !== 'string' || !CATALOG_SPORT_SLUG.test(sport)))
       || (league != null && (sport == null || typeof league !== 'string' || !CATALOG_SPORT_SLUG.test(league)))
       || (tag != null && !wormTopicFilter(category, tag))
+      || (geo != null && (!wormGeoSearchTags(geo) || tag != null || group != null || sport != null))
       || (group != null && (group !== 'event' || category !== 'wtf' || tag != null))
       || (resolutionAfter != null && !validWormTopicCutoff(resolutionAfter))) fail('invalid_query');
   const phrase = q == null ? null : q.replace(/\s+/gu, ' ').trim() || null;
   if (phrase != null && (phrase.length < 2 || phrase.length > 200 || /[\x00-\x1f\x7f]/.test(phrase))) fail('invalid_query');
   return { limit, cursor: cursorToken(cursor), category, q: phrase, sort, sport, league,
-    ...(tag ? { tag } : {}), ...(group ? { group } : {}), ...(resolutionAfter != null ? { resolutionAfter } : {}) };
+    ...(tag ? { tag } : {}), ...(group ? { group } : {}), ...(geo ? { geo } : {}),
+    ...(resolutionAfter != null ? { resolutionAfter } : {}) };
 }
 
 function optionalString(value, max = 256) {
@@ -142,7 +145,8 @@ function structuredGeography(value) {
 
 function catalogMetadata(row) {
   const createdAt = secondsDate(row.created);
-  const geography = structuredGeography(row.geography) ?? structuredGeography(row.location);
+  const geography = structuredGeography(row.geography) ?? structuredGeography(row.location)
+    ?? structuredGeography(row.event?.geography) ?? structuredGeography(row.event?.location);
   return {
     eventId: optionalString(row.event?.condition_id, 512), eventLogo: optionalString(row.event?.logo, 2000),
     eventThumbnail: optionalString(row.event?.thumbnail_url, 2000),
@@ -227,19 +231,23 @@ function futureResolution(row, observedTime) {
 }
 
 export async function getWormMarkets({ fetchImpl = globalThis.fetch, now = Date.now, ...input } = {}) {
-  const { limit, cursor, category, q, sort, sport, league, tag, group, resolutionAfter } = wormCatalogParameters(input);
+  const { limit, cursor, category, q, sort, sport, league, tag, group, geo, resolutionAfter } = wormCatalogParameters(input);
   const observedTime = now();
   const sportsFilters = { ...(sport ? { sport } : {}), ...(league ? { league } : {}) };
-  const eventResults = Boolean(tag || group === 'event');
+  const searchTag = geo ? wormGeoSearchTags(geo) : tag;
+  const eventResults = Boolean(searchTag || group === 'event');
   const query = { state: 'open', limit, ...(cursor ? { cursor } : {}), ...(category ? { category } : {}),
     ...sportsFilters, ...(sort ? { sort } : {}), ...(q ? { q } : {}),
-    ...(tag ? { tag } : {}), mode: 'keyword', result_type: eventResults ? 'event' : 'market',
+    ...(searchTag ? { tag: searchTag } : {}), mode: 'keyword', result_type: eventResults ? 'event' : 'market',
     resolution_time_gt: catalogResolutionCutoff(resolutionAfter, observedTime) };
   // Keep the provider cursor with the filters and sort that produced it.
   const { data, meta } = await get('/search/', query, fetchImpl, { maxBytes: EVENT_RESPONSE_BYTES });
   if (!Array.isArray(data) || data.length > limit) fail('worm_invalid_data');
   const rows = data.map(hit => searchSummary(hit, query.result_type));
-  const markets = eventResults ? rows.flatMap(event => catalogEventMarkets(event, category, observedTime))
+  const markets = eventResults ? rows.flatMap(event => {
+    const eventCategory = geo && !category && CATALOG_CATEGORIES.has(event.category) ? event.category : category;
+    return eventCategory ? catalogEventMarkets(event, eventCategory, observedTime) : [];
+  })
     .map(market => tag === 'oscars' ? { ...market, catalogTag: tag } : market)
     : rows.filter(row => row.state === 'open' && futureResolution(row, observedTime)).map(row => {
     const market = normalizedMarket(row);
@@ -255,7 +263,7 @@ export async function getWormMarkets({ fetchImpl = globalThis.fetch, now = Date.
   const nextCursor = cursorToken(meta.next_cursor, 'worm_invalid_data');
   return { source: 'worm', readOnly: true, observedAt: new Date(observedTime).toISOString(),
     markets, nextCursor, hasMore: nextCursor != null, pageSize: limit,
-    filters: { category, q, ...sportsFilters, ...(tag ? { tag } : {}), ...(group ? { group } : {}) }, sort, detailRequired: true };
+    filters: { category, q, ...sportsFilters, ...(tag ? { tag } : {}), ...(group ? { group } : {}), ...(geo ? { geo } : {}) }, sort, detailRequired: true };
 }
 
 export async function searchWormAdminEvents({ fetchImpl = globalThis.fetch, now = Date.now, ...input } = {}) {
@@ -301,7 +309,8 @@ function eventParent(event) {
     fail('worm_invalid_data');
   }
   return { condition_id: event.condition_id, title: text(event.title, 1000), logo: text(event.logo, 2000),
-    description: text(event.description), thumbnail_url: text(event.thumbnail_url, 2000) };
+    description: text(event.description), thumbnail_url: text(event.thumbnail_url, 2000),
+    geography: event.geography, location: event.location };
 }
 
 function eventMarkets(parent, rows) {
