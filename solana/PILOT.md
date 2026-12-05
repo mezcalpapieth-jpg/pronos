@@ -12,7 +12,14 @@ Review the $50 scenario and label its simulated winner before running the resuma
 
 Re-run a short-dated candidate screen before the opening window. Match kickoff against the league schedule and verify the exact Worm child, the Polymarket condition, the ordered outcomes and the rule revision. Sweep both direct asks at the promised ticket sizes twice. Archive those snapshots and their receipt times. If either side loses depth, keep the affected market out of the allowlist. Label settlement holds separately from unavailable quotes.
 
-The December 5 screening pass inspected 24 unique sports children. Twelve open candidates had a Polymarket source and a Worm start time within four days. Four supported 100 shares on both sides at that observation, across two distinct parent games. Those are screening observations. A three-to-five-parent launch slate still needs a fresh second check, independently sourced schedules and an operator review. The $50 replay selection remains separate from the live pilot slate.
+A December 5 recheck found four distinct December 7 games with enough depth for 100 shares on both sides in two direct reads at 14:20–14:21 UTC. The kickoff column shows Worm's reported UTC time. These candidates still need independent schedule and settlement-rule checks, fresh depth near launch and operator approval. They do not affect the $50 replay selection.
+
+| Candidate child | Worm kickoff UTC | YES / NO best asks | Worm market |
+| --- | --- | --- | --- |
+| Venezia FC vs. Sassuolo · Venezia win | Dec 7, 17:30 | 0.45 / 0.56 | [Child](https://api.worm.wtf/markets/8aozw8TekpEkYqgXujbygFp2fMskMJg4YfUEmt7ogiEt/) |
+| Fiorentina vs. Cagliari · Fiorentina win | Dec 7, 19:45 | 0.58 / 0.43 | [Child](https://api.worm.wtf/markets/8KupmzfNj3qjjT5po7PTxnVd8ByhdnS6MDSS5pPJfrTC/) |
+| Sevilla vs. Málaga · Sevilla win | Dec 7, 20:00 | 0.68 / 0.33 | [Child](https://api.worm.wtf/markets/6kV62sN6ymjcVrYjDoMGrandFF8v8QWnpmMB19nWfTHi/) |
+| Alverca vs. Moreirense · Alverca win | Dec 7, 20:15 | 0.52 / 0.49 | [Child](https://api.worm.wtf/markets/2XjMz1PZjiWTY5Lk9mTCHcmw1nkb2XFGmQLD7xbBSXhC/) |
 
 The live pilot still needs approved enrollment, test-funding allocations and bounds, signer and monitoring ownership, and an operator covering source changes and claim holds. Participants should remain off the allowlist until those items and the exact hosted public Devnet loop pass. The first demo uses controlled external Devnet wallets. Embedded Turnkey and scoped SOL sponsorship remain separate implementation and verification work.
 
