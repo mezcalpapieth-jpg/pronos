@@ -117,9 +117,9 @@ function arrange() {
       alice.toBuffer(), bought.subarray(32), number(1), number(123), number(0, 1)]));
     terminal = true;
   }
-  function recordPosition(claimed = false) {
+  function recordPosition({ yes = 100n * UNIT, no = 0n, claimed = false, payout = 0n } = {}) {
     position = info(programId, Buffer.concat([accountDisc('Position'), market.toBuffer(), alice.toBuffer(),
-      number(100n * UNIT), number(0), number(77_700_000), number(claimed ? 1 : 0, 1), number(claimed ? 100n * UNIT : 0), number(0, 1)]));
+      number(yes), number(no), number(77_700_000), number(claimed ? 1 : 0, 1), number(payout), number(0, 1)]));
   }
   return { handler, buyer, config, deployment, calls, recordFinalizedReceipt, recordPosition,
     expire: () => { slotExpired = true; }, terminal: () => { terminal = true; } };
@@ -275,6 +275,8 @@ test('expires an unsigned attempt by finalized block height and keeps finalized 
   const view = (await request(handler, { query: `view=position&wallet=${wallet}` })).value.data;
   assert.equal(view.canClaim, true);
   assert.equal(view.yesShares, '100000000');
+  assert.equal(view.claimablePayout, '100000000');
+  assert.equal(view.payout, '0');
   errorIs(await request(handler, { body: { action: 'quote', wallet, side: 'yes', shares: '10' } }), 409, 'demo_buys_paused');
   const claim = (await request(handler, { body: { action: 'claim', wallet } })).value.data.operation;
   assert.equal(claim.kind, 'claim');
@@ -283,9 +285,38 @@ test('expires an unsigned attempt by finalized block height and keeps finalized 
   test.config.conn.getBlockHeight = async () => 199;
   await request(handler, { body: { action: 'submit', wallet, operationId: claim.id, signedTransaction: sign(claim, buyer) } });
   assert.equal(calls.length, 1);
-  test.recordPosition(true);
+  test.recordPosition({ claimed: true, payout: BigInt(view.claimablePayout) });
   test.terminal();
   assert.equal((await request(handler, { query: `view=status&operationId=${claim.id}&wallet=${wallet}` })).value.data.operation.state, 'finalized');
+  const claimed = (await request(handler, { query: `view=position&wallet=${wallet}` })).value.data;
+  assert.equal(claimed.canClaim, false);
+  assert.equal(claimed.claimablePayout, '0');
+  assert.equal(claimed.payout, view.claimablePayout);
+});
+
+test('positions preview only the finalized unclaimed payout from their winning shares', async () => {
+  const { handler, buyer, deployment, recordPosition } = arrange();
+  const query = `view=position&wallet=${buyer.publicKey.toBase58()}`;
+  const positionView = async () => (await request(handler, { query })).value.data;
+  deployment.marketStatus = 'finalized';
+  assert.equal((await positionView()).claimablePayout, '0');
+  recordPosition({ yes: 7n * UNIT, no: 11n * UNIT });
+  for (const status of ['open', 'paused']) {
+    deployment.marketStatus = status;
+    const view = await positionView();
+    assert.equal(view.canClaim, false);
+    assert.equal(view.claimablePayout, '0');
+  }
+  deployment.marketStatus = 'finalized';
+  assert.equal((await positionView()).claimablePayout, '7000000');
+  deployment.activeMarket.payoutYes = 0n;
+  deployment.activeMarket.payoutNo = UNIT;
+  assert.equal((await positionView()).claimablePayout, '11000000');
+  recordPosition({ yes: 7n * UNIT });
+  const losing = await positionView();
+  assert.equal(losing.canClaim, true);
+  assert.equal(losing.claimablePayout, '0');
+  assert.equal(losing.payout, '0');
 });
 
 test('the durable store uses shared transport only with isolated bounded atomic keys', async () => {

@@ -63,11 +63,17 @@ export function createWormSolanaDemoRuntime({ config, deployment, store, wallet,
 
   async function position() {
     const { token, position: found } = await walletState();
+    const claimable = Boolean(found && !found.claimed && deployment.marketStatus === 'finalized');
     return { wallet: walletId, tokenAccount: tokenAddress.toBase58(), tokenBalance: (token?.amount ?? 0n).toString(),
       yesShares: (found?.yesShares ?? 0n).toString(), noShares: (found?.noShares ?? 0n).toString(),
       totalPaid: (found?.totalPaid ?? 0n).toString(), payout: (found?.payout ?? 0n).toString(), claimed: found?.claimed === true,
-      canClaim: Boolean(token && found && !found.claimed && deployment.marketStatus === 'finalized'),
+      claimablePayout: claimable ? positionPayout(found) : '0', canClaim: Boolean(token && claimable),
       buysPaused: deployment.buysPaused || now() >= config.cutoff * 1_000, marketStatus: deployment.marketStatus };
+  }
+
+  function positionPayout({ yesShares, noShares }) {
+    const { payoutYes, payoutNo } = deployment.activeMarket;
+    return claimAmount({ yes: yesShares, no: noShares, payoutYes, payoutNo }).toString();
   }
 
   async function replace(operation, patch) {
@@ -183,8 +189,7 @@ export function createWormSolanaDemoRuntime({ config, deployment, store, wallet,
       if (!existingPosition) rents.push(POSITION_BYTES);
     } else {
       if (!existingPosition || existingPosition.claimed) throw demoError('claim_unavailable', 409);
-      const { payoutYes, payoutNo } = deployment.activeMarket;
-      expectedPayout = claimAmount({ yes: existingPosition.yesShares, no: existingPosition.noShares, payoutYes, payoutNo }).toString();
+      expectedPayout = positionPayout(existingPosition);
       tx = new Transaction(common).add(instructions(programId).claim({ owner: wallet, market, mint, ownerToken: tokenAddress }));
     }
     const [fee, balance, ...rent] = await Promise.all([
