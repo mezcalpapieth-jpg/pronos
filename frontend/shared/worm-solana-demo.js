@@ -4,6 +4,10 @@ export const WORM_SOLANA_DEMO = Object.freeze({
   conditionId: '0xfe1c00ef5583143875abb67bef9254a7e1a2afeb48ff83926c3c61ff947a927d',
 });
 
+// Devnet market cycles the hosted demo accepts. A later cycle reuses the same
+// config, mint and vault with a fresh market and trading cutoff.
+export const WORM_SOLANA_DEMO_CYCLES = Object.freeze([1050, 1051, 1052]);
+
 export function isWormSolanaDemoEnabled(env) {
   return env?.WORM_PREVIEW_ENABLED === 'true'
     && env.VERCEL_ENV === 'preview'

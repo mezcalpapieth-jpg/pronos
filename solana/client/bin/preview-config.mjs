@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { WORM_SOLANA_DEMO } from '../../../frontend/shared/worm-solana-demo.js';
+import { WORM_SOLANA_DEMO, WORM_SOLANA_DEMO_CYCLES } from '../../../frontend/shared/worm-solana-demo.js';
 import { marketRecordDigest, sha256Hex, validateMarketRecord } from '../../../frontend/api/_lib/worm-solana-quote.js';
 
 const PROGRAM_ID = 'FRpkfFXXLHqiqX7gXjcUqbbnLFfVYkyjkTFy8ZaGJAAJ';
@@ -27,7 +27,7 @@ async function main() {
   record.review = review;
   if (record.mode !== 'replay' || record.wormChildId !== WORM_SOLANA_DEMO.marketId
     || record.wormParentId !== WORM_SOLANA_DEMO.eventId || record.polymarketConditionId !== WORM_SOLANA_DEMO.conditionId
-    || record.cycleId !== 1050 || record.review.synthetic !== true || marketRecordDigest(record) !== deployment.recordDigest) {
+    || !WORM_SOLANA_DEMO_CYCLES.includes(record.cycleId) || record.review.synthetic !== true || marketRecordDigest(record) !== deployment.recordDigest) {
     throw new Error('Reviewed record differs from the SOL $50 Devnet deployment');
   }
   const { admin, quote, resolver } = deployment.authorities;

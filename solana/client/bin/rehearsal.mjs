@@ -25,7 +25,7 @@ import {
   UNIT, validateMarketRecord,
 } from '../../../frontend/api/_lib/worm-solana-quote.js';
 import { getWormMarket } from '../../../frontend/api/_lib/worm-public.js';
-import { WORM_SOLANA_DEMO } from '../../../frontend/shared/worm-solana-demo.js';
+import { WORM_SOLANA_DEMO, WORM_SOLANA_DEMO_CYCLES } from '../../../frontend/shared/worm-solana-demo.js';
 import { buildBuyTransaction, decode, encodeBuyArgs, instructions, pdas, verifyBuyTransaction } from '../src/program.js';
 import { reconcile } from '../src/reconcile.js';
 import { finalizedBlockhash, runFinalizedStep, withRehearsalLock, writePrivateJson as writeJson } from '../src/rehearsal-journal.js';
@@ -268,7 +268,7 @@ async function cmdSetup() {
     requireMatch(reviewed.wormParentId, WORM_SOLANA_DEMO.eventId, 'SOL December parent');
     requireMatch(reviewed.wormChildId, WORM_SOLANA_DEMO.marketId, 'SOL $50 child');
     requireMatch(reviewed.polymarketConditionId, WORM_SOLANA_DEMO.conditionId, 'SOL $50 venue condition');
-    requireMatch(reviewed.cycleId, 1050, 'SOL $50 cycle');
+    if (!WORM_SOLANA_DEMO_CYCLES.includes(reviewed.cycleId)) throw new Error(`SOL $50 cycle ${reviewed.cycleId} is not allowed`);
     requireMatch(reviewed.review.synthetic, true, 'synthetic resolution label');
     const payout = payoutForSides({ record: reviewed, payouts: reviewed.review.payouts });
     requireMatch(reviewed.review.simulatedWinner, payout.payoutYes === UNIT ? 'yes' : 'no', 'explicit simulated winner');
@@ -393,6 +393,41 @@ async function cmdSetup() {
   state.deployment = ready;
   await saveState(state);
   log(`Devnet rehearsal ready: ${ready.market}`);
+}
+
+// Open a fresh SOL $50 market on the existing config, mint and vault after a
+// cycle's cutoff passed with no activity. The earlier cycle stays archived in
+// state.previousCycles; `setup` then creates only the new market.
+async function cmdNewCycle() {
+  if (!solDemo) throw new Error('new-cycle is only for the SOL $50 rehearsal');
+  const cycleId = Number(flag('cycle-id'));
+  const cutoffMinutes = Number(flag('cutoff-minutes'));
+  if (!WORM_SOLANA_DEMO_CYCLES.includes(cycleId)) throw new Error(`--cycle-id must be one of ${WORM_SOLANA_DEMO_CYCLES.join(', ')}`);
+  if (!Number.isFinite(cutoffMinutes) || cutoffMinutes <= 0) throw new Error('--cutoff-minutes must be a positive number');
+  const state = await loadState();
+  if (!state.deployment || !state.record || !state.reviewedRecord) throw new Error('finish setup for the current cycle first');
+  if (state.record.cycleId === cycleId) throw new Error(`cycle ${cycleId} is already the current cycle`);
+  if ((state.previousCycles ?? []).some(row => row.record.cycleId === cycleId)) throw new Error(`cycle ${cycleId} was already used`);
+  const activity = Object.keys(state.journal).filter(id => !id.startsWith('setup:'));
+  if (activity.length || state.operations?.length || state.browser) {
+    throw new Error(`the current cycle has activity (${activity.join(', ') || 'operations'}); settle it instead`);
+  }
+  const ctx = await context();
+  const { connection } = ctx;
+  const slot = await connection.getSlot('finalized');
+  const chainTime = await connection.getBlockTime(slot);
+  if (!Number.isFinite(chainTime) || chainTime * 1000 < Date.parse(state.record.tradingCutoff)) {
+    throw new Error('the current cycle is still open; use it instead of starting a new one');
+  }
+  state.previousCycles = [...(state.previousCycles ?? []),
+    { record: state.record, deployment: state.deployment, marketSignature: state.journal['setup:market'] }];
+  delete state.journal['setup:market'];
+  delete state.deployment;
+  delete state.record;
+  state.reviewedRecord = { ...state.reviewedRecord, cycleId };
+  state.setup = { ...state.setup, cutoffMinutes };
+  await saveState(state);
+  log(`Archived cycle ${state.previousCycles.at(-1).record.cycleId}. Run setup to create cycle ${cycleId} with a ${cutoffMinutes}-minute cutoff.`);
 }
 
 async function cmdTransferCheck() {
@@ -836,7 +871,7 @@ async function cmdRun() {
 }
 
 const COMMANDS = {
-  keys: cmdKeys, review: cmdReview, setup: cmdSetup, 'transfer-check': cmdTransferCheck, buy: () => cmdBuy(),
+  keys: cmdKeys, review: cmdReview, setup: cmdSetup, 'new-cycle': cmdNewCycle, 'transfer-check': cmdTransferCheck, buy: () => cmdBuy(),
   pause: () => marketPause(true), unpause: () => marketPause(false),
   'import-buy': () => cmdImportBrowser('buy'), 'import-claim': () => cmdImportBrowser('claim'),
   finalize: () => cmdFinalize(), claim: () => cmdClaim(), reconcile: cmdReconcile, 'browser-proof': cmdBrowserProof, run: cmdRun,

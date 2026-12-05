@@ -1,6 +1,6 @@
 import { Connection, Keypair, PublicKey } from '@solana/web3.js';
 import { TOKEN_PROGRAM_ID, unpackAccount, unpackMint } from '@solana/spl-token';
-import { WORM_SOLANA_DEMO } from '../../shared/worm-solana-demo.js';
+import { WORM_SOLANA_DEMO, WORM_SOLANA_DEMO_CYCLES } from '../../shared/worm-solana-demo.js';
 import { decode, pdas } from './worm-solana-program.js';
 import { marketKey, marketRecordDigest, parseMicro, payoutForSides, sha256Hex } from './worm-solana-quote.js';
 
@@ -40,7 +40,7 @@ export function loadWormSolanaDemoConfig(env) {
     if (settings.programId !== PROGRAM_ID || !Number.isSafeInteger(settings.programDataSlot) || settings.programDataSlot < 1
       || record.mode !== 'replay' || record.wormChildId !== WORM_SOLANA_DEMO.marketId
       || record.wormParentId !== WORM_SOLANA_DEMO.eventId || record.polymarketConditionId !== WORM_SOLANA_DEMO.conditionId
-      || record.cycleId !== 1050 || record.marketId !== 'replay-sol-50' || record.review?.synthetic !== true
+      || !WORM_SOLANA_DEMO_CYCLES.includes(record.cycleId) || record.marketId !== 'replay-sol-50' || record.review?.synthetic !== true
       || !HEX_32.test(record.review?.evidenceDigest ?? '') || sha256Hex(fixture) !== FIXTURE_DIGEST
       || !Array.isArray(record.ticketShares) || record.ticketShares.length < 1 || record.ticketShares.length > 3
       || record.ticketShares.some(shares => !/^(?:10|50|100)$/.test(shares))) throw new Error();
