@@ -1,0 +1,32 @@
+{
+  "kind": "pronos.worm-solana.public-devnet-proof.v1",
+  "cluster": "devnet",
+  "recordedAt": "2026-12-05T23:05:00Z",
+  "note": "Buys and claims were sent from the operator CLI (not the browser). Synthetic, simulated YES result on the open SOL $50 contract. Test MXNP only.",
+  "programId": "FRpkfFXXLHqiqX7gXjcUqbbnLFfVYkyjkTFy8ZaGJAAJ",
+  "config": "AEfUUYQkRowFsDRSfni2dgNfeeLFWqgQk1t2FM1qFXpf",
+  "vault": "HH2HBcqGvKvmP1mXPZhB2xRpXX7PwPFjNLs3GD2wMiSY",
+  "mint": "HaVFXxGTQcSrVS3KvQVm8eR6oJU4w5DC7xFvS15PbCNx",
+  "worm": { "parent": "4rAsTcv3AK5iJMCkEunaCgCKFMZ8MSScLLvtpaz2xCRQ", "child": "FMNY1DZrUV96iJtGMZYp4jBGirpsab9eBU6hPVhJYnn8" },
+  "polymarketConditionId": "0xfe1c00ef5583143875abb67bef9254a7e1a2afeb48ff83926c3c61ff947a927d",
+  "evidenceDigest": "76f11543ea7095690cbb75a0f1b2468e43edf28936c174ba63eb7bee0d3cefc7",
+  "previousCycle": { "cycleId": 1050, "market": "Eac6FgjZhou5By1JNzDhiy5b9XZfKCGjW1X9WUHuVUnu", "status": "expired before the hosted Preview was ready; no buys" },
+  "cycle": {
+    "cycleId": 1051,
+    "market": "HxmLwMouf2A58z5PED1jbT9Xu5NLREPGoVUgL8vrXzm",
+    "createMarket": "GnmaHq2ncYoX7eSV3rwg29wnT1Hzj83pGMbX7grUqVuNPgHBTnnLc86NTDz2XAzb5Hg8sCBxyEd2x9G7svMktKh",
+    "tradingCutoff": "2026-12-05T22:56:41Z"
+  },
+  "wallets": { "a": "D4xJ57RsutkwXMsT98xteqkzDWUhbLumrznZ1jL7dUr8", "b": "83s4rRdPcTtLGrdvDrX4JpU9qgU2vPK4dC2NBU7oAJX5" },
+  "buys": {
+    "a": { "side": "yes", "shares": "100", "total": "77.70", "signature": "4DKykmZYwpNvzmBtqbAsZCH7XLNPgpQzHTKUzJoJT77if2AhhFBEtSWQFxPqgUbjMduarazXsbWcqAsebYrfmznt" },
+    "b": { "side": "no", "shares": "100", "total": "28.35", "signature": "4DGjamzkB5K7fmBGCjM7PkRrirDw53b5jaTxiPu8JTeu9bPV9wnGbRqdpefAFc5As9XKEHch8GWXxk82Kpf46LNc" }
+  },
+  "settlement": { "payouts": [1000000, 0], "winner": "yes", "synthetic": true, "signature": "i2SwYT1J8victZtN6Yv61MZQYTmP4B2ri9XeEqkzkjqLjHdGqXrS4nJgn2F8GRJST5cb1fcd1pY3vtL7naczT76" },
+  "claims": {
+    "a": { "amount": "100.00", "signature": "3m8wV9qL9Wo92M5vXNiJC4yp5kaTMaVH3ajD9GRQFL93YvaR55y88Brep1qvJjCswkZggdvMVyrdQxNmUBXsJVMD" },
+    "b": { "amount": "0.00", "signature": "4GEHmayk3PjhnGovtbWNbQB46kCfuMeSfiedAFZkUvXxACvRAz1ufkYEsBAWpehTa3B8WpoqSA85ECMsWZQmjVq3" }
+  },
+  "endingBalances": { "a": "522.30", "b": "471.65", "vault": "1006.05", "outstandingLiability": "0" },
+  "reconcile": "PASS: positions and payouts match finalized transactions"
+}
