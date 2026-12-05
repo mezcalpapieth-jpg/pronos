@@ -74,25 +74,39 @@ solana program deploy target/deploy/pronos_tournament.so \
   --program-id target/deploy/pronos_tournament-keypair.json   # keep this key and the upgrade authority backed up
 
 cd client && npm ci
-node bin/rehearsal.mjs keys        # admin, quote, resolver and wallets a/b under rehearsal/.state (gitignored)
-# Fund the printed admin address with ~3 Devnet SOL.
+node bin/rehearsal.mjs keys        # Check the expected signer files in the private rehearsal directory.
+# A separate Devnet program ID may generate its own rehearsal signers.
 node bin/rehearsal.mjs review --reviewer <name> --condition 0x<polymarket condition> \
   --outcomes "<outcome 0>|<outcome 1>" --yes-index <0|1> --payouts <a>,<b> --kickoff <ISO time>
-node bin/rehearsal.mjs run --cutoff-minutes 3
+node bin/rehearsal.mjs run --cutoff-minutes 5
 ```
 
-`review` reads the Worm child and the Polymarket resolution, prints them, archives the raw
-responses and their digest, and records the reviewer's mapping. Check the printed outcome
-order before trusting it. `run` creates the test mint, initializes the program and vault,
-funds the wallets, proves a signed SPL transfer, buys 100 YES with wallet A and 100 NO with
-wallet B from the replay book, pauses buys, waits for the rehearsal cutoff, finalizes, claims
-for both wallets, tries a second claim for A (expected to fail on chain), reconciles, and writes
-`rehearsal/runs/<deployment>-<time>.json`. The demo passes when that file says `"pass": true`.
+`review` archives the source evidence and the reviewer's mapping. Setup derives
+canonical SPL associated token accounts for both buyer wallets and uses one
+six-decimal test MXNP mint. The program vault is a separate PDA, with the
+config PDA as its token authority.
 
-The CLI refuses a non-Devnet RPC (genesis hash check), a program ID that is not deployed, and
-state from another program ID. Every step can also run on its own: `setup`, `transfer-check`,
-`buy --wallet a --side yes --shares 100`, `pause`, `unpause`, `finalize`, `claim --wallet a`,
-`reconcile`.
+Each signed transaction is saved privately before submission. Reuse the
+same rehearsal directory and rerun the same command after an interruption.
+The CLI checks finalized signature history and rebroadcasts the same signed
+bytes when needed. It verifies the on-chain state before replacing an expired
+transaction. If a killed process left `rehearsal.lock`, confirm the recorded
+PID has stopped before removing that lock. Keep all key files and the journal
+private. Only the proof file is designed to be shared.
+
+The CLI checks the Devnet genesis, executable program, config, mint, vault,
+both associated token accounts, authorities, market PDA, and reviewed record
+digest. On the existing public program, it requires the intended role keys
+listed in [STATUS.md](STATUS.md). For a separately authorized deployment,
+set `PRONOS_TOURNAMENT_PROGRAM_ID` explicitly. Setup funds only shortfalls,
+using current Devnet rent for the required accounts and a fee reserve.
+An initialized config from another rehearsal requires a separate deployment.
+
+Individual commands include `setup`, `transfer-check`,
+`buy --wallet a --side yes --shares 100`, `pause`, `unpause`, `finalize`,
+`claim --wallet a`, and `reconcile`. When deliberately making a second
+manual buy with the same arguments or another pause after unpausing it, use a
+new `--operation-id`. Reuse the same ID when retrying that manual action.
 
 ## SOL $50 tournament rehearsal
 
@@ -101,17 +115,23 @@ and verifies the live Worm and Polymarket IDs and YES/NO mapping. The live
 market is still open, so the rehearsal uses a synthetic book and a separately
 labeled simulated winner, with test MXNP only.
 
-With the authorized Devnet rehearsal keys already in `PRONOS_REHEARSAL_DIR`,
-run from `solana/client`.
+With the authorized role key files in `PRONOS_REHEARSAL_DIR/keys`, run
+from `solana/client`.
 
 ```bash
 node bin/rehearsal.mjs review --scenario sol-50 --reviewer "<reviewer>" --simulate-winner yes
-node bin/rehearsal.mjs run --scenario sol-50 --cutoff-minutes 3
+node bin/rehearsal.mjs run --scenario sol-50 --cutoff-minutes 5 --proof-file <proof.json>
 ```
 
-Use a directory without a previous rehearsal state. The CLI refuses to
-reinitialize a program that already has a config. The SOL rehearsal pauses
-only its own market.
+The cutoff is measured from the finalized Devnet clock when the market is
+created. Leave enough time for both finalized buys and the two pre-cutoff
+diagnostics. Settlement requires both buys and their exact quote receipts.
+`run` verifies the signed SPL transfer round trip, early-finalize and
+market-pause rejections, final payout, both claims, duplicate rejection with
+zero token movement, and final vault and wallet balances. The SOL rehearsal
+pauses only its own market. The proof includes finalized signatures and slots.
+If the cutoff passes before a required pre-cutoff step, the run cannot prove
+that step after the fact. Retain the journal for recovery review.
 
 ## Not in this milestone
 

@@ -6,7 +6,7 @@
 //   node bin/rehearsal.mjs keys
 //   node bin/rehearsal.mjs review --reviewer <name> --condition 0x... --outcomes "A|B" --yes-index 0 \
 //        --payouts 1000000,0 --kickoff 2026-11-20T15:00:00Z [--rules-es "..."]
-//   node bin/rehearsal.mjs run [--cutoff-minutes 3]
+//   node bin/rehearsal.mjs run [--cutoff-minutes 5]
 //
 // Individual steps: transfer-check, setup, buy --wallet a|b --side yes|no --shares 100,
 // pause, unpause, finalize, claim --wallet a|b, reconcile.
@@ -16,7 +16,10 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execSync } from 'node:child_process';
 import { Connection, Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram, Transaction } from '@solana/web3.js';
-import { createMint, getAccount, getOrCreateAssociatedTokenAccount, mintTo, transferChecked } from '@solana/spl-token';
+import {
+  createAssociatedTokenAccountIdempotentInstruction, createInitializeMint2Instruction, createMintToInstruction,
+  createTransferCheckedInstruction, getAccount, getAssociatedTokenAddressSync, MINT_SIZE, TOKEN_PROGRAM_ID,
+} from '@solana/spl-token';
 import {
   buyArgs, createQuote, formatMicro, loadQuoteBook, marketKey, marketRecordDigest, payoutForSides, sha256Hex,
   UNIT, validateMarketRecord,
@@ -25,6 +28,9 @@ import { getWormMarket } from '../../../frontend/api/_lib/worm-public.js';
 import { WORM_SOLANA_DEMO } from '../../../frontend/shared/worm-solana-demo.js';
 import { buildBuyTransaction, decode, encodeBuyArgs, instructions, pdas, verifyBuyTransaction } from '../src/program.js';
 import { reconcile } from '../src/reconcile.js';
+import { finalizedBlockhash, runFinalizedStep, withRehearsalLock, writePrivateJson as writeJson } from '../src/rehearsal-journal.js';
+import { assertConfig, assertInstruction, assertMarket, assertMint, assertReceipt, assertTransfer, assertWalletAccounts,
+  finalizedTransaction, requireMatch } from '../src/rehearsal-evidence.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REHEARSAL = resolve(HERE, '../../rehearsal');
@@ -33,7 +39,16 @@ const DEVNET_GENESIS = 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG';
 const ROLES = ['admin', 'quote', 'resolver', 'a', 'b'];
 const VAULT_FUNDING = 1_000n * UNIT;
 const WALLET_FUNDING = 500n * UNIT;
-const WALLET_SOL = 0.05;
+const COFOUNDER_PROGRAM = 'FRpkfFXXLHqiqX7gXjcUqbbnLFfVYkyjkTFy8ZaGJAAJ';
+const INTENDED_ROLES = {
+  admin: '8WE5LBLah6avdAPzQ5nRNAccYMEun4MdVpu7bsxW5s8B',
+  quote: 'KiSRtYXm5wUs9LhtJT2MGdmhKKASp9Yy3yhZMMJrMqs',
+  resolver: '78VG6u1DyLgqa1BzovMirgqZBWoYEdCmUjwN6q73Yk3b',
+  a: 'D4xJ57RsutkwXMsT98xteqkzDWUhbLumrznZ1jL7dUr8',
+  b: '83s4rRdPcTtLGrdvDrX4JpU9qgU2vPK4dC2NBU7oAJX5',
+};
+const PROGRAM_LOADER = new PublicKey('BPFLoaderUpgradeab1e11111111111111111111111');
+const ERRORS = { BuysPaused: 6003, MarketNotOpen: 6004, TradingOpen: 6006, AlreadyClaimed: 6020 };
 const EXPLORER = sig => `https://explorer.solana.com/tx/${sig}?cluster=devnet`;
 
 const argv = process.argv.slice(2);
@@ -50,10 +65,6 @@ const STATE_DIR = process.env.PRONOS_REHEARSAL_DIR ?? join(REHEARSAL, '.state', 
 const FIXTURE_PATH = join(REHEARSAL, `${fixtures[scenario]}.fixture.json`);
 const TEMPLATE_PATH = join(REHEARSAL, 'replay-1001.record.template.json');
 const readJson = async path => JSON.parse(await readFile(path, 'utf8'));
-const writeJson = async (path, value) => {
-  await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, JSON.stringify(value, (_, v) => typeof v === 'bigint' ? v.toString() : v, 2) + '\n');
-};
 const sleep = ms => new Promise(done => setTimeout(done, ms));
 const log = (...parts) => console.log(...parts);
 
@@ -61,9 +72,10 @@ async function keypair(role) {
   return Keypair.fromSecretKey(Uint8Array.from(await readJson(join(STATE_DIR, 'keys', `${role}.json`))));
 }
 async function loadState() {
-  if (!existsSync(join(STATE_DIR, 'state.json'))) return { operations: [] };
+  if (!existsSync(join(STATE_DIR, 'state.json'))) return { scenario, operations: [], journal: {} };
   const state = await readJson(join(STATE_DIR, 'state.json'));
   if ((state.scenario ?? 'tennis') !== scenario) throw new Error('state belongs to a different rehearsal scenario');
+  state.journal ??= {};
   return state;
 }
 const saveState = state => writeJson(join(STATE_DIR, 'state.json'), state);
@@ -76,43 +88,60 @@ function programId() {
   return new PublicKey(devnet);
 }
 
-// Explicit program, cluster and mint checks before any signed step.
+function assertLocalAuthority(program, role, address, deployment) {
+  if (program.toBase58() === COFOUNDER_PROGRAM) {
+    requireMatch(address, INTENDED_ROLES[role], `intended Devnet rehearsal signer ${role}`);
+  }
+  if (deployment) {
+    requireMatch(address, deployment.authorities[role] ?? deployment.wallets[role], `pinned Devnet rehearsal signer ${role}`);
+  }
+}
+
+async function signer({ program, state }, role) {
+  if (!ROLES.includes(role)) throw new Error(`Unknown rehearsal wallet: ${role}`);
+  const key = await keypair(role);
+  assertLocalAuthority(program, role, key.publicKey, state.deployment ?? state.setup);
+  return key;
+}
+
 async function context({ requireDeployment = true } = {}) {
   const connection = new Connection(RPC, 'confirmed');
   const genesis = await connection.getGenesisHash();
-  if (genesis !== DEVNET_GENESIS && (solDemo || process.env.PRONOS_ALLOW_NON_DEVNET !== 'true')) {
-    throw new Error(`refusing to run: RPC genesis ${genesis} is not Solana Devnet`);
-  }
+  if (genesis !== DEVNET_GENESIS) throw new Error(`Expected Solana Devnet, got genesis ${genesis}`);
   const program = programId();
-  const info = await connection.getAccountInfo(program);
-  if (!info?.executable) throw new Error(`program ${program.toBase58()} is not deployed on this cluster`);
-  const state = await loadState();
-  if (requireDeployment && !state.deployment) throw new Error('run `setup` first');
-  if (state.deployment && state.deployment.programId !== program.toBase58()) {
-    throw new Error('state belongs to a different program ID');
+  const info = await connection.getAccountInfo(program, 'finalized');
+  if (!info?.executable || !info.owner.equals(PROGRAM_LOADER)) {
+    throw new Error(`Expected finalized upgradeable program ${program.toBase58()} on Devnet`);
   }
-  return { connection, program, state, p: pdas(program), ix: instructions(program) };
+  const state = await loadState();
+  const { deployment } = state;
+  if (requireDeployment && !deployment) throw new Error('run setup first');
+  const pinned = deployment ?? state.setup;
+  if (pinned) {
+    requireMatch(pinned.programId, program, 'pinned program ID');
+    requireMatch(pinned.cluster, 'devnet', 'pinned cluster');
+    for (const [role, address] of Object.entries({ ...pinned.authorities, ...pinned.wallets })) {
+      assertLocalAuthority(program, role, address, pinned);
+    }
+  }
+  const ctx = { connection, program, state, p: pdas(program), ix: instructions(program) };
+  if (deployment) {
+    await assertConfig(connection, { ...ctx, deployment });
+    await assertWalletAccounts(connection, deployment);
+    requireMatch(deployment.marketKey, marketKey(state.record), 'reviewed child market key');
+    await assertMarket(connection, { ...ctx, deployment, record: state.record, recordDigest: marketRecordDigest(state.record) });
+  }
+  return ctx;
 }
 
-// Signs, submits and waits for finalization. Errors carry the signature so a
-// caller can reconcile a timed-out or failed attempt before rebuilding.
-async function sendTx(connection, tx, signers, { skipPreflight = false } = {}) {
-  if (!tx.recentBlockhash) {
-    const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash('finalized');
-    tx.recentBlockhash = blockhash;
-    tx.lastValidBlockHeight = lastValidBlockHeight;
-  }
-  if (signers.length) tx.partialSign(...signers);
-  const signature = encodeBase58(tx.signature);
-  try {
-    await connection.sendRawTransaction(tx.serialize(), { skipPreflight });
-    const result = await connection.confirmTransaction({ signature, blockhash: tx.recentBlockhash,
-      lastValidBlockHeight: tx.lastValidBlockHeight }, 'finalized');
-    if (result.value.err) throw new Error(`transaction failed: ${JSON.stringify(result.value.err)}`);
-  } catch (error) {
-    throw Object.assign(error, { signature });
-  }
-  return signature;
+function step({ connection, state }, id, build, options = {}) {
+  return runFinalizedStep({ connection, journal: state.journal, id, build, save: () => saveState(state), ...options });
+}
+
+function transaction(payer, ...instructionsToSend) {
+  const tx = new Transaction().add(...instructionsToSend);
+  tx.feePayer = payer.publicKey;
+  return { tx, signers: [payer] };
 }
 
 async function solBalance(connection, key) {
@@ -121,12 +150,20 @@ async function solBalance(connection, key) {
 
 async function cmdKeys() {
   await mkdir(join(STATE_DIR, 'keys'), { recursive: true, mode: 0o700 });
+  const program = programId();
   for (const role of ROLES) {
     const path = join(STATE_DIR, 'keys', `${role}.json`);
-    if (!existsSync(path)) await writeFile(path, JSON.stringify([...Keypair.generate().secretKey]), { mode: 0o600 });
-    log(role.padEnd(9), (await keypair(role)).publicKey.toBase58());
+    if (!existsSync(path)) {
+      if (program.toBase58() === COFOUNDER_PROGRAM) {
+        throw new Error(`Missing authorized ${role} signer ${INTENDED_ROLES[role]}. Supply the existing signer in the private rehearsal directory.`);
+      }
+      await writeFile(path, JSON.stringify([...Keypair.generate().secretKey]), { mode: 0o600, flag: 'wx' });
+    }
+    const key = await keypair(role);
+    assertLocalAuthority(program, role, key.publicKey);
+    log(role.padEnd(9), key.publicKey.toBase58());
   }
-  log(`\nFund the admin with about 3 Devnet SOL (faucet.solana.com). The admin funds the other roles.`);
+  log('Fund the admin with Devnet SOL. Setup transfers only role funding shortfalls.');
 }
 
 async function reviewSolDemo() {
@@ -136,7 +173,7 @@ async function reviewSolDemo() {
     throw new Error('SOL review needs --reviewer and an explicit --simulate-winner yes|no');
   }
   const state = await loadState();
-  if (state.deployment) throw new Error('the existing market record is already pinned on chain');
+  if (state.deployment || state.setup) throw new Error('the rehearsal record is already pinned');
   const { eventId, marketId, conditionId } = WORM_SOLANA_DEMO;
   const venueUrl = `https://gamma-api.polymarket.com/markets?condition_ids=${conditionId}`;
   const [template, fixture, worm, venueResponse] = await Promise.all([
@@ -209,206 +246,337 @@ async function cmdReview() {
       wormVenueKey: venue?.marketKey ?? null } };
   payoutForSides({ record, payouts });
   const state = await loadState();
+  if (state.deployment || state.setup) throw new Error('the rehearsal record is already pinned');
   state.reviewedRecord = record;
   await saveState(state);
   log(`\nReviewed record saved. Evidence digest ${evidenceDigest}. Rehearsal cutoff is set by \`setup\`.`);
 }
 
-async function cmdTransferCheck() {
-  const { connection, state } = await context();
-  const mint = new PublicKey(state.deployment.mint);
-  const [a, b] = [await keypair('a'), await keypair('b')];
-  const from = new PublicKey(state.deployment.tokenAccounts.a);
-  const to = new PublicKey(state.deployment.tokenAccounts.b);
-  const before = [(await getAccount(connection, from, 'finalized')).amount, (await getAccount(connection, to, 'finalized')).amount];
-  const signature = await transferChecked(connection, a, from, mint, to, a, UNIT, 6, [], { commitment: 'finalized' });
-  const after = [(await getAccount(connection, from, 'finalized')).amount, (await getAccount(connection, to, 'finalized')).amount];
-  // Send it back so both wallets start the market at 500.
-  const back = await transferChecked(connection, b, to, mint, from, b, UNIT, 6, [], { commitment: 'finalized' });
-  const result = { signature, back, deltas: { a: (after[0] - before[0]).toString(), b: (after[1] - before[1]).toString() } };
-  state.transferCheck = result;
-  await saveState(state);
-  log('Signed SPL transfer finalized:', EXPLORER(signature), result.deltas);
-  return result;
-}
-
 async function cmdSetup() {
-  const connection = new Connection(RPC, 'confirmed');
-  const genesis = await connection.getGenesisHash();
-  if (genesis !== DEVNET_GENESIS) throw new Error('setup only runs on Devnet');
-  const program = programId();
-  if (!(await connection.getAccountInfo(program))?.executable) throw new Error('deploy the program first');
-  const state = await loadState();
-  if (!state.reviewedRecord) throw new Error('run `review` first');
-  if (state.deployment) throw new Error('already set up; use a new PRONOS_REHEARSAL_DIR for a new rehearsal');
-  const cutoffMinutes = Number(flag('cutoff-minutes', '3'));
+  const ctx = await context({ requireDeployment: false });
+  const { connection, program, state, p, ix } = ctx;
+  if (state.deployment) return;
+  if (!state.reviewedRecord) throw new Error('run review first');
+  const cutoffMinutes = Number(flag('cutoff-minutes', '5'));
   if (!Number.isFinite(cutoffMinutes) || cutoffMinutes <= 0) throw new Error('cutoff must be a positive number of minutes');
-  validateMarketRecord({ ...state.reviewedRecord, tradingCutoff: new Date().toISOString() });
-  const p = pdas(program);
-  if (await connection.getAccountInfo(p.config, 'finalized')) {
-    throw new Error('the rehearsal program already has a config; refusing to initialize it again');
+  const reviewed = state.reviewedRecord;
+  validateMarketRecord({ ...reviewed, tradingCutoff: new Date().toISOString() });
+  const fixture = await readJson(FIXTURE_PATH);
+  requireMatch(fixture.wormChildId, reviewed.wormChildId, 'reviewed replay fixture child');
+  requireMatch(fixture.synthetic, true, 'synthetic replay fixture');
+  if (solDemo) {
+    requireMatch(reviewed.wormParentId, WORM_SOLANA_DEMO.eventId, 'SOL December parent');
+    requireMatch(reviewed.wormChildId, WORM_SOLANA_DEMO.marketId, 'SOL $50 child');
+    requireMatch(reviewed.polymarketConditionId, WORM_SOLANA_DEMO.conditionId, 'SOL $50 venue condition');
+    requireMatch(reviewed.cycleId, 1050, 'SOL $50 cycle');
+    requireMatch(reviewed.review.synthetic, true, 'synthetic resolution label');
+    const payout = payoutForSides({ record: reviewed, payouts: reviewed.review.payouts });
+    requireMatch(reviewed.review.simulatedWinner, payout.payoutYes === UNIT ? 'yes' : 'no', 'explicit simulated winner');
+    requireMatch(fixture.books.yes.asks[0].price, '0.74', 'SOL $50 YES fixture quote');
+    requireMatch(fixture.books.no.asks[0].price, '0.27', 'SOL $50 NO fixture quote');
   }
-  const [admin, quote, resolver, a, b] = await Promise.all(ROLES.map(keypair));
-  if (await solBalance(connection, admin.publicKey) < 1) throw new Error('fund the admin with Devnet SOL first');
-  const fundTx = new Transaction().add(...[quote, resolver, a, b].map(k => SystemProgram.transfer({
-    fromPubkey: admin.publicKey, toPubkey: k.publicKey, lamports: Math.round(WALLET_SOL * LAMPORTS_PER_SOL) })));
-  fundTx.feePayer = admin.publicKey;
-  const fundSig = await sendTx(connection, fundTx, [admin]);
-  const mint = await createMint(connection, admin, admin.publicKey, null, 6, undefined, { commitment: 'finalized' });
-  const ix = instructions(program);
-  const init = new Transaction().add(ix.initialize({ admin: admin.publicKey, mint,
-    quoteAuthority: quote.publicKey, resolutionAuthority: resolver.publicKey }));
-  init.feePayer = admin.publicKey;
-  const initSig = await sendTx(connection, init, [admin]);
-  await mintTo(connection, admin, mint, p.vault, admin, VAULT_FUNDING, [], { commitment: 'finalized' });
-  const tokenAccounts = {};
-  for (const [role, key] of [['a', a], ['b', b]]) {
-    const account = await getOrCreateAssociatedTokenAccount(connection, admin, mint, key.publicKey, false, 'finalized');
-    await mintTo(connection, admin, mint, account.address, admin, WALLET_FUNDING, [], { commitment: 'finalized' });
-    tokenAccounts[role] = account.address.toBase58();
+  const [admin, quote, resolver, a, b] = await Promise.all(ROLES.map(role => signer(ctx, role)));
+  const existingConfig = await connection.getAccountInfo(p.config, 'finalized');
+  if (existingConfig && !state.journal['setup:initialize']?.length) {
+    throw new Error('Program already has a config outside this rehearsal. Refusing to initialize or take it over.');
   }
-  const record = { ...state.reviewedRecord, tradingCutoff: new Date(Date.now() + cutoffMinutes * 60_000).toISOString() };
-  validateMarketRecord(record);
+  const mintPath = join(STATE_DIR, 'keys', 'mint.json');
+  if (!state.setup) {
+    if (!existsSync(mintPath)) await writeJson(mintPath, [...Keypair.generate().secretKey]);
+    const mint = (await keypair('mint')).publicKey;
+    state.setup = { cluster: 'devnet', programId: program.toBase58(), mint: mint.toBase58(),
+      config: p.config.toBase58(), vault: p.vault.toBase58(), cutoffMinutes,
+      fixtureDigest: sha256Hex(fixture),
+      authorities: { admin: admin.publicKey.toBase58(), quote: quote.publicKey.toBase58(), resolver: resolver.publicKey.toBase58() },
+      wallets: { a: a.publicKey.toBase58(), b: b.publicKey.toBase58() },
+      tokenAccounts: { a: getAssociatedTokenAddressSync(mint, a.publicKey).toBase58(),
+        b: getAssociatedTokenAddressSync(mint, b.publicKey).toBase58() } };
+    await saveState(state);
+  }
+  const deployment = state.setup;
+  requireMatch(deployment.fixtureDigest, sha256Hex(fixture), 'checkpointed fixture digest');
+  const mint = await keypair('mint');
+  requireMatch(mint.publicKey, deployment.mint, 'checkpointed mint signer');
+  if (existingConfig) await assertConfig(connection, { ...ctx, deployment });
+  const verifyAbsent = (address, label) => async () => {
+    if (await connection.getAccountInfo(address, 'finalized')) throw new Error(`${label} exists without its finalized signature`);
+  };
+
+  const fundId = 'setup:fund';
+  if (!state.funding) {
+    // A buy rents both the Anchor position (106 bytes) and quote receipt (226).
+    const [walletRent, positionRent, receiptRent] = await Promise.all(
+      [0, 106, 226].map(size => connection.getMinimumBalanceForRentExemption(size, 'finalized')),
+    );
+    const walletFees = walletRent + 100_000;
+    const buyerFunds = walletFees + positionRent + receiptRent;
+    // Anchor validates and provisionally creates the paused diagnostic's
+    // receipt before the handler returns MarketNotOpen and rolls it back.
+    const targets = [[quote, walletFees], [resolver, walletFees], [a, buyerFunds + receiptRent], [b, buyerFunds]];
+    state.funding = await Promise.all(targets.map(async ([role, target]) => {
+      const current = await connection.getBalance(role.publicKey, 'finalized');
+      return { recipient: role.publicKey.toBase58(), current, lamports: Math.max(0, target - current) };
+    }));
+    await saveState(state);
+  }
+  const funding = state.funding.filter(row => row.lamports > 0);
+  const setupSignatures = {};
+  if (!Object.keys(state.journal).length) {
+    const [available, ...rent] = await Promise.all([
+      connection.getBalance(admin.publicKey, 'finalized'),
+      ...[MINT_SIZE, 165, 165, 165, 179, 178].map(size => connection.getMinimumBalanceForRentExemption(size, 'finalized')),
+    ]);
+    const required = funding.reduce((total, row) => total + row.lamports, 100_000) + rent.reduce((total, value) => total + value, 0);
+    if (available < required) throw new Error(`The authorized admin needs at least ${required} Devnet lamports to start this rehearsal`);
+  }
+  if (funding.length) {
+    setupSignatures.fund = await step(ctx, fundId, async () => transaction(admin, ...funding.map(row =>
+      SystemProgram.transfer({ fromPubkey: admin.publicKey, toPubkey: new PublicKey(row.recipient), lamports: row.lamports }))), {
+      recoverExpiry: async () => {
+        for (const row of funding) requireMatch(await connection.getBalance(new PublicKey(row.recipient), 'finalized'),
+          row.current, `funding baseline for ${row.recipient}`);
+      },
+    });
+  }
+
+  setupSignatures.mint = await step(ctx, 'setup:mint', async () => {
+    const rent = await connection.getMinimumBalanceForRentExemption(MINT_SIZE, 'finalized');
+    const result = transaction(admin, SystemProgram.createAccount({ fromPubkey: admin.publicKey, newAccountPubkey: mint.publicKey,
+      space: MINT_SIZE, lamports: rent, programId: TOKEN_PROGRAM_ID }),
+    createInitializeMint2Instruction(mint.publicKey, 6, admin.publicKey, null));
+    result.signers.push(mint);
+    return result;
+  }, { recoverExpiry: verifyAbsent(mint.publicKey, 'mint') });
+  await assertMint(connection, mint.publicKey, admin.publicKey);
+
+  setupSignatures.initialize = await step(ctx, 'setup:initialize', async () => transaction(admin, ix.initialize({
+    admin: admin.publicKey, mint: mint.publicKey, quoteAuthority: quote.publicKey, resolutionAuthority: resolver.publicKey,
+  })), { recoverExpiry: verifyAbsent(p.config, 'config') });
+  await assertConfig(connection, { ...ctx, deployment });
+
+  for (const [role, owner, token, amount] of [
+    ['vault', null, p.vault, VAULT_FUNDING],
+    ['a', a.publicKey, new PublicKey(deployment.tokenAccounts.a), WALLET_FUNDING],
+    ['b', b.publicKey, new PublicKey(deployment.tokenAccounts.b), WALLET_FUNDING],
+  ]) {
+    setupSignatures[role] = await step(ctx, `setup:mint-${role}`, async () => {
+      const create = owner && createAssociatedTokenAccountIdempotentInstruction(admin.publicKey, token, owner, mint.publicKey);
+      return transaction(admin, ...[create, createMintToInstruction(mint.publicKey, token, admin.publicKey, amount)].filter(Boolean));
+    }, { recoverExpiry: async () => {
+      if (await connection.getAccountInfo(token, 'finalized')) {
+        requireMatch((await getAccount(connection, token, 'finalized')).amount, 0n, `${role} balance before mint retry`);
+      }
+    } });
+    requireMatch((await getAccount(connection, token, 'finalized')).amount, amount, `initial ${role} test MXNP`);
+  }
+
+  if (!state.record) {
+    const slot = await connection.getSlot('finalized');
+    const chainTime = await connection.getBlockTime(slot);
+    if (!Number.isFinite(chainTime)) throw new Error('Could not read the finalized Devnet clock');
+    state.record = { ...state.reviewedRecord,
+      tradingCutoff: new Date((chainTime + deployment.cutoffMinutes * 60) * 1000).toISOString() };
+    await saveState(state);
+  }
+  const { record } = state;
   const args = { cycleId: record.cycleId, marketKey: marketKey(record), recordDigest: marketRecordDigest(record),
     tradingCutoff: BigInt(Math.floor(Date.parse(record.tradingCutoff) / 1000)), feeBps: record.feeBps,
     feePolicyVersion: record.feePolicyVersion, maxWalletShares: BigInt(record.maxWalletShares) * UNIT,
     maxSideShares: BigInt(record.maxSideShares) * UNIT };
-  const create = new Transaction().add(ix.createMarket({ admin: admin.publicKey, args }));
-  create.feePayer = admin.publicKey;
-  const marketSig = await sendTx(connection, create, [admin]);
-  state.record = record;
-  state.deployment = { cluster: 'devnet', rpc: RPC, programId: program.toBase58(), mint: mint.toBase58(),
-    config: p.config.toBase58(), vault: p.vault.toBase58(), market: p.market(args.cycleId, args.marketKey).toBase58(),
-    recordDigest: args.recordDigest, marketKey: args.marketKey, tokenAccounts,
-    authorities: { admin: admin.publicKey.toBase58(), quote: quote.publicKey.toBase58(), resolver: resolver.publicKey.toBase58() },
-    wallets: { a: a.publicKey.toBase58(), b: b.publicKey.toBase58() },
-    setupSignatures: { fund: fundSig, initialize: initSig, createMarket: marketSig } };
+  const market = p.market(args.cycleId, args.marketKey);
+  setupSignatures.createMarket = await step(ctx, 'setup:market', async () => transaction(admin, ix.createMarket({
+    admin: admin.publicKey, args,
+  })), { recoverExpiry: verifyAbsent(market, 'market') });
+  const ready = { ...deployment, market: market.toBase58(), recordDigest: args.recordDigest, marketKey: args.marketKey, setupSignatures };
+  await assertMarket(connection, { ...ctx, deployment: ready, record, recordDigest: args.recordDigest });
+  await assertWalletAccounts(connection, ready);
+  state.deployment = ready;
   await saveState(state);
-  log('Deployment ready:', state.deployment);
+  log(`Devnet rehearsal ready: ${ready.market}`);
 }
 
-// Quote service (server role) and wallet (buyer role) in one process for the
-// rehearsal. The quote authority signs only the message built for the quote.
-async function cmdBuy({ wallet = flag('wallet'), side = flag('side'), shares = flag('shares', '100'), expectFailure = false } = {}) {
-  const { connection, program, state, p } = await context();
-  const buyer = await keypair(wallet);
-  const quoteAuthority = await keypair('quote');
-  const fixture = await readJson(FIXTURE_PATH);
-  const book = await loadQuoteBook({ record: state.record, side, fixture });
-  const quote = createQuote({ record: state.record, buyer: buyer.publicKey.toBase58(), side, shares: BigInt(shares) * UNIT, book });
-  await writeJson(join(STATE_DIR, 'evidence', `quote-${quote.quoteId}.json`), quote);
-  log(`Quote ${quote.quoteId.slice(0, 12)}… ${side.toUpperCase()} ${quote.display.shares} shares @ ${quote.display.averagePrice}:`,
-    `notional ${quote.display.notional} + simulated fee ${quote.display.fee} = ${quote.display.total} test MXNP,`,
-    `expires ${new Date(quote.expiresAt * 1000).toISOString()} [${book.label}]`);
-  const args = buyArgs(quote);
-  const market = new PublicKey(state.deployment.market);
-  const mint = new PublicKey(state.deployment.mint);
-  const buyerToken = new PublicKey(state.deployment.tokenAccounts[wallet]);
-  const op = { kind: 'buy', wallet: buyer.publicKey.toBase58(), role: wallet, quoteId: quote.quoteId, side,
-    shares: quote.shares, total: quote.total, attempts: [], expectFailure };
-  state.operations.push(op);
-  for (let attempt = 1; attempt <= 3; attempt += 1) {
+async function cmdTransferCheck() {
+  const ctx = await context();
+  const { connection, state } = ctx;
+  if (state.transferCheck) return state.transferCheck;
+  const { deployment } = state;
+  const [a, b] = await Promise.all(['a', 'b'].map(role => signer(ctx, role)));
+  const { mint, tokenAccounts: { a: aToken, b: bToken } } = deployment;
+  const tokenA = new PublicKey(aToken);
+  const tokenB = new PublicKey(bToken);
+  const balance = async token => (await getAccount(connection, token, 'finalized')).amount;
+  const checked = async (id, payer, from, to, start) => {
+    const before = async () => requireMatch(await balance(from), start, `${id} source balance before transfer`);
+    if (!state.journal[id]?.length) await before();
+    const signature = await step(ctx, id, async () => transaction(payer,
+      createTransferCheckedInstruction(from, new PublicKey(mint), to, payer.publicKey, UNIT, 6)), { recoverExpiry: before });
+    return assertTransfer(connection, { signature, mint, from: from.toBase58(), to: to.toBase58(), amount: UNIT });
+  };
+  const forward = await checked('transfer:forward', a, tokenA, tokenB, WALLET_FUNDING);
+  const back = await checked('transfer:return', b, tokenB, tokenA, WALLET_FUNDING + UNIT);
+  requireMatch(await balance(tokenA), WALLET_FUNDING, 'restored wallet A balance');
+  requireMatch(await balance(tokenB), WALLET_FUNDING, 'restored wallet B balance');
+  state.transferCheck = { forward, back, restored: WALLET_FUNDING.toString() };
+  await saveState(state);
+  return state.transferCheck;
+}
+
+function operation(state, id, values) {
+  const existing = state.operations.find(row => row.id === id);
+  if (existing) return existing;
+  const entry = { id, ...values };
+  state.operations.push(entry);
+  return entry;
+}
+
+function operationId(kind, id) {
+  if (id) return id;
+  const label = flag('operation-id', 'default');
+  if (!/^[a-zA-Z0-9_-]{1,48}$/.test(label ?? '')) throw new Error('Invalid operation ID');
+  return `manual:${kind}:${label}`;
+}
+
+async function cmdBuy({ wallet = flag('wallet'), side = flag('side'), shares = flag('shares', '100'), id,
+  errorCode = null } = {}) {
+  const ctx = await context();
+  const { connection, program, state, p } = ctx;
+  if (!['a', 'b'].includes(wallet)) throw new Error('Choose buyer a or b');
+  const [buyer, quoteAuthority] = await Promise.all([signer(ctx, wallet), signer(ctx, 'quote')]);
+  const { deployment } = state;
+  const opId = operationId(`buy:${wallet}:${side}:${shares}`, id);
+  let op = state.operations.find(row => row.id === opId);
+  let quote;
+  const freshQuote = async () => {
+    const fixture = await readJson(FIXTURE_PATH);
+    if (deployment.fixtureDigest) requireMatch(sha256Hex(fixture), deployment.fixtureDigest, 'pinned replay fixture');
+    const book = await loadQuoteBook({ record: state.record, side, fixture });
+    quote = createQuote({ record: state.record, buyer: buyer.publicKey.toBase58(), side, shares: BigInt(shares) * UNIT, book });
+    await writeJson(join(STATE_DIR, 'evidence', `quote-${quote.quoteId}.json`), quote);
+    op = operation(state, opId, { kind: 'buy', wallet: quote.buyer, role: wallet, side, expectFailure: errorCode != null });
+    Object.assign(op, { quoteId: quote.quoteId, shares: quote.shares, total: quote.total });
+    await saveState(state);
+  };
+  if (op) quote = await readJson(join(STATE_DIR, 'evidence', `quote-${op.quoteId}.json`));
+  else await freshQuote();
+  const recover = async () => {
     if (await connection.getAccountInfo(p.receipt(quote.quoteId), 'finalized')) {
-      op.status = 'filled_previously';
-      break;
+      throw new Error(`Quote receipt ${quote.quoteId} exists without its finalized signature`);
     }
-    if (Date.now() / 1000 >= quote.expiresAt) { op.status = 'quote_expired_unfilled'; break; }
-    const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash('finalized');
-    const { tx, messageHash } = buildBuyTransaction({ programId: program, quote, args, buyer: buyer.publicKey,
-      quoteAuthority, market, mint, buyerToken, recentBlockhash: blockhash, lastValidBlockHeight });
+    if (Date.now() / 1000 >= quote.expiresAt) await freshQuote();
+  };
+  requireMatch(quote.wormChildId, state.record.wormChildId, 'reviewed quote child');
+  requireMatch(quote.recordDigest, deployment.recordDigest, 'reviewed quote record digest');
+  requireMatch(quote.buyer, buyer.publicKey, 'quote buyer');
+  requireMatch(quote.shares, BigInt(shares) * UNIT, 'quote shares');
+  requireMatch(quote.side, side, 'quote side');
+  const signature = await step(ctx, opId, async latest => {
+    if (Date.now() / 1000 >= quote.expiresAt) await recover();
+    const args = buyArgs(quote);
+    const { tx } = buildBuyTransaction({ programId: program, quote, args, buyer: buyer.publicKey, quoteAuthority,
+      market: new PublicKey(deployment.market), mint: new PublicKey(deployment.mint),
+      buyerToken: new PublicKey(deployment.tokenAccounts[wallet]), recentBlockhash: latest.blockhash,
+      lastValidBlockHeight: latest.lastValidBlockHeight });
     verifyBuyTransaction({ tx, programId: program, expectedData: encodeBuyArgs(args), buyer: buyer.publicKey,
       quoteAuthority: quoteAuthority.publicKey });
-    const record = { attempt, messageHash, quoteId: quote.quoteId, operation: 'buy', blockhash,
-      lastValidBlockHeight, amounts: { shares: quote.shares, notional: quote.notional, fee: quote.fee, total: quote.total } };
-    op.attempts.push(record);
-    try {
-      record.signature = await sendTx(connection, tx, [buyer], { skipPreflight: expectFailure });
-      record.status = 'finalized';
-      op.signature = record.signature;
-      op.status = 'finalized';
-      break;
-    } catch (error) {
-      Object.assign(record, { signature: error.signature, status: 'error', error: error.message });
-      if (expectFailure || /custom program error|transaction failed/i.test(error.message)) {
-        op.signature = record.signature;
-        op.status = 'rejected';
-        break;
-      }
-      // Timed out or dropped: re-check the receipt before re-signing the same quote.
-      await sleep(2_000);
-    }
-  }
+    return { tx, signers: [buyer] };
+  }, { errorCode, recoverExpiry: recover });
+  op.signature = signature;
+  op.status = errorCode == null ? 'finalized' : 'rejected';
   await saveState(state);
-  log(`Buy ${op.status}${op.signature ? `: ${EXPLORER(op.signature)}` : ''}`);
+  log(`Buy ${op.status}: ${EXPLORER(signature)}`);
   return op;
 }
 
-const ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
-function encodeBase58(bytes) {
-  let n = BigInt(`0x${Buffer.from(bytes).toString('hex')}`);
-  let out = '';
-  while (n > 0n) { out = ALPHABET[Number(n % 58n)] + out; n /= 58n; }
-  for (const byte of bytes) { if (byte !== 0) break; out = `1${out}`; }
-  return out;
-}
-
-async function adminTx(build, label) {
-  const { connection, ix, state } = await context();
-  const admin = await keypair('admin');
-  const tx = new Transaction().add(build(ix, admin, state));
-  tx.feePayer = admin.publicKey;
-  const signature = await sendTx(connection, tx, [admin]);
-  state.operations.push({ kind: label, signature, wallet: admin.publicKey.toBase58() });
+async function marketPause(paused, id) {
+  const ctx = await context();
+  const { ix, state } = ctx;
+  const admin = await signer(ctx, 'admin');
+  const action = paused ? 'pause' : 'unpause';
+  const kind = `${action}_${solDemo ? 'market' : 'buys'}`;
+  const op = operation(state, operationId(kind, id), { kind, wallet: admin.publicKey.toBase58() });
+  op.signature = await step(ctx, op.id, async () => transaction(admin, solDemo
+    ? ix.setMarketPaused({ admin: admin.publicKey, market: new PublicKey(state.deployment.market), paused })
+    : ix.setBuysPaused({ admin: admin.publicKey, paused })), { recoverExpiry: async () => {
+    const { connection } = ctx;
+    const { deployment, record } = state;
+    const market = await assertMarket(connection, { ...ctx, deployment, record, recordDigest: marketRecordDigest(record) });
+    if (market.status === 2) throw new Error('Cannot retry a pause for a finalized market');
+    const onchainPaused = solDemo ? market.status === 1 : (await assertConfig(connection, { ...ctx, deployment })).buysPaused;
+    if (onchainPaused === paused) throw new Error('Pause state already changed without its finalized signature');
+  } });
   await saveState(state);
-  log(`${label}: ${EXPLORER(signature)}`);
-  return signature;
+  return op;
 }
 
 async function waitForCutoff(connection, cutoffSeconds) {
   for (;;) {
-    const slot = await connection.getSlot('finalized');
-    const time = await connection.getBlockTime(slot);
-    if (time != null && time > cutoffSeconds) return time;
-    log(`Waiting for the trading cutoff (${Math.max(0, cutoffSeconds - (time ?? 0))}s)…`);
-    await sleep(10_000);
+    const time = await connection.getBlockTime(await connection.getSlot('finalized'));
+    if (time != null && time >= cutoffSeconds) return;
+    log(`Waiting for the trading cutoff (${Math.max(0, cutoffSeconds - (time ?? cutoffSeconds))}s)…`);
+    await sleep(5000);
   }
 }
 
-async function cmdFinalize() {
-  const { connection, ix, state } = await context();
-  const resolver = await keypair('resolver');
+async function verifiedBuys({ connection, program, p, state }) {
+  const { deployment } = state;
+  const receipts = {};
+  for (const [role, side] of [['a', 'yes'], ['b', 'no']]) {
+    const op = state.operations.find(row => row.kind === 'buy' && !row.expectFailure
+      && row.role === role && row.side === side && row.shares === (100n * UNIT).toString());
+    if (!op?.signature) throw new Error(`Settlement needs finalized wallet ${role} ${side.toUpperCase()} buy`);
+    await assertInstruction(connection, { program, mint: deployment.mint, signature: op.signature, name: 'buy' });
+    const quote = await readJson(join(STATE_DIR, 'evidence', `quote-${op.quoteId}.json`));
+    receipts[role] = await assertReceipt(connection, { p, program, deployment, op, quote });
+  }
+  return receipts;
+}
+
+async function cmdFinalize({ id = 'settlement:finalize', errorCode = null } = {}) {
+  const ctx = await context();
+  const { connection, ix, state } = ctx;
+  await verifiedBuys(ctx);
+  const resolver = await signer(ctx, 'resolver');
   const cutoff = Math.floor(Date.parse(state.record.tradingCutoff) / 1000);
-  await waitForCutoff(connection, cutoff);
+  if (errorCode == null) await waitForCutoff(connection, cutoff);
   const { payoutYes, payoutNo } = payoutForSides({ record: state.record, payouts: state.record.review.payouts });
   const evidenceDigest = state.record.review.evidenceDigest;
-  const tx = new Transaction().add(ix.finalize({ resolutionAuthority: resolver.publicKey,
-    market: new PublicKey(state.deployment.market), payoutYes, payoutNo, evidenceDigest }));
-  tx.feePayer = resolver.publicKey;
-  const signature = await sendTx(connection, tx, [resolver]);
-  state.operations.push({ kind: 'finalize', signature, wallet: resolver.publicKey.toBase58(),
+  const op = operation(state, id, { kind: 'finalize', wallet: resolver.publicKey.toBase58(), expectFailure: errorCode != null,
     payoutYes: payoutYes.toString(), payoutNo: payoutNo.toString(), evidenceDigest });
+  op.signature = await step(ctx, op.id, async () => transaction(resolver, ix.finalize({
+    resolutionAuthority: resolver.publicKey, market: new PublicKey(state.deployment.market),
+    payoutYes, payoutNo, evidenceDigest,
+  })), { errorCode, differentFrom: finalizedBlockhash(state.journal, 'settlement:early'),
+    recoverExpiry: async () => {
+      const market = await assertMarket(connection, { ...ctx, deployment: state.deployment, record: state.record,
+        recordDigest: marketRecordDigest(state.record) });
+      if (market.status === 2) throw new Error('Market is already settled without its finalized signature');
+    },
+  });
   await saveState(state);
-  log(`Finalized YES=${payoutYes} NO=${payoutNo}: ${EXPLORER(signature)}`);
+  return op;
 }
 
-async function cmdClaim({ wallet = flag('wallet'), expectFailure = false } = {}) {
-  const { connection, ix, state } = await context();
-  const owner = await keypair(wallet);
-  const tx = new Transaction().add(ix.claim({ owner: owner.publicKey, market: new PublicKey(state.deployment.market),
-    mint: new PublicKey(state.deployment.mint), ownerToken: new PublicKey(state.deployment.tokenAccounts[wallet]) }));
-  tx.feePayer = owner.publicKey;
-  const op = { kind: 'claim', wallet: owner.publicKey.toBase58(), role: wallet, expectFailure };
-  state.operations.push(op);
-  try {
-    op.signature = await sendTx(connection, tx, [owner], { skipPreflight: expectFailure });
-    op.status = 'finalized';
-  } catch (error) {
-    op.signature = error.signature ?? null;
-    op.status = 'rejected';
-    op.error = error.message;
-  }
+async function cmdClaim({ wallet = flag('wallet'), id, errorCode = null } = {}) {
+  const ctx = await context();
+  const { connection, ix, state, p } = ctx;
+  if (!['a', 'b'].includes(wallet)) throw new Error('Choose claimant a or b');
+  const owner = await signer(ctx, wallet);
+  const { deployment } = state;
+  const market = new PublicKey(deployment.market);
+  const op = operation(state, id ?? `claim:${wallet}`, { kind: 'claim', wallet: owner.publicKey.toBase58(), role: wallet,
+    expectFailure: errorCode != null });
+  op.signature = await step(ctx, op.id, async () => transaction(owner, ix.claim({
+    owner: owner.publicKey, market, mint: new PublicKey(deployment.mint), ownerToken: new PublicKey(deployment.tokenAccounts[wallet]),
+  })), { errorCode, differentFrom: errorCode == null ? undefined : finalizedBlockhash(state.journal, `claim:${wallet}`),
+    recoverExpiry: async () => {
+      const position = await connection.getAccountInfo(p.position(market, owner.publicKey), 'finalized');
+      if (errorCode == null && position && decode.Position(position.data).claimed) {
+        throw new Error(`Wallet ${wallet} already claimed without its finalized signature`);
+      }
+    },
+  });
+  op.status = errorCode == null ? 'finalized' : 'rejected';
   await saveState(state);
-  log(`Claim ${wallet} ${op.status}${op.signature ? `: ${EXPLORER(op.signature)}` : ''}`);
   return op;
 }
 
@@ -453,59 +621,120 @@ async function cmdReconcile() {
 
 async function cmdRun() {
   const commit = execSync('git rev-parse HEAD', { cwd: HERE }).toString().trim();
-  const dirty = execSync('git status --porcelain', { cwd: HERE }).toString().trim() !== '';
-  let state = await loadState();
-  if (!state.deployment) { await cmdSetup(); state = await loadState(); }
+  const dirtyWorkingTree = execSync('git status --porcelain', { cwd: HERE }).toString().trim() !== '';
+  if (!(await loadState()).deployment) await cmdSetup();
   const transferCheck = await cmdTransferCheck();
-  const { connection } = await context();
-  const oddsBefore = await referenceOdds(state);
-  const before = await snapshot(connection, state);
-  const buyA = await cmdBuy({ wallet: 'a', side: 'yes', shares: '100' });
-  const buyB = await cmdBuy({ wallet: 'b', side: 'no', shares: '100' });
-  const oddsAfter = await referenceOdds(state);
-  if (solDemo) {
-    await adminTx((ix, admin, current) => ix.setMarketPaused({ admin: admin.publicKey,
-      market: new PublicKey(current.deployment.market), paused: true }), 'pause_market');
-  } else {
-    await adminTx((ix, admin) => ix.setBuysPaused({ admin: admin.publicKey, paused: true }), 'pause_buys');
+
+  const initial = await context();
+  if (!initial.state.run) {
+    if (initial.state.operations.length) throw new Error('Run needs a rehearsal without manual market operations');
+    initial.state.run = { before: await snapshot(initial.connection, initial.state),
+      oddsBefore: await referenceOdds(initial.state) };
+    await saveState(initial.state);
   }
-  await cmdFinalize();
+
+  await cmdBuy({ wallet: 'a', side: 'yes', id: 'buy:a' });
+  await cmdBuy({ wallet: 'b', side: 'no', id: 'buy:b' });
+  let ctx = await context();
+  const receipts = await verifiedBuys(ctx);
+  const { connection, program } = ctx;
+  const { mint } = ctx.state.deployment;
+  const early = await cmdFinalize({ id: 'settlement:early', errorCode: ERRORS.TradingOpen });
+  const earlyProof = await assertInstruction(connection, { program, mint, signature: early.signature,
+    name: 'finalize', errorCode: ERRORS.TradingOpen });
+  const pause = await marketPause(true, 'market:pause');
+  await assertInstruction(connection, { program, mint, signature: pause.signature,
+    name: solDemo ? 'set_market_paused' : 'set_buys_paused' });
+  const pausedError = solDemo ? ERRORS.MarketNotOpen : ERRORS.BuysPaused;
+  const paused = await cmdBuy({ wallet: 'a', side: 'yes', id: 'buy:paused', errorCode: pausedError });
+  const pauseProof = await assertInstruction(connection, { program, mint, signature: paused.signature,
+    name: 'buy', errorCode: pausedError });
+  const settlement = await cmdFinalize();
+  await assertInstruction(connection, { program, mint, signature: settlement.signature, name: 'finalize' });
   const claimA = await cmdClaim({ wallet: 'a' });
   const claimB = await cmdClaim({ wallet: 'b' });
-  const repeat = await cmdClaim({ wallet: 'a', expectFailure: true });
-  const after = await snapshot(connection, await loadState());
+  for (const claim of [claimA, claimB]) {
+    await assertInstruction(connection, { program, mint, signature: claim.signature, name: 'claim' });
+  }
+  const payout = payoutForSides({ record: ctx.state.record, payouts: ctx.state.record.review.payouts });
+  const winner = payout.payoutYes === UNIT ? 'a' : 'b';
+  const repeat = await cmdClaim({ wallet: winner, id: 'claim:duplicate', errorCode: ERRORS.AlreadyClaimed });
+  const duplicateProof = await assertInstruction(connection, { program, mint, signature: repeat.signature,
+    name: 'claim', errorCode: ERRORS.AlreadyClaimed });
   const reconciliation = await cmdReconcile();
-  state = await loadState();
-  const pass = buyA.status === 'finalized' && buyB.status === 'finalized' && claimA.status === 'finalized'
-    && claimB.status === 'finalized' && repeat.status === 'rejected' && reconciliation.ok
-    && oddsBefore.fixtureDigest === oddsAfter.fixtureDigest;
-  const proof = { kind: 'pronos.worm-solana.rehearsal-proof.v1', pass, commit, dirtyWorkingTree: dirty,
-    recordedAt: new Date().toISOString(), deployment: state.deployment, record: state.record,
-    recordDigest: marketRecordDigest(state.record), fixture: await readJson(FIXTURE_PATH), transferCheck,
+
+  ctx = await context();
+  const { state } = ctx;
+  const { deployment, record } = state;
+  const { before, oddsBefore } = state.run;
+  const after = await snapshot(connection, state);
+  const oddsAfter = await referenceOdds(state);
+  const finalized = await assertMarket(connection, { ...ctx, deployment, record,
+    recordDigest: marketRecordDigest(record) });
+  requireMatch(finalized.status, 2, 'final market status');
+  requireMatch(finalized.payoutYes, payout.payoutYes, 'final YES payout');
+  requireMatch(finalized.payoutNo, payout.payoutNo, 'final NO payout');
+  requireMatch(finalized.evidenceDigest, record.review.evidenceDigest, 'settlement evidence digest');
+  requireMatch(oddsAfter.fixtureDigest, oddsBefore.fixtureDigest, 'replay fixture digest');
+  requireMatch(before.vault, VAULT_FUNDING, 'starting vault');
+  requireMatch(before.liability, 0n, 'starting liability');
+  requireMatch(after.liability, 0n, 'remaining liability');
+  requireMatch(finalized.reserved, 0n, 'remaining market reserve');
+  if (!reconciliation.ok) throw new Error(reconciliation.problems.join('\n'));
+  if (!transferCheck.forward?.signature || !transferCheck.back?.signature) throw new Error('Missing both transfer signatures');
+  requireMatch(transferCheck.restored, WALLET_FUNDING, 'restored test balances');
+  const expectedA = WALLET_FUNDING - BigInt(receipts.a.total) + payout.payoutYes * 100n;
+  const expectedB = WALLET_FUNDING - BigInt(receipts.b.total) + payout.payoutNo * 100n;
+  const expectedVault = VAULT_FUNDING + BigInt(receipts.a.total) + BigInt(receipts.b.total)
+    - (payout.payoutYes + payout.payoutNo) * 100n;
+  for (const [role, expected, sidePayout] of [['a', expectedA, payout.payoutYes], ['b', expectedB, payout.payoutNo]]) {
+    requireMatch(before.wallets[role].mxnp, WALLET_FUNDING, `wallet ${role} starting balance`);
+    requireMatch(after.wallets[role].mxnp, expected, `wallet ${role} final balance`);
+    requireMatch(reconciliation.ledger.positions[deployment.wallets[role]]?.payout, sidePayout * 100n,
+      `wallet ${role} finalized claim`);
+  }
+  requireMatch(after.vault, expectedVault, 'final vault balance');
+  requireMatch(reconciliation.ledger.vaultDelta, expectedVault - VAULT_FUNDING, 'reconciled vault delta');
+  if (solDemo) {
+    requireMatch(receipts.a.total, 77_700_000n, 'SOL $50 YES quote');
+    requireMatch(receipts.b.total, 28_350_000n, 'SOL $50 NO quote');
+    requireMatch(record.review.synthetic, true, 'SOL $50 simulation label');
+  }
+
+  const setupTransactions = {};
+  for (const [name, signature] of Object.entries(deployment.setupSignatures)) {
+    const tx = await finalizedTransaction(connection, signature);
+    requireMatch(tx.meta.err, null, `setup phase ${name} result`);
+    setupTransactions[name] = { signature, slot: tx.slot, explorer: EXPLORER(signature) };
+  }
+
+  const proofDeployment = { ...deployment };
+  delete proofDeployment.rpc;
+  const proof = { kind: 'pronos.worm-solana.rehearsal-proof.v1', pass: true, commit, dirtyWorkingTree,
+    recordedAt: new Date().toISOString(), deployment: proofDeployment, setupTransactions, record,
+    recordDigest: marketRecordDigest(record), fixture: await readJson(FIXTURE_PATH), transferCheck,
     referenceOdds: { before: oddsBefore, after: oddsAfter }, balances: { before, after },
-    operations: state.operations.map(op => ({ ...op, explorer: op.signature ? EXPLORER(op.signature) : null })),
-    reconciliation, summary: {
-      a: `YES 100 for ${formatMicro(BigInt(buyA.total))}, claim ${claimA.status}`,
-      b: `NO 100 for ${formatMicro(BigInt(buyB.total))}, claim ${claimB.status}`,
-      repeatClaim: repeat.status } };
-  const path = join(REHEARSAL, 'runs', `${state.record.deployment}-${proof.recordedAt.replace(/[:.]/g, '-')}.json`);
+    receipts, rejections: { earlyFinalize: earlyProof, pausedBuy: pauseProof, duplicateClaim: duplicateProof },
+    operations: state.operations.map(op => ({ ...op, explorer: EXPLORER(op.signature) })), reconciliation,
+    summary: { a: `YES 100 for ${formatMicro(BigInt(receipts.a.total))}; claimed ${formatMicro(payout.payoutYes * 100n)}`,
+      b: `NO 100 for ${formatMicro(BigInt(receipts.b.total))}; claimed ${formatMicro(payout.payoutNo * 100n)}`,
+      repeatClaim: 'rejected' } };
+  const path = flag('proof-file') ?? join(REHEARSAL, 'runs', `${record.deployment}-${proof.recordedAt.replace(/[:.]/g, '-')}.json`);
   await writeJson(path, proof);
-  log(`\n${pass ? 'PASS' : 'FAIL'}: proof written to ${path}`);
-  if (!pass) process.exitCode = 1;
+  log(`PASS: public Devnet proof written to ${path}`);
 }
 
 const COMMANDS = {
   keys: cmdKeys, review: cmdReview, setup: cmdSetup, 'transfer-check': cmdTransferCheck, buy: () => cmdBuy(),
-  pause: () => adminTx((ix, admin) => ix.setBuysPaused({ admin: admin.publicKey, paused: true }), 'pause_buys'),
-  unpause: () => adminTx((ix, admin) => ix.setBuysPaused({ admin: admin.publicKey, paused: false }), 'unpause_buys'),
-  finalize: cmdFinalize, claim: () => cmdClaim(), reconcile: cmdReconcile, run: cmdRun,
+  pause: () => marketPause(true), unpause: () => marketPause(false),
+  finalize: () => cmdFinalize(), claim: () => cmdClaim(), reconcile: cmdReconcile, run: cmdRun,
 };
 
-if (!COMMANDS[command]) {
+if (!Object.hasOwn(COMMANDS, command)) {
   log(`usage: rehearsal.mjs <${Object.keys(COMMANDS).join('|')}>`);
   process.exitCode = 1;
 } else {
-  COMMANDS[command]().catch(error => {
+  await withRehearsalLock(join(STATE_DIR, 'rehearsal.lock'), COMMANDS[command]).catch(error => {
     console.error(error?.stack ?? error);
     process.exitCode = 1;
   });
