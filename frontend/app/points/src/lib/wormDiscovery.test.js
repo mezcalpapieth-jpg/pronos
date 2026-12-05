@@ -376,6 +376,16 @@ test('regional membership rejects incidental country names, false artwork, and c
 });
 
 
+test('Latam soccer uses the scoped fixture region when Worm omits individual league metadata', () => {
+  const market = { id: 'soccer', title: 'River Plate', eventTitle: 'River Plate vs. Independiente',
+    category: 'sports', sport: 'soccer', catalogGeo: 'latam' };
+  const card = toWormPronosCard(market);
+  assert.ok(marketInCategory(card, 'mexico') && marketInTopic(card, 'deportes'));
+  assert.deepEqual(card.geoTags, ['latam']);
+  assert.deepEqual(toWormPronosCard({ ...market, eventTitle: 'Soccer TV ratings' }).geoTags, []);
+  assert.deepEqual(toWormPronosCard({ ...market, league: 'eng.1' }).geoTags, []);
+});
+
 test('Mexico election topics keep both regional election titles and exclude unrelated political issues', () => {
   const examples = [
     ['Campeche Governor Election Winner', true],

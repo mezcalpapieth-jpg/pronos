@@ -386,9 +386,13 @@ export default function PointsCategoryPage() {
     q: wormSearch, limit: 32, sort: wormSort, lang,
     enabled: wormEnabled && slug === 'mexico' && geo !== 'latam' && (topic === 'all' || topic === 'deportes'),
   });
+  const latamSoccerCatalog = useWormCatalog({
+    category: 'sports', sport: 'soccer', geo: 'latam', q: wormSearch, limit: 32, sort: wormSort, lang,
+    enabled: wormEnabled && slug === 'mexico' && geo !== 'mexico' && (topic === 'all' || topic === 'deportes'),
+  });
   const wormCards = useMemo(() => {
     const byId = new Map([...wormCatalog.markets, ...entertainmentCatalog.markets, ...weatherCatalog.markets,
-      ...regionalSoccerCatalog.markets]
+      ...regionalSoccerCatalog.markets, ...latamSoccerCatalog.markets]
       .map(market => [market.id, market]));
     return [...byId.values()].map(market => {
       const card = toWormPronosCard(market, { lang });
@@ -398,7 +402,7 @@ export default function PointsCategoryPage() {
       return { ...card, sport: isEsports ? 'esports' : sport, league: isBoxing ? 'boxing' : selectedWormLeague ?? card.league };
     }).filter(Boolean);
   }, [wormCatalog.markets, entertainmentCatalog.markets, weatherCatalog.markets, regionalSoccerCatalog.markets,
-    lang, sport, isEsports, isBoxing, selectedWormLeague, wormSport, wormLeague]);
+    latamSoccerCatalog.markets, lang, sport, isEsports, isBoxing, selectedWormLeague, wormSport, wormLeague]);
 
   useEffect(() => {
     if (routeSlug !== slug) {
@@ -548,7 +552,7 @@ export default function PointsCategoryPage() {
     if (!weatherShelf) return cards;
     return [...cards.filter(card => card.weatherCity), ...cards.filter(card => !card.weatherCity)];
   }, [filtered, lang, weatherShelf]);
-  const wormCatalogs = [wormCatalog, entertainmentCatalog, weatherCatalog, regionalSoccerCatalog];
+  const wormCatalogs = [wormCatalog, entertainmentCatalog, weatherCatalog, regionalSoccerCatalog, latamSoccerCatalog];
   const wormPending = leaguePending || wormCatalogs.some(page => page.pending);
   const wormCanLoadMore = wormCatalogs.some(page => page.nextCursor);
   const gridLoading = !filtered.length && (loading || (wormPending && !wormCanLoadMore));
