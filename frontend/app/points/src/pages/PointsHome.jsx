@@ -47,7 +47,7 @@ import { groupWormEventCards } from '../lib/wormEvents.js';
 import { groupWormWeatherCards } from '../lib/wormWeatherCities.js';
 import { useWormCatalog, wormClient } from '../lib/useWormCatalog.js';
 import { interleaveWormMarkets, toWormPronosCard } from '../lib/wormDiscovery.js';
-import { orderWormTrendingCards } from '../lib/wormTrending.js';
+import { openWormTrendingMarkets, orderWormTrendingCards } from '../lib/wormTrending.js';
 import PointsMarketSort from '../components/PointsMarketSort.jsx';
 import { orderPointsMarkets, resolvePointsMarketSort } from '@app/lib/pointsMarketOrdering.js';
 import PointsActivityCarousel from '../components/PointsActivityCarousel.jsx';
@@ -321,21 +321,19 @@ export default function PointsHome({ onOpenLogin }) {
     return sortMarketsByLiveThenEndDate(out);
   }, [markets, searchQuery]);
 
+  // Use the existing countdown timer to expire cached Worm cards while the page is open.
+  const wormExpiryTick = wormDiscovery ? Math.floor(tick / 5) : 0;
   const filtered = useMemo(() => {
+    void wormExpiryTick;
     const native = mapMarkets.filter(m => onchain || shouldShowOnHome(m, featuredTeamKeys));
     const query = normalizeSearchText(wormQuery);
-    const allExternal = new Map(wormMarkets.map(market => [market.id, market]));
-    const now = Date.now();
-    if (curateWorm) for (const market of featuredWorm?.markets ?? []) {
-      if (!allExternal.has(market.id) && [market.endAt, market.resolutionAt].every(value => !(Date.parse(value) <= now))) {
-        allExternal.set(market.id, market);
-      }
-    }
-    const external = [...allExternal.values()].map(market => toWormPronosCard(market, { lang }))
-      .filter(market => market?.state === 'open' && (!query || canSearchWorm || matchesWormSearch(market, query)));
+    const featuredMarkets = curateWorm ? featuredWorm?.markets ?? [] : [];
+    const external = openWormTrendingMarkets(wormMarkets, featuredMarkets, Date.now())
+      .map(market => toWormPronosCard(market, { lang }))
+      .filter(market => market && (!query || canSearchWorm || matchesWormSearch(market, query)));
     if (sort === 'trending') return interleaveWormMarkets(native, prioritizeDistinctEvents(external));
     return orderPointsMarkets([...native, ...external], sort);
-  }, [mapMarkets, featuredTeamKeys, onchain, sort, wormMarkets, lang, wormQuery, canSearchWorm, curateWorm, featuredWorm]);
+  }, [mapMarkets, featuredTeamKeys, onchain, sort, wormMarkets, lang, wormQuery, canSearchWorm, curateWorm, featuredWorm, wormExpiryTick]);
 
   const browseCards = useMemo(() => {
     const cards = groupWormEventCards(groupWormWeatherCards(filtered, lang));

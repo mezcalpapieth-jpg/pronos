@@ -5,7 +5,6 @@
   "trailingSlash": false,
   "git": {
     "deploymentEnabled": {
-      "worm-tournament": false,
       "codex/worm-tournament-*": false
     }
   },

@@ -72,6 +72,9 @@ function leaseOwner(owner) {
 
 export function createWormSharedStore({ env = process.env, fetchImpl = globalThis.fetch } = {}) {
   const namespace = env.WORM_REDIS_NAMESPACE?.trim() || 'pronos-worm';
+  if (env.VERCEL_GIT_COMMIT_REF === 'worm-tournament' && namespace !== 'pronos-worm-tournament') {
+    throw unavailable();
+  }
   // The Marketplace connection is shared with Worm. Only the tournament's explicit namespace may use it.
   const marketplaceUrl = env.KV_REST_API_URL?.trim();
   const marketplaceToken = env.KV_REST_API_TOKEN?.trim();

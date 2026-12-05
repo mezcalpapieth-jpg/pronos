@@ -17,6 +17,8 @@ import { readSession } from './_lib/session.js';
 import { createWormSharedStore } from './_lib/worm-shared-store.js';
 import { createWormBudgetFetch, createWormSharedReads, wormSharedStoreUnavailable } from './_lib/worm-shared-reads.js';
 import { getWormFeaturedFeed } from './_lib/worm-featured-feed.js';
+import { orderWormMarketsByContest, wormContractIsOpen } from './_lib/worm-contest.js';
+import { createWormEventVolumes, WORM_EVENT_VOLUME_BATCH_SIZE } from './_lib/worm-event-volumes.js';
 
 const POLICY = Object.freeze({
   mode: 'read_only', tradingEnabled: false, fundingEnabled: false, leverage: 1,
@@ -28,6 +30,8 @@ const KEYS = {
   featured: ['view'],
   market: ['view', 'marketId'],
   event: ['view', 'eventId'],
+  ranked_event: ['view', 'eventId'],
+  event_volumes: ['view', 'eventId'],
   weather_events: ['view'],
   weather_event: ['view', 'eventId'],
   sports_catalog: ['view'],
@@ -44,9 +48,10 @@ const KEYS = {
 };
 const MARKET_ID = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const AMOUNTS = TICKETS_MXN.map(String);
-const MARKET_LIST_VIEWS = ['markets', 'featured', 'event', 'weather_events', 'weather_event', 'sports_events', 'sports_event'];
+const MARKET_LIST_VIEWS = ['markets', 'featured', 'event', 'ranked_event', 'weather_events', 'weather_event', 'sports_events', 'sports_event'];
 const CATALOG_CACHE_SECONDS = Object.fromEntries([
   ...[...MARKET_LIST_VIEWS, 'market'].map(view => [view, 30]),
+  ['ranked_event', 180],
   ['history', 120],
   ['sports_catalog', 300],
   ['soccer_card', 30],
@@ -96,6 +101,7 @@ function readQuery(req) {
   if (query.view === 'funding' && Object.hasOwn(query, 'usdcAmount')) keys.push('usdcAmount');
   if (query.view === 'history' && Object.hasOwn(query, 'range')) keys.push('range');
   if (query.view === 'book' && Object.hasOwn(query, 'depth')) keys.push('depth');
+  if (query.view === 'event_volumes' && Object.hasOwn(query, 'offset')) keys.push('offset');
   if (query.view === 'snapshot' && Object.hasOwn(query, 'live')) keys.push('live');
   if (query.view === 'stream' && Object.hasOwn(query, 'only')) keys.push('only');
   if (search.size !== new Set(search.keys()).size || !keys || Object.keys(query).length !== keys.length
@@ -110,6 +116,8 @@ function readQuery(req) {
     || (lang != null && !['es', 'en'].includes(lang))
     || (range != null && !Object.hasOwn(WORM_HISTORY_RANGES, range))
     || (depth != null && !/^(?:[1-9]\d?|100)$/.test(depth))
+    || (query.offset != null && (!/^(?:0|[1-9]\d{0,5})$/.test(query.offset)
+      || Number(query.offset) % WORM_EVENT_VOLUME_BATCH_SIZE !== 0))
     || (query.resolutionAfter != null && !/^[1-9]\d{0,11}$/.test(query.resolutionAfter))
     || (live != null && live !== '1')
     || (only != null && only !== 'onair')
@@ -219,11 +227,20 @@ export function createWormPreviewHandler({
   const cardsFetch = budgetFetch ? budgetFetch('cards') : fetchImpl;
   const readShared = store && createWormSharedReads({ store, now });
   const cardBooks = createWormCardBooks({ book, fetchImpl: cardsFetch, now, readShared });
+  const loadEvent = (eventId, fetchImpl = pagesFetch) => event({ fetchImpl, eventId });
+  async function loadSharedEvent(eventId, fetchImpl) {
+    const load = () => loadEvent(eventId, fetchImpl);
+    const query = { view: 'event', eventId };
+    return readShared ? (await readShared(publicReadKey(query), load, sharedReadPolicy(query))).data : load();
+  }
+  const eventVolumes = createWormEventVolumes({
+    event: loadSharedEvent, fetchImpl: cardsFetch, now, readShared,
+  });
   const loadSnapshot = snapshot ?? createWormSnapshotService({ market, book, fetchImpl: pagesFetch, now });
   const loadStream = stream ?? createWormStreamService({ snapshot: loadSnapshot, now });
 
   async function readView({ view, marketId, marketIds, eventId, outcome, side, direction, mxnAmount, usdcAmount,
-    cursor, limit, category, q, sort, sport, league, tag, group, geo, resolutionAfter, range, depth, live, only }, req, res) {
+    cursor, limit, category, q, sort, sport, league, tag, group, geo, resolutionAfter, range, depth, live, only, offset }, req, res) {
     switch (view) {
       case 'markets':
         return markets({ fetchImpl: pagesFetch, now, limit, cursor, category, q, sort, sport, league,
@@ -232,7 +249,16 @@ export function createWormPreviewHandler({
       case 'featured':
         return getWormFeaturedFeed({ env, featuredPins, market, event, fetchImpl: pagesFetch, readShared, now });
       case 'event':
-        return event({ fetchImpl: pagesFetch, eventId });
+        return loadEvent(eventId);
+      case 'ranked_event': {
+        const parent = await loadSharedEvent(eventId, cardsFetch);
+        const observed = now();
+        const ended = Date.parse(parent.endAt) <= observed;
+        const active = ended ? [] : parent.markets.filter(row => wormContractIsOpen(row, observed));
+        return { source: 'worm', readOnly: true, eventId, markets: orderWormMarketsByContest(active).slice(0, 8) };
+      }
+      case 'event_volumes':
+        return eventVolumes(eventId, Number(offset ?? 0));
       case 'weather_events':
         return weatherEvents({ fetchImpl: pagesFetch, now, limit, cursor, resolutionAfter });
       case 'weather_event':
@@ -293,7 +319,7 @@ export function createWormPreviewHandler({
       if (lang === 'es' && view === 'market') [data] = await localizeMarkets([data], { detail: true });
       if (lang === 'es' && MARKET_LIST_VIEWS.includes(view) && Array.isArray(data.markets)) {
         const localizedMarkets = await localizeMarkets(data.markets);
-        const localizedTitle = view === 'event'
+        const localizedTitle = view === 'event' || view === 'ranked_event'
           ? localizedMarkets.find(market => market.translations?.es?.eventTitle)?.translations.es.eventTitle
           : null;
         data = { ...data, markets: localizedMarkets, ...(localizedTitle ? { localizedTitle } : {}) };

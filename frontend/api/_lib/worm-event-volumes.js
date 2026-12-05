@@ -1,0 +1,67 @@
+import { publicJson } from './mxn-checkout-data.js';
+import { checkoutError } from './mxn-checkout-quote.js';
+
+export const WORM_EVENT_VOLUME_BATCH_SIZE = 32;
+const CONCURRENCY = 4;
+const RETRY_MS = 30_000;
+const CACHE_POLICY = { freshMs: 5 * 60_000, retentionMs: 24 * 60 * 60_000 };
+const MARKET_ID = /^[1-9A-HJ-NP-Za-km-z]{32,64}$/;
+const missingVolume = id => ({ id, totalVolume: null, observedAt: null, stale: false });
+
+async function readVolume(id, { fetchImpl, now }) {
+  const data = await publicJson(async (url, options) => {
+    const response = await fetchImpl(url, options);
+    if (response.status === 404) {
+      await response.body?.cancel().catch(() => {});
+      throw checkoutError('market_not_found');
+    }
+    return response;
+  }, `https://api.worm.wtf/markets/${id}/stats/`, undefined, { maxBytes: 16_384 });
+
+  const volume = data?.data?.total_volume;
+  if (data?.error != null || typeof volume !== 'string' || !/^\d+(?:\.\d+)?$/.test(volume)
+    || !Number.isFinite(Number(volume))) throw checkoutError('worm_invalid_data');
+  return { id, totalVolume: Number(volume), observedAt: new Date(now()).toISOString(), stale: false };
+}
+
+export function createWormEventVolumes({ event, fetchImpl, now, readShared }) {
+  async function load(id) {
+    const refresh = async previous => {
+      try {
+        return await readVolume(id, { fetchImpl, now });
+      } catch (error) {
+        if (error?.code === 'market_not_found' && previous?.totalVolume == null) return missingVolume(id);
+        throw error;
+      }
+    };
+    try {
+      if (!readShared) return { data: await refresh() };
+      return await readShared(`market-volume:v1:${id}`, refresh, CACHE_POLICY);
+    } catch (error) {
+      return { data: missingVolume(id), retryAfterMs: error?.retryAfterMs ?? RETRY_MS };
+    }
+  }
+
+  return async (eventId, offset) => {
+    // Verify membership through Worm's event before reserving any stats reads.
+    const parent = await event(eventId);
+    if (parent?.eventId !== eventId || !Array.isArray(parent.markets)) throw checkoutError('worm_invalid_data');
+    if (offset > 0 && offset >= parent.markets.length) throw checkoutError('invalid_query');
+    const ids = parent.markets.slice(offset, offset + WORM_EVENT_VOLUME_BATCH_SIZE).map(market => market.id);
+    if (ids.some(id => typeof id !== 'string' || !MARKET_ID.test(id))) throw checkoutError('worm_invalid_data');
+
+    const results = [];
+    for (let index = 0; index < ids.length; index += CONCURRENCY) {
+      results.push(...await Promise.all(ids.slice(index, index + CONCURRENCY).map(load)));
+    }
+    const markets = results.map(({ data, stale }) => stale && data.totalVolume != null ? { ...data, stale: true } : data);
+    const retryAfterMs = Math.max(0, ...results.map(result => result.retryAfterMs ?? (result.stale ? RETRY_MS : 0)));
+    const nextOffset = offset + ids.length;
+    return {
+      source: 'worm', readOnly: true, eventId, markets,
+      coverage: { known: markets.filter(market => market.totalVolume != null).length, returned: markets.length, total: parent.markets.length },
+      nextOffset: nextOffset < parent.markets.length ? nextOffset : null,
+      ...(retryAfterMs > 0 ? { retryAfterMs } : {}),
+    };
+  };
+}
