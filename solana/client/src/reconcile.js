@@ -14,20 +14,40 @@ function tokenDeltas(meta, mint) {
   return Object.fromEntries([...owners].map(owner => [owner, (sum(post, owner) - sum(pre, owner)).toString()]));
 }
 
+function tokenMovement(meta, mint) {
+  if (!Array.isArray(meta.preTokenBalances) || !Array.isArray(meta.postTokenBalances)) return null;
+  const amounts = rows => new Map(rows.filter(row => row.mint === mint)
+    .map(row => [row.accountIndex, row.uiTokenAmount.amount]));
+  const before = amounts(meta.preTokenBalances);
+  const after = amounts(meta.postTokenBalances);
+  const accounts = new Set([...before.keys(), ...after.keys()]);
+  return [...accounts].some(index => (before.get(index) ?? '0') !== (after.get(index) ?? '0'));
+}
+
 export async function fetchFinalizedOperation(connection, { programId, mint, signature }) {
   const tx = await connection.getTransaction(signature, { commitment: 'finalized', maxSupportedTransactionVersion: 0 });
   if (!tx) return { signature, status: 'not_finalized' };
-  if (tx.meta?.err) return { signature, status: 'failed', err: tx.meta.err, slot: tx.slot };
+  const { slot, meta } = tx;
+  if (meta?.err === undefined) return { signature, status: 'missing_meta', slot };
   const { message } = tx.transaction;
   const keys = message.staticAccountKeys;
   const ours = message.compiledInstructions.filter(ix => keys[ix.programIdIndex].equals(programId));
-  if (ours.length !== 1) return { signature, status: 'unexpected_shape', slot: tx.slot };
+  if (ours.length !== 1) return { signature, status: 'unexpected_shape', slot };
   const data = Buffer.from(ours[0].data);
-  const name = INSTRUCTION_NAMES[data.subarray(0, 8).toString('hex')] ?? 'unknown';
-  return { signature, status: 'finalized', slot: tx.slot, blockTime: tx.blockTime, instruction: name,
-    events: decodeEvents(tx.meta.logMessages).map(event => event.name),
-    tokenDeltas: tokenDeltas(tx.meta, mint.toBase58()), fee: tx.meta.fee };
+  const instruction = INSTRUCTION_NAMES[data.subarray(0, 8).toString('hex')] ?? 'unknown';
+  const base = { signature, slot, blockTime: tx.blockTime, instruction, fee: meta.fee };
+  const mintAddress = mint.toBase58();
+  if (meta.err !== null) {
+    return { ...base, status: 'failed', err: meta.err, tokenMovement: tokenMovement(meta, mintAddress) };
+  }
+  return { ...base, status: 'finalized', events: decodeEvents(meta.logMessages).map(event => event.name),
+    tokenDeltas: tokenDeltas(meta, mintAddress) };
 }
+
+const instructionForKind = {
+  pause_buys: 'set_buys_paused', unpause_buys: 'set_buys_paused',
+  pause_market: 'set_market_paused', unpause_market: 'set_market_paused',
+};
 
 export async function reconcile(connection, { programId, mint, market, operations }) {
   const p = pdas(programId);
@@ -35,22 +55,40 @@ export async function reconcile(connection, { programId, mint, market, operation
   const ledger = { positions: {}, vaultDelta: 0n };
   const evidence = [];
   const problems = [];
-  for (const op of operations.filter(entry => entry.signature)) {
-    const fetched = await fetchFinalizedOperation(connection, { programId, mint, signature: op.signature });
-    evidence.push({ ...op, ...fetched });
-    if (fetched.status !== 'finalized') {
-      if (!op.expectFailure) problems.push(`${op.kind} ${op.signature}: ${fetched.status}`);
+  for (const op of operations) {
+    if (!op.signature) {
+      evidence.push({ ...op, status: 'missing_signature' });
+      problems.push(`${op.kind}: missing signature`);
       continue;
     }
+    const fetched = await fetchFinalizedOperation(connection, { programId, mint, signature: op.signature });
+    evidence.push({ ...op, ...fetched });
+    const expectedStatus = op.expectFailure ? 'failed' : 'finalized';
+    const expectedInstruction = instructionForKind[op.kind] ?? op.kind;
+    const label = `${op.kind} ${op.signature}`;
+    if (fetched.status !== expectedStatus) {
+      problems.push(`${label}: expected ${expectedStatus}, got ${fetched.status}`);
+      continue;
+    }
+    if (fetched.instruction !== expectedInstruction) {
+      problems.push(`${label}: expected instruction ${expectedInstruction}, got ${fetched.instruction}`);
+      continue;
+    }
+    if (op.expectFailure) {
+      if (fetched.tokenMovement) problems.push(`${label}: token balances changed despite failure`);
+      continue;
+    }
+    ledger.vaultDelta += BigInt(fetched.tokenDeltas[vaultOwner] ?? '0');
+    if (fetched.instruction !== 'buy' && fetched.instruction !== 'claim') continue;
+
     const wallet = op.wallet;
     const position = ledger.positions[wallet] ??= { yes: 0n, no: 0n, paid: 0n, payout: 0n, claimed: false };
     const delta = BigInt(fetched.tokenDeltas[wallet] ?? '0');
-    ledger.vaultDelta += BigInt(fetched.tokenDeltas[vaultOwner] ?? '0');
     if (fetched.instruction === 'buy') {
       if (-delta !== BigInt(op.total)) problems.push(`buy ${op.signature}: debit ${-delta} != quoted ${op.total}`);
       position[op.side] += BigInt(op.shares);
       position.paid += -delta;
-    } else if (fetched.instruction === 'claim') {
+    } else {
       if (position.claimed) problems.push(`claim ${op.signature}: second successful claim`);
       position.claimed = true;
       position.payout += delta;
