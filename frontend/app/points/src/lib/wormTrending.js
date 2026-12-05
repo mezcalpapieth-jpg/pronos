@@ -1,5 +1,18 @@
 import { getWormWeatherCity } from './wormWeatherCities.js';
 
+export function openWormTrendingMarkets(markets, featuredMarkets, now) {
+  const byId = new Map(markets.map(market => [market.id, market]));
+  for (const market of featuredMarkets) {
+    if (!byId.has(market.id)) byId.set(market.id, market);
+  }
+  return [...byId.values()].filter(market => {
+    if (market.state !== 'open') return false;
+    const deadlines = [market.endAt, market.resolutionAt].map(Date.parse).filter(Number.isFinite);
+    return (deadlines.length > 0 || market.upcomingEvent === true)
+      && deadlines.every(deadline => deadline > now);
+  });
+}
+
 export function orderWormTrendingCards(cards, markets, pins) {
   const priority = new Map(pins.map(({ kind, id }, index) => [`${kind}:${id}`, index]));
   const rank = market => market?.source === 'worm' ? Math.min(
