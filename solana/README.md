@@ -147,6 +147,25 @@ node bin/rehearsal.mjs review --scenario sol-50 --reviewer "<reviewer>" --simula
 node bin/rehearsal.mjs setup --scenario sol-50 --cutoff-minutes 30
 ```
 
+Run `node bin/preview-config.mjs` to print the public manifest from that
+rehearsal. It reads no key files. In the **Pronos** Vercel project, scope
+the following settings to the `worm-tournament` Preview branch only.
+
+| Variable | Value |
+| --- | --- |
+| `WORM_SOLANA_DEMO_DEPLOYMENT` | Output of `node bin/preview-config.mjs` |
+| `WORM_SOLANA_DEMO_RPC_URL` | HTTPS Solana Devnet RPC |
+| `WORM_SOLANA_DEMO_QUOTE_SECRET_KEY` | Authorized Devnet quote co-signer only. Set as a sensitive value directly from its private JSON key file. |
+| `WORM_SOLANA_DEMO_EXECUTION_ENABLED` | `true` after the other settings and Preview protection have been checked |
+
+Keep the existing tournament-scoped Worm Redis connection. Demo operations
+use a different deployment-hashed key prefix in that database. No custody,
+Worm order routing or real-money checkout settings are required. The
+Preview requires Vercel protection and the two allowlisted Devnet
+addresses. Users pay bounded fees and account rent with test SOL from their
+own wallet. Redeploy this branch as a Preview once the scoped values are in
+place, then check the exact SHA and execution config.
+
 In the hosted Preview, wallet A buys 100 YES and wallet B buys 100 NO.
 Import the two finalized transaction signatures, then run settlement from
 the same rehearsal directory. The importer reads the finalized transaction
@@ -174,8 +193,9 @@ node bin/rehearsal.mjs browser-proof --scenario sol-50 --proof-file <proof.json>
 Reserve the separate automated `run` path for its own market rehearsal.
 It buys and claims from both positions itself.
 
-## Not in this milestone
+## Live-data pilot
 
-Live-data quotes from a reviewed slate, an authenticated web quote endpoint and the gated
-Devnet tournament route, embedded Turnkey Solana signing and fee sponsorship, durable server
-storage of quotes and attempts, evidence corrections, 50/50 and void results, and standings.
+The hosted demo intentionally uses a synthetic book. See [PILOT.md](PILOT.md)
+for live market screening, settlement evidence, finalized capture and
+cutoff standings. Embedded Turnkey, fee sponsorship and participant-season
+operations still need their own implementation and verification.

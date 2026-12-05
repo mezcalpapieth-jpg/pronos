@@ -6,7 +6,7 @@ The `worm-tournament` Preview in the Pronos Vercel project features the full Dec
 
 The existing program is `FRpkfFXXLHqiqX7gXjcUqbbnLFfVYkyjkTFy8ZaGJAAJ`. On December 5, 2026 its expected config and vault were absent at a finalized Devnet slot. The intended admin had 1.3 Devnet SOL. Run the operator CLI on the machine that already has the named Devnet admin, quote, resolver and test buyer signers. Keep the signer files, signed journal and private records on that machine. The singleton config survives future cycles, so verify the exact expected public role addresses before initialization.
 
-Review the $50 scenario and label its simulated winner before running the resumable rehearsals in [README.md](README.md). The real December SOL market's condition was still open at the check. Archive the resulting Devnet signatures, token deltas, exact Git commit and settlement digest only after finality and reconciliation succeed. Use a fresh replay cycle for a second interactive browser run when the CLI exercise has consumed or finalized the first position set.
+Review the $50 scenario and label its simulated winner before running the resumable rehearsals in [README.md](README.md). The real December SOL market's condition was still open at the check. Archive the resulting Devnet signatures, token deltas, exact Git commit and settlement digest only after finality and reconciliation succeed. For a hosted rehearsal, run setup, then import the two browser buy signatures before operator finalization and the two browser claim signatures before exporting proof. The separate automated CLI run consumes those positions itself.
 
 ## Live pilot preflight
 
