@@ -16,7 +16,7 @@ use anchor_spl::token::{self, Mint, Token, TokenAccount, TransferChecked};
 
 pub mod math;
 
-declare_id!("PRoNoSTourney111111111111111111111111111111");
+declare_id!("FRpkfFXXLHqiqX7gXjcUqbbnLFfVYkyjkTFy8ZaGJAAJ");
 
 pub const CONFIG_SEED: &[u8] = b"config";
 pub const VAULT_SEED: &[u8] = b"vault";

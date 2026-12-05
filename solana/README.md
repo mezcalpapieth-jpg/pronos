@@ -33,9 +33,21 @@ book and the displayed reference odds unchanged.
 
 ## Pinned versions
 
-Anchor 0.31.1 (`anchor-lang`, `anchor-spl`, and the CLI), Solana/Agave CLI 2.3.13,
-`@solana/web3.js` 1.98.4, `@solana/spl-token` 0.4.14, Node 20 or later. Anchor 0.32 was
-tried first; its CPI path cannot run in the native `solana-program-test` harness used here.
+Anchor 0.31.1 (`anchor-lang`, `anchor-spl`), `@solana/web3.js` 1.98.4, `@solana/spl-token` 0.4.14,
+Node 20 or later. Build with **Agave 4.4.2** (`cargo-build-sbf` 4.5.0, platform tools v1.57) and
+`--arch v3`. Devnet runs Agave 4.5 and rejects sBPF v0–v2 programs ("Detected sbpf_version
+required by the executable which are not enabled"), including Solana Playground builds as of
+December 2026. The 2.x CLI's platform tools are also too old for this Cargo.lock. Anchor 0.32
+was tried first; its CPI path cannot run in the native `solana-program-test` harness used here.
+
+## Devnet deployment
+
+| | |
+| --- | --- |
+| Program ID | `FRpkfFXXLHqiqX7gXjcUqbbnLFfVYkyjkTFy8ZaGJAAJ` |
+| Deploy signature | `2cYi9P2VtyS3EPGa2tuW2ZhtgneEbTEkFfmEEp2raDcBEGJrQGmmdtN3oVbfUM9zj5eKbuCqr9QZL4UC1wNmawXc` |
+| Upgrade authority | `GYi5xGC8WmRXjqKvBzgrwkgLyNrBADJfSsSAPobXoTSq` |
+| Built from | `b8b983ed` with only `declare_id` and `Anchor.toml` set to the program ID |
 
 ## Tests
 
@@ -55,10 +67,11 @@ On a machine with Devnet access and the pinned toolchain:
 
 ```bash
 cd solana
-solana-keygen new -o target/deploy/pronos_tournament-keypair.json   # once per program ID
-anchor keys sync && anchor build
-solana config set --url devnet
-anchor deploy --provider.cluster devnet --provider.wallet <funded deployer keypair>
+# Agave 4.4.2: sh -c "$(curl -sSfL https://release.anza.xyz/v4.4.2/install)"
+solana config set --url devnet --keypair <funded deployer keypair>
+cargo build-sbf --arch v3 --manifest-path programs/pronos_tournament/Cargo.toml
+solana program deploy target/deploy/pronos_tournament.so \
+  --program-id target/deploy/pronos_tournament-keypair.json   # keep this key and the upgrade authority backed up
 
 cd client && npm ci
 node bin/rehearsal.mjs keys        # admin, quote, resolver and wallets a/b under rehearsal/.state (gitignored)

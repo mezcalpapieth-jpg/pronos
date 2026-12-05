@@ -3,7 +3,7 @@ import test from 'node:test';
 import { Keypair, PublicKey } from '@solana/web3.js';
 import { buildBuyTransaction, encodeBuyArgs, instructions, pdas, verifyBuyTransaction } from './program.js';
 
-const PROGRAM = new PublicKey('PRoNoSTourney111111111111111111111111111111');
+const PROGRAM = new PublicKey('FRpkfFXXLHqiqX7gXjcUqbbnLFfVYkyjkTFy8ZaGJAAJ');
 
 // Same vector as `buy_instruction_data_vector` in programs/pronos_tournament/tests/flow.rs.
 export const VECTOR_ARGS = { quoteId: '01'.repeat(32), side: 1, shares: 100_000_000n, notional: 60_000_000n,
