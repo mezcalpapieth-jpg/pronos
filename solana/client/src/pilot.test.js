@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Keypair, Transaction } from '@solana/web3.js';
-import { TOKEN_PROGRAM_ID } from '@solana/spl-token';
+import { MintLayout, TOKEN_PROGRAM_ID } from '@solana/spl-token';
 import { UNIT, sha256Hex } from '../../../frontend/api/_lib/worm-solana-quote.js';
-import { DEVNET_GENESIS, readPilotSeason, readPilotTransaction, scorePilot } from './pilot.js';
+import { DEVNET_GENESIS, capturePilot, readPilotSeason, readPilotTransaction, scorePilot } from './pilot.js';
 import { prepareLiveResolution } from './pilot-resolution.js';
-import { eventDisc, instructions, pdas } from './program.js';
+import { accountDisc, eventDisc, instructions, pdas } from './program.js';
 
 const key = () => Keypair.generate().publicKey;
 const [program, mint, admin, quote, resolver, yes, no, parent, childA, childB, yesToken, blockhash] = Array.from({ length: 12 }, key);
@@ -145,4 +145,39 @@ test('live resolution evidence never advances open, disputed, remapped or non-bi
   assert.throws(() => review({ status: 'posed' }), /payout unavailable/);
   assert.throws(() => review({ was_disputed: true }), /dispute/);
   assert.throws(() => review({ payouts: [500_000, 500_000] }), /unsupported payout/);
+});
+
+test('capture verifies archival network and anchors, then produces stable digest after later history changes', async () => {
+  const { config, vault } = pdas(program);
+  const configData = Buffer.concat([accountDisc('Config'), admin.toBuffer(), quote.toBuffer(), resolver.toBuffer(),
+    mint.toBuffer(), vault.toBuffer(), Buffer.alloc(11)]);
+  const mintData = Buffer.alloc(MintLayout.span);
+  MintLayout.encode({ mintAuthorityOption: 1, mintAuthority: admin, supply: 0n, decimals: 6, isInitialized: true,
+    freezeAuthorityOption: 0, freezeAuthority: admin }, mintData);
+  const marketAccounts = season.markets.map(market => {
+    const cycle = Buffer.alloc(4);
+    cycle.writeUInt32LE(season.cycleId);
+    return { owner: program, data: Buffer.concat([accountDisc('Market'), cycle,
+      Buffer.from(market.key, 'hex'), Buffer.from(market.digest, 'hex'), Buffer.alloc(102)]) };
+  });
+  let extra = [];
+  const conn = {
+    getGenesisHash: async () => DEVNET_GENESIS,
+    getFirstAvailableBlock: async () => 1,
+    getMultipleAccountsInfo: async () => [{ executable: true }, { owner: program, data: configData },
+      { owner: TOKEN_PROGRAM_ID }, ...marketAccounts],
+    getAccountInfo: async () => ({ owner: TOKEN_PROGRAM_ID, data: mintData }),
+    getBlockSignatures: async slot => {
+      const endpoint = slot === season.opens.slot ? season.opens : season.cutoff;
+      return { blockhash: endpoint.blockhash, blockTime: Date.parse(endpoint.at) / 1000, signatures: [] };
+    },
+    getSignaturesForAddress: async () => extra,
+  };
+  const capture = await capturePilot(conn, raw);
+  extra = [{ slot: 100, signature: address(key()), err: null }];
+  assert.deepEqual(await capturePilot(conn, raw), capture);
+  await assert.rejects(() => capturePilot({ ...conn, getFirstAvailableBlock: async () => 2 }, raw), /lacks season history/);
+  await assert.rejects(() => capturePilot({ ...conn, getGenesisHash: async () => 'mainnet' }, raw), /Expected Solana Devnet/);
+  const wrong = { ...raw, cutoff: { ...raw.cutoff, blockhash: address(key()) } };
+  await assert.rejects(() => capturePilot(conn, wrong), /Cutoff anchor mismatch/);
 });
