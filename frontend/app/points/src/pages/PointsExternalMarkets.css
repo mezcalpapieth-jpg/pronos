@@ -271,6 +271,15 @@
   white-space: pre-line;
 }
 
+.worm-solana-demo {
+  margin-bottom: 16px;
+}
+
+.worm-solana-demo .external-market-back {
+  margin: 10px 0 0;
+  color: var(--text-primary);
+}
+
 .external-panel .external-panel-note {
   font-size: 12px;
 }

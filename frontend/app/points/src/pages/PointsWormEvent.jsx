@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import { useLang } from '@app/lib/i18n.js';
-import { validWormEventId } from '@app/lib/wormRoutes.js';
+import { validWormEventId, wormMarketPath } from '@app/lib/wormRoutes.js';
 import WormEventContract from '../components/WormEventContract.jsx';
 import WormEventSort, { useWormEventSort } from '../components/WormEventSort.jsx';
 import WormSoccerRows, { WormMarketTeams } from '../components/WormSoccerRows.jsx';
@@ -58,6 +58,7 @@ function WormEventDetail({ eventId }) {
     ? event?.localizedTitle || event?.markets.find(market => market.translations?.es?.eventTitle)?.translations.es.eventTitle || event?.title
     : event?.title;
   const markets = event?.markets ?? EMPTY_MARKETS;
+  const demo = markets.find(market => market.id === event?.solanaDemo?.marketId);
   const sport = wormTeamScope(event ?? undefined).sport;
   const primaryRows = useMemo(() => sports && (!sport || sport === 'soccer')
     ? wormSoccerMatchRows(event?.matchOutcomes) : [], [event?.matchOutcomes, sport, sports]);
@@ -97,6 +98,15 @@ function WormEventDetail({ eventId }) {
         )}
         {sports && primaryRows.length === 0 && <WormMarketTeams market={event} lang={lang} />}
       </header>
+      {demo && (
+        <section className="external-panel worm-solana-demo" aria-labelledby="worm-event-demo">
+          <h2 id="worm-event-demo">Solana Devnet demo</h2>
+          <p>{en ? 'The demo uses the $50 contract with test MXNP.' : 'La demo usa el contrato de US$50 con MXNP de prueba.'}</p>
+          <Link className="external-market-back" data-worm-solana-demo={demo.id} to={wormMarketPath(demo.id)} state={returnState}>
+            {en ? 'View the $50 demo market' : 'Ver el mercado de US$50 de la demo'} →
+          </Link>
+        </section>
+      )}
       {!active && <p className="external-empty" role="status">{en ? 'Loading markets…' : 'Cargando mercados…'}</p>}
       {active?.error && (
         <>

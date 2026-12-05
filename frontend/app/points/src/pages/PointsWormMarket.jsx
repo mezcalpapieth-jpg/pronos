@@ -338,6 +338,13 @@ function WormMarketDetail({ id, lang }) {
           </Link>}
         </header>
       )}
+      {market?.solanaDemo?.marketId === id && (
+        <section className="external-panel worm-solana-demo" data-worm-solana-demo={id} aria-labelledby="worm-market-demo">
+          <h2 id="worm-market-demo">Solana Devnet demo</h2>
+          <p>{en ? 'SOL dips to $50 by December 31. The on-chain rehearsal uses test MXNP and a simulated result.'
+            : 'SOL baja a US$50 antes de fin de año. El ensayo en cadena usa MXNP de prueba y un resultado simulado.'}</p>
+        </section>
+      )}
       {!error && (
         <div className="external-detail-grid worm-catalog-readouts">
           <div className="external-detail-primary">

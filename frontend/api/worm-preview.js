@@ -17,6 +17,7 @@ import { readSession } from './_lib/session.js';
 import { createWormSharedStore } from './_lib/worm-shared-store.js';
 import { createWormBudgetFetch, createWormSharedReads, wormSharedStoreUnavailable } from './_lib/worm-shared-reads.js';
 import { getWormFeaturedFeed } from './_lib/worm-featured-feed.js';
+import { getWormTournamentFeature } from '../shared/worm-solana-demo.js';
 import { orderWormMarketsByContest, wormContractIsOpen } from './_lib/worm-contest.js';
 import { createWormEventVolumes, WORM_EVENT_VOLUME_BATCH_SIZE } from './_lib/worm-event-volumes.js';
 
@@ -311,9 +312,12 @@ export function createWormPreviewHandler({
       const query = readQuery(req);
       const { view, lang, range } = query;
       if (requiresStore && !store && view !== 'funding') throw wormSharedStoreUnavailable();
+      const demo = getWormTournamentFeature(env);
       const policy = sharedReadPolicy(query);
+      const cacheKey = publicReadKey(query);
+      const scopedKey = demo && view === 'featured' ? `${cacheKey}:tournament-feature:${demo.eventId}` : cacheKey;
       const result = readShared && policy
-        ? await readShared(publicReadKey(query), () => readView(query, req, res), policy)
+        ? await readShared(scopedKey, () => readView(query, req, res), policy)
         : { data: await readView(query, req, res) };
       let { data } = result;
       if (lang === 'es' && view === 'market') [data] = await localizeMarkets([data], { detail: true });
@@ -323,6 +327,12 @@ export function createWormPreviewHandler({
           ? localizedMarkets.find(market => market.translations?.es?.eventTitle)?.translations.es.eventTitle
           : null;
         data = { ...data, markets: localizedMarkets, ...(localizedTitle ? { localizedTitle } : {}) };
+      }
+      if (demo && (
+        (view === 'event' && data.eventId === demo.eventId && data.markets.some(market => market.id === demo.marketId))
+        || (view === 'market' && data.id === demo.marketId && data.eventId === demo.eventId)
+      )) {
+        data = { ...data, solanaDemo: { marketId: demo.marketId } };
       }
       const seconds = responseCacheSeconds(query, data);
       const remaining = result.freshUntil ? Math.floor((result.freshUntil - now()) / 1000) : seconds;

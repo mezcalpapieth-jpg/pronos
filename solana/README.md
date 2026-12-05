@@ -94,6 +94,25 @@ state from another program ID. Every step can also run on its own: `setup`, `tra
 `buy --wallet a --side yes --shares 100`, `pause`, `unpause`, `finalize`, `claim --wallet a`,
 `reconcile`.
 
+## SOL $50 tournament rehearsal
+
+The Preview features the full SOL event. The rehearsal is pinned to its $50 child
+and verifies the live Worm and Polymarket IDs and YES/NO mapping. The live
+market is still open, so the rehearsal uses a synthetic book and a separately
+labeled simulated winner, with test MXNP only.
+
+With the authorized Devnet rehearsal keys already in `PRONOS_REHEARSAL_DIR`,
+run from `solana/client`.
+
+```bash
+node bin/rehearsal.mjs review --scenario sol-50 --reviewer "<reviewer>" --simulate-winner yes
+node bin/rehearsal.mjs run --scenario sol-50 --cutoff-minutes 3
+```
+
+Use a directory without a previous rehearsal state. The CLI refuses to
+reinitialize a program that already has a config. The SOL rehearsal pauses
+only its own market.
+
 ## Not in this milestone
 
 Live-data quotes from a reviewed slate, an authenticated web quote endpoint and the gated

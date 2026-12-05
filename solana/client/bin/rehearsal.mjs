@@ -22,16 +22,14 @@ import {
   UNIT, validateMarketRecord,
 } from '../../../frontend/api/_lib/worm-solana-quote.js';
 import { getWormMarket } from '../../../frontend/api/_lib/worm-public.js';
+import { WORM_SOLANA_DEMO } from '../../../frontend/shared/worm-solana-demo.js';
 import { buildBuyTransaction, decode, encodeBuyArgs, instructions, pdas, verifyBuyTransaction } from '../src/program.js';
 import { reconcile } from '../src/reconcile.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REHEARSAL = resolve(HERE, '../../rehearsal');
-const STATE_DIR = process.env.PRONOS_REHEARSAL_DIR ?? join(REHEARSAL, '.state');
 const RPC = process.env.SOLANA_RPC_URL ?? 'https://api.devnet.solana.com';
 const DEVNET_GENESIS = 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG';
-const FIXTURE_PATH = join(REHEARSAL, 'replay-1001.fixture.json');
-const TEMPLATE_PATH = join(REHEARSAL, 'replay-1001.record.template.json');
 const ROLES = ['admin', 'quote', 'resolver', 'a', 'b'];
 const VAULT_FUNDING = 1_000n * UNIT;
 const WALLET_FUNDING = 500n * UNIT;
@@ -44,6 +42,13 @@ const flag = (name, fallback = null) => {
   const index = argv.indexOf(`--${name}`);
   return index === -1 ? fallback : argv[index + 1];
 };
+const scenario = flag('scenario', 'tennis');
+const fixtures = { tennis: 'replay-1001', 'sol-50': 'replay-sol50' };
+if (!Object.hasOwn(fixtures, scenario)) throw new Error('unknown rehearsal scenario');
+const solDemo = scenario === 'sol-50';
+const STATE_DIR = process.env.PRONOS_REHEARSAL_DIR ?? join(REHEARSAL, '.state', ...(solDemo ? ['sol-50'] : []));
+const FIXTURE_PATH = join(REHEARSAL, `${fixtures[scenario]}.fixture.json`);
+const TEMPLATE_PATH = join(REHEARSAL, 'replay-1001.record.template.json');
 const readJson = async path => JSON.parse(await readFile(path, 'utf8'));
 const writeJson = async (path, value) => {
   await mkdir(dirname(path), { recursive: true });
@@ -56,7 +61,10 @@ async function keypair(role) {
   return Keypair.fromSecretKey(Uint8Array.from(await readJson(join(STATE_DIR, 'keys', `${role}.json`))));
 }
 async function loadState() {
-  return existsSync(join(STATE_DIR, 'state.json')) ? readJson(join(STATE_DIR, 'state.json')) : { operations: [] };
+  if (!existsSync(join(STATE_DIR, 'state.json'))) return { operations: [] };
+  const state = await readJson(join(STATE_DIR, 'state.json'));
+  if ((state.scenario ?? 'tennis') !== scenario) throw new Error('state belongs to a different rehearsal scenario');
+  return state;
 }
 const saveState = state => writeJson(join(STATE_DIR, 'state.json'), state);
 
@@ -72,7 +80,7 @@ function programId() {
 async function context({ requireDeployment = true } = {}) {
   const connection = new Connection(RPC, 'confirmed');
   const genesis = await connection.getGenesisHash();
-  if (genesis !== DEVNET_GENESIS && process.env.PRONOS_ALLOW_NON_DEVNET !== 'true') {
+  if (genesis !== DEVNET_GENESIS && (solDemo || process.env.PRONOS_ALLOW_NON_DEVNET !== 'true')) {
     throw new Error(`refusing to run: RPC genesis ${genesis} is not Solana Devnet`);
   }
   const program = programId();
@@ -121,7 +129,55 @@ async function cmdKeys() {
   log(`\nFund the admin with about 3 Devnet SOL (faucet.solana.com). The admin funds the other roles.`);
 }
 
+async function reviewSolDemo() {
+  const reviewer = flag('reviewer');
+  const simulatedWinner = flag('simulate-winner');
+  if (!reviewer || !['yes', 'no'].includes(simulatedWinner)) {
+    throw new Error('SOL review needs --reviewer and an explicit --simulate-winner yes|no');
+  }
+  const state = await loadState();
+  if (state.deployment) throw new Error('the existing market record is already pinned on chain');
+  const { eventId, marketId, conditionId } = WORM_SOLANA_DEMO;
+  const venueUrl = `https://gamma-api.polymarket.com/markets?condition_ids=${conditionId}`;
+  const [template, fixture, worm, venueResponse] = await Promise.all([
+    readJson(TEMPLATE_PATH), readJson(FIXTURE_PATH), getWormMarket({ marketId }), fetch(venueUrl),
+  ]);
+  if (!venueResponse.ok) throw new Error(`Polymarket market lookup returned ${venueResponse.status}`);
+  const venue = (await venueResponse.json()).find(row => row.conditionId === conditionId);
+  const wormVenue = worm.venues.find(row => row.venue === 'polymarket' && row.marketKey === conditionId);
+  const outcomes = JSON.parse(venue?.outcomes ?? 'null');
+  const wormYes = worm.outcomes.find(row => row.is_yes)?.text;
+  const wormNo = worm.outcomes.find(row => !row.is_yes)?.text;
+  if (fixture.wormChildId !== marketId || worm.id !== marketId || worm.eventId !== eventId
+    || worm.state !== 'open' || wormVenue?.settlement?.state !== 'open' || venue?.closed !== false
+    || !/Solana dip to \$50 by December 31, 2026/i.test(venue.question)
+    || !Array.isArray(outcomes) || outcomes.length !== 2 || !outcomes.includes(wormYes)
+    || !outcomes.includes(wormNo) || wormYes === wormNo || !Number.isFinite(Date.parse(worm.resolutionAt))) {
+    throw new Error('could not verify the open $50 SOL contract and its outcome mapping');
+  }
+  const yesIndex = outcomes.indexOf(wormYes);
+  const winnerIndex = simulatedWinner === 'yes' ? yesIndex : 1 - yesIndex;
+  const payouts = outcomes.map((_, index) => index === winnerIndex ? Number(UNIT) : 0);
+  const retrievedAt = new Date().toISOString();
+  const evidence = { kind: 'pronos.worm-solana.simulated-resolution.v1', synthetic: true, simulatedWinner,
+    retrievedAt, conditionId, venueUrl, question: venue.question, venueClosed: venue.closed, wormMarket: worm,
+    outcomes, payouts, fixtureDigest: sha256Hex(fixture) };
+  const evidenceDigest = sha256Hex(evidence);
+  state.scenario = scenario;
+  state.reviewedRecord = { ...template, deployment: 'devnet-sol50-rehearsal', cycleId: 1050,
+    marketId: 'replay-sol-50', wormChildId: marketId, wormParentId: eventId, title: venue.question,
+    rules: venue.description ?? worm.description, polymarketConditionId: conditionId, polymarketOutcomes: outcomes,
+    sideOutcomeIndex: { yes: yesIndex, no: 1 - yesIndex }, kickoffAt: worm.resolutionAt,
+    review: { status: 'approved', reviewer, reviewedAt: retrievedAt, payouts, evidenceDigest,
+      wormVenueKey: wormVenue.marketKey, synthetic: true, simulatedWinner } };
+  validateMarketRecord({ ...state.reviewedRecord, tradingCutoff: retrievedAt });
+  await writeJson(join(STATE_DIR, 'evidence', `resolution-${evidenceDigest}.json`), evidence);
+  await saveState(state);
+  log(`Verified ${venue.question} | real market open | simulated Devnet winner: ${simulatedWinner.toUpperCase()}`);
+}
+
 async function cmdReview() {
+  if (solDemo) return reviewSolDemo();
   const required = ['reviewer', 'condition', 'outcomes', 'yes-index', 'payouts', 'kickoff'];
   const missing = required.filter(name => !flag(name));
   if (missing.length) throw new Error(`review needs --${missing.join(', --')}`);
@@ -159,9 +215,7 @@ async function cmdReview() {
 }
 
 async function cmdTransferCheck() {
-  const connection = new Connection(RPC, 'confirmed');
-  const state = await loadState();
-  if (!state.deployment) throw new Error('run `setup` first');
+  const { connection, state } = await context();
   const mint = new PublicKey(state.deployment.mint);
   const [a, b] = [await keypair('a'), await keypair('b')];
   const from = new PublicKey(state.deployment.tokenAccounts.a);
@@ -187,6 +241,13 @@ async function cmdSetup() {
   const state = await loadState();
   if (!state.reviewedRecord) throw new Error('run `review` first');
   if (state.deployment) throw new Error('already set up; use a new PRONOS_REHEARSAL_DIR for a new rehearsal');
+  const cutoffMinutes = Number(flag('cutoff-minutes', '3'));
+  if (!Number.isFinite(cutoffMinutes) || cutoffMinutes <= 0) throw new Error('cutoff must be a positive number of minutes');
+  validateMarketRecord({ ...state.reviewedRecord, tradingCutoff: new Date().toISOString() });
+  const p = pdas(program);
+  if (await connection.getAccountInfo(p.config, 'finalized')) {
+    throw new Error('the rehearsal program already has a config; refusing to initialize it again');
+  }
   const [admin, quote, resolver, a, b] = await Promise.all(ROLES.map(keypair));
   if (await solBalance(connection, admin.publicKey) < 1) throw new Error('fund the admin with Devnet SOL first');
   const fundTx = new Transaction().add(...[quote, resolver, a, b].map(k => SystemProgram.transfer({
@@ -194,7 +255,6 @@ async function cmdSetup() {
   fundTx.feePayer = admin.publicKey;
   const fundSig = await sendTx(connection, fundTx, [admin]);
   const mint = await createMint(connection, admin, admin.publicKey, null, 6, undefined, { commitment: 'finalized' });
-  const p = pdas(program);
   const ix = instructions(program);
   const init = new Transaction().add(ix.initialize({ admin: admin.publicKey, mint,
     quoteAuthority: quote.publicKey, resolutionAuthority: resolver.publicKey }));
@@ -207,7 +267,6 @@ async function cmdSetup() {
     await mintTo(connection, admin, mint, account.address, admin, WALLET_FUNDING, [], { commitment: 'finalized' });
     tokenAccounts[role] = account.address.toBase58();
   }
-  const cutoffMinutes = Number(flag('cutoff-minutes', '3'));
   const record = { ...state.reviewedRecord, tradingCutoff: new Date(Date.now() + cutoffMinutes * 60_000).toISOString() };
   validateMarketRecord(record);
   const args = { cycleId: record.cycleId, marketKey: marketKey(record), recordDigest: marketRecordDigest(record),
@@ -404,7 +463,12 @@ async function cmdRun() {
   const buyA = await cmdBuy({ wallet: 'a', side: 'yes', shares: '100' });
   const buyB = await cmdBuy({ wallet: 'b', side: 'no', shares: '100' });
   const oddsAfter = await referenceOdds(state);
-  await adminTx((ix, admin) => ix.setBuysPaused({ admin: admin.publicKey, paused: true }), 'pause_buys');
+  if (solDemo) {
+    await adminTx((ix, admin, current) => ix.setMarketPaused({ admin: admin.publicKey,
+      market: new PublicKey(current.deployment.market), paused: true }), 'pause_market');
+  } else {
+    await adminTx((ix, admin) => ix.setBuysPaused({ admin: admin.publicKey, paused: true }), 'pause_buys');
+  }
   await cmdFinalize();
   const claimA = await cmdClaim({ wallet: 'a' });
   const claimB = await cmdClaim({ wallet: 'b' });

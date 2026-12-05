@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createWormPreviewHandler } from './worm-preview.js';
+import { WORM_SOLANA_DEMO } from '../shared/worm-solana-demo.js';
 
 const NOW = Date.UTC(2026, 10, 25);
 const PATH = '/api/worm-preview';
@@ -45,6 +46,28 @@ test('featured view hydrates exact event and market pins and filters closed cont
   assert.deepEqual(response.body.data.pins, pins);
   assert.deepEqual(response.body.data.markets.map(row => row.id), [eventMarket, standalone]);
   assert.equal((await request(handler, 'view=featured&eventId=' + ID)).code, 400);
+});
+
+test('the tournament preview labels the exact SOL child and retains every event option', async () => {
+  const { eventId, marketId } = WORM_SOLANA_DEMO;
+  const children = [{ id: ID, eventId, state: 'resolved' }, { id: marketId, eventId, state: 'open' }];
+  const tournamentEnv = { ...ENABLED, VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'worm-tournament',
+    WORM_REDIS_NAMESPACE: 'pronos-worm-tournament', WORM_TOURNAMENT_FEATURED_EVENT_ID: eventId };
+  const makeHandler = env => createWormPreviewHandler({ env, now: () => NOW,
+    event: async () => ({ eventId, markets: children }),
+    market: async ({ marketId: id }) => children.find(row => row.id === id),
+  });
+  const handler = makeHandler(tournamentEnv);
+  const event = (await request(handler, 'view=event&eventId=' + eventId)).body.data;
+  assert.deepEqual(event.markets, children);
+  assert.deepEqual(event.solanaDemo, { marketId });
+  assert.deepEqual((await request(handler, 'view=market&marketId=' + marketId)).body.data.solanaDemo, { marketId });
+  assert.equal((await request(handler, 'view=market&marketId=' + ID)).body.data.solanaDemo, undefined);
+  for (const override of [{ VERCEL_GIT_COMMIT_REF: 'worm' }, { VERCEL_ENV: 'production' }]) {
+    const other = makeHandler({ ...tournamentEnv, ...override });
+    assert.equal((await request(other, 'view=event&eventId=' + eventId)).body.data.solanaDemo, undefined);
+    assert.equal((await request(other, 'view=market&marketId=' + marketId)).body.data.solanaDemo, undefined);
+  }
 });
 
 test('ranked event cards select the closest open children from the complete verified parent', async () => {
