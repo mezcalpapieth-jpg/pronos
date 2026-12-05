@@ -5,14 +5,15 @@ import { isOpenWormChild } from './wormChildMarketOrdering.js';
 import { wormQuoteCache } from './wormQuoteCache.js';
 
 const EMPTY_QUOTES = new Map();
+const EMPTY_IDS = [];
 const emptySnapshot = () => EMPTY_QUOTES;
 
-export function useWormChildMarketQuotes(markets, enabled, cardRef) {
+export function useWormChildMarketQuotes(markets, enabled, { requestBooks = true } = {}) {
   const [checkedAt, setCheckedAt] = useState(Date.now);
   const now = Math.max(checkedAt, Date.now());
   const requested = enabled ? markets.filter(market => isOpenWormChild(market, now)).map(market => market.id).join(',') : '';
   const marketIds = useMemo(() => requested ? requested.split(',') : [], [requested]);
-  useWormCardBookRequests(marketIds, cardRef);
+  useWormCardBookRequests(requestBooks ? marketIds : EMPTY_IDS);
 
   const getSnapshot = useMemo(() => {
     let previous = EMPTY_QUOTES;

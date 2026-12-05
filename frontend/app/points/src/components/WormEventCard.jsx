@@ -1,11 +1,13 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useLang, useT } from '@app/lib/i18n.js';
 import { wormEventPath, wormMarketPath, wormOscarsPath } from '@app/lib/wormRoutes.js';
 import { wormSoccerFixtureNames } from '../../../../shared/worm-soccer-artwork.js';
+import { useRankedWormEvent } from '../lib/useRankedWormEvent.js';
 import { wormClient } from '../lib/useWormCatalog.js';
 import { useWormChildMarketQuotes } from '../lib/useWormChildMarketQuotes.js';
 import { isOpenWormChild, orderWormChildMarkets } from '../lib/wormChildMarketOrdering.js';
+import { toWormPronosCard } from '../lib/wormDiscovery.js';
 import { formatWormEventDate, wormEventSchedule } from '../lib/wormEvents.js';
 import { wormOutcomeOptions, wormPrimaryTeamMarket, wormTeamMatch, wormTeamScope } from '../lib/wormOutcomePreview.js';
 import { wormSoccerMatchRows } from '../lib/wormSoccerMatch.js';
@@ -58,8 +60,11 @@ export default function WormEventCard({ market, leagueName }) {
   const soccer = Boolean(soccerContract);
   const detail = useSoccerCard(market.wormEventId, cardRef, soccer);
   const primaryRows = wormSoccerMatchRows(detail?.card?.outcomes);
-  const listedMarkets = market.contracts;
-  const { quotes, now } = useWormChildMarketQuotes(listedMarkets, !soccer && listedMarkets.length > 1, cardRef);
+  const rankedMarkets = useRankedWormEvent(market.wormEventId, lang, cardRef, !soccer && !market.oscarsYear);
+  const listedMarkets = useMemo(() => rankedMarkets !== null
+    ? rankedMarkets.map(contract => toWormPronosCard(contract, { lang })).filter(Boolean)
+    : market.contracts, [rankedMarkets, lang, market.contracts]);
+  const { quotes, now } = useWormChildMarketQuotes(listedMarkets, !soccer && listedMarkets.length > 1, { requestBooks: false });
   const eventPath = market.oscarsYear ? wormOscarsPath(market.oscarsYear) : wormEventPath(market.wormEventId);
   const eventState = { from: location.pathname + location.search };
   const childState = { from: eventPath, returnState: eventState };

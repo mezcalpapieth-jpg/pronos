@@ -401,3 +401,21 @@ test('event volume reads are event-scoped, paginate, and keep missing totals dis
   page.eventId = 'C'.repeat(43);
   await assert.rejects(client.eventVolumes(eventId), /no corresponde/);
 });
+
+test('ranked event uses the selected parent and accepts a verified empty list', async () => {
+  const eventId = 'A'.repeat(43);
+  const child = { ...market, eventId, state: 'open' };
+  const result = { eventId, source: 'worm', readOnly: true, markets: [child] };
+  const client = createWormPreviewClient({ fetchImpl: async (target, options) => {
+    assert.equal(target, `/api/worm-preview?view=ranked_event&eventId=${eventId}&lang=es`);
+    assert.equal(options.cache, 'default');
+    return response(result);
+  } });
+  assert.deepEqual(await client.rankedEvent(eventId, { lang: 'es' }), [child]);
+  result.markets = [];
+  assert.deepEqual(await client.rankedEvent(eventId, { lang: 'es' }), []);
+  result.markets = [{ ...child, state: 'resolved' }];
+  await assert.rejects(client.rankedEvent(eventId, { lang: 'es' }), /no corresponden/);
+  result.markets = [{ ...child, eventId: 'B'.repeat(43) }];
+  await assert.rejects(client.rankedEvent(eventId, { lang: 'es' }), /no corresponden/);
+});
