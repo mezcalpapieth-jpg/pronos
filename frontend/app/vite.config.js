@@ -113,6 +113,10 @@ function manualChunks(id) {
     return 'safe-vendor';
   }
 
+  if (matchesNodeModule(id, ['@solana', 'rpc-websockets', 'jayson', 'superstruct'])) {
+    return 'solana-vendor';
+  }
+
   if (matchesNodeModule(id, ['ethers', '@ethersproject', 'bn.js', 'elliptic'])) {
     return 'ethers-vendor';
   }
@@ -125,7 +129,8 @@ function manualChunks(id) {
     return 'crypto-vendor';
   }
 
-  if (matchesNodeModule(id, ['@turnkey', '@hpke', '@noble', 'jose', 'buffer', 'base-x', 'bs58', 'bs58check', 'cross-fetch', 'node-fetch'])) {
+  if (matchesNodeModule(id, ['@turnkey', '@hpke', '@noble', 'jose', 'buffer', 'safe-buffer', 'base64-js', 'ieee754',
+    'base-x', 'bs58', 'bs58check', 'cross-fetch', 'node-fetch'])) {
     return 'turnkey-vendor';
   }
 

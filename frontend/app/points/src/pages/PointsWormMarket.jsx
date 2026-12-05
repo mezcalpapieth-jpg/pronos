@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useLang } from '@app/lib/i18n.js';
 import { WORM_HISTORY_RANGES } from '../../../../shared/worm-history.js';
@@ -16,6 +16,8 @@ import './PointsExternalMarkets.css';
 import { WormMarketTeams } from '../components/WormSoccerRows.jsx';
 import WormFeeEstimate from '../components/WormFeeEstimate.jsx';
 import './PointsWormMarket.css';
+
+const WormSolanaPilot = lazy(() => import('../components/WormSolanaPilot.jsx'));
 
 function outcomeLabel(market, outcome, lang) {
   const isYes = outcome === 'yes';
@@ -339,11 +341,7 @@ function WormMarketDetail({ id, lang }) {
         </header>
       )}
       {market?.solanaDemo?.marketId === id && (
-        <section className="external-panel worm-solana-demo" data-worm-solana-demo={id} aria-labelledby="worm-market-demo">
-          <h2 id="worm-market-demo">Solana Devnet demo</h2>
-          <p>{en ? 'SOL dips to $50 by December 31. The on-chain rehearsal uses test MXNP and a simulated result.'
-            : 'SOL baja a US$50 antes de fin de año. El ensayo en cadena usa MXNP de prueba y un resultado simulado.'}</p>
-        </section>
+        <Suspense fallback={null}><WormSolanaPilot marketId={id} lang={lang} /></Suspense>
       )}
       {!error && (
         <div className="external-detail-grid worm-catalog-readouts">

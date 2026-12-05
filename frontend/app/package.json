@@ -7,7 +7,8 @@
     "build:mvp": "vite build",
     "build:points": "BUILD_TARGET=points vite build",
     "build": "npm run build:mvp && npm run build:points",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:worm-solana-browser": "node tests/worm-solana-pilot.browser.mjs"
   },
   "dependencies": {
     "@msgpack/msgpack": "3.1.3",
@@ -15,7 +16,10 @@
     "@safe-global/api-kit": "^4.1.0",
     "@safe-global/protocol-kit": "^7.1.0",
     "@sentry/react": "^10.47.0",
+    "@solana/web3.js": "1.98.4",
     "@turnkey/sdk-browser": "^5.16.1",
+    "bs58": "4.0.1",
+    "buffer": "6.0.3",
     "d3-geo": "^3.1.1",
     "ethers": "^5.7.2",
     "lucide-react": "^0.577.0",
@@ -29,6 +33,7 @@
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.1",
+    "playwright": "1.60.0",
     "vite": "^5.4.2"
   }
 }

@@ -1,0 +1,53 @@
+.worm-pilot {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding-top: 12px;
+}
+
+.worm-pilot-actions,
+.worm-pilot-wallet,
+.worm-pilot-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px 12px;
+}
+
+.worm-pilot-wallet strong {
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.worm-pilot-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 112px), 1fr));
+  gap: 10px 20px;
+  width: 100%;
+  margin: 0;
+  padding: 10px 0;
+}
+
+.worm-pilot-facts dt {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+
+.worm-pilot-facts dd {
+  margin: 2px 0 0;
+  color: var(--text-primary);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.worm-pilot-review {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.worm-pilot-review > .worm-pilot-actions {
+  margin-top: 12px;
+}
