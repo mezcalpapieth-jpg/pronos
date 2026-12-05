@@ -97,7 +97,7 @@ export default function WormEventCard({ market, leagueName }) {
   const eligible = listedMarkets.filter(contract => isOpenWormChild(contract, now));
   const previews = soccer && matchWinner && isOpenWormChild(matchWinner, now) ? [matchWinner]
     : orderWormChildMarkets(eligible, 'contested', { quotes, now }).slice(0, 2);
-  const directContract = !soccer && !market.oscarsYear && listedMarkets.length === 1 ? eligible[0] : null;
+  const directContract = !market.linkToEvent && !soccer && !market.oscarsYear && listedMarkets.length === 1 ? eligible[0] : null;
   const cardPath = directContract ? wormMarketPath(directContract.id) : eventPath;
   const footerLabel = directContract ? (en ? 'View market' : 'Ver mercado') : (en ? 'View markets' : 'Ver mercados');
   const winnerNamesAppearInRows = previews.some(contract => contract.id === matchWinner?.id) && wormTeamMatch(matchWinner).length === 2

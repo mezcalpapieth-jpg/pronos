@@ -1,12 +1,24 @@
+import { getWormTournamentFeature } from '../../shared/worm-solana-demo.js';
 import { loadWormFeaturedPins } from './worm-featured.js';
 import { orderWormMarketsByContest, wormContractIsOpen } from './worm-contest.js';
 
 const MAX_HYDRATED_PINS = 10;
 const MAX_CONTRACTS_PER_EVENT = 8;
+const MAX_SCHEDULE_LOOKUPS = 2;
 const PIN_CACHE_POLICY = { freshMs: 180_000, retentionMs: 900_000 };
 
 export async function getWormFeaturedFeed({ env, featuredPins = loadWormFeaturedPins, market, event, fetchImpl, readShared, now }) {
-  const pins = await featuredPins({ env });
+  const tournament = getWormTournamentFeature(env);
+  let storedPins = [];
+  try {
+    storedPins = await featuredPins({ env });
+  } catch (error) {
+    if (!tournament) throw error;
+  }
+  const pins = tournament
+    ? [{ kind: 'event', id: tournament.eventId, updatedAt: null, linkToEvent: true },
+      ...storedPins.filter(pin => pin.kind !== 'event' || pin.id !== tournament.eventId)]
+    : storedPins;
   const rows = new Map();
   const hydrated = await Promise.allSettled(pins.slice(0, MAX_HYDRATED_PINS).map(async pin => {
     const load = async () => {
@@ -16,10 +28,21 @@ export async function getWormFeaturedFeed({ env, featuredPins = loadWormFeatured
       const parent = await event({ eventId: pin.id, fetchImpl });
       const active = parent.markets.filter(row => wormContractIsOpen(row, now()));
       const ranked = parent.matchOutcomes?.length ? active : orderWormMarketsByContest(active);
-      return { markets: ranked.slice(0, MAX_CONTRACTS_PER_EVENT) };
+      const markets = ranked.slice(0, MAX_CONTRACTS_PER_EVENT);
+      if (!pin.linkToEvent) return { markets };
+
+      // The SOL event summary omits resolution dates. Verify the dates of the
+      // two card samples independently so Trending can expire them normally.
+      const scheduled = await Promise.all(markets.slice(0, MAX_SCHEDULE_LOOKUPS).map(async row => {
+        if ([row.endAt, row.resolutionAt].some(value => Number.isFinite(Date.parse(value)))) return row;
+        const detail = await market({ marketId: row.id, fetchImpl, includeEventSchedule: false }).catch(() => null);
+        return detail?.id === row.id && detail.eventId === pin.id ? detail : row;
+      }));
+      return { markets: [...scheduled, ...markets.slice(MAX_SCHEDULE_LOOKUPS)] };
     };
+    const cacheKey = `featured:v2:${pin.linkToEvent ? 'tournament-event' : pin.kind}:${pin.id}`;
     return readShared
-      ? (await readShared(`featured:v2:${pin.kind}:${pin.id}`, load, PIN_CACHE_POLICY)).data.markets
+      ? (await readShared(cacheKey, load, PIN_CACHE_POLICY)).data.markets
       : (await load()).markets;
   }));
   for (const result of hydrated) {

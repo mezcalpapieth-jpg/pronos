@@ -1,7 +1,7 @@
 import { validWormEventId } from '../../../src/lib/wormRoutes.js';
 import { wormOscarsCatalogYear, wormOscarsTitle, wormOscarsYear } from './wormOscars.js';
 
-export function groupWormEventCards(markets) {
+export function groupWormEventCards(markets, { parentEventIds } = {}) {
   const events = new Map();
   const cards = [];
   const oscarsYear = wormOscarsCatalogYear(markets.filter(market => market.source === 'worm'));
@@ -18,6 +18,7 @@ export function groupWormEventCards(markets) {
       event = {
         id: `worm-event-${groupId}`,
         wormEventId: market.eventId,
+        ...(parentEventIds?.has(market.eventId) ? { linkToEvent: true } : {}),
         ...(awardYear ? { oscarsYear: awardYear } : {}),
         source: 'worm',
         category: market.category,
@@ -33,7 +34,7 @@ export function groupWormEventCards(markets) {
     event.contracts.push(market);
   }
   return cards.map(card => {
-    if (card.contracts?.length === 1 && card.wormEventId && !card.oscarsYear && card.category !== 'deportes' && card.category !== 'esports'
+    if (card.contracts?.length === 1 && card.wormEventId && !card.linkToEvent && !card.oscarsYear && card.category !== 'deportes' && card.category !== 'esports'
       && card.displayTitle === card.contracts[0].contractTitle) return card.contracts[0];
     return card;
   });

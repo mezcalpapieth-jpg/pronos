@@ -336,8 +336,10 @@ export default function PointsHome({ onOpenLogin }) {
   }, [mapMarkets, featuredTeamKeys, onchain, sort, wormMarkets, lang, wormQuery, canSearchWorm, curateWorm, featuredWorm, wormExpiryTick]);
 
   const browseCards = useMemo(() => {
-    const cards = groupWormEventCards(groupWormWeatherCards(filtered, lang));
-    return curateWorm ? orderWormTrendingCards(cards, filtered, featuredWorm?.pins ?? []) : cards;
+    const pins = curateWorm ? featuredWorm?.pins ?? [] : [];
+    const parentEventIds = new Set(pins.filter(pin => pin.kind === 'event' && pin.linkToEvent === true).map(pin => pin.id));
+    const cards = groupWormEventCards(groupWormWeatherCards(filtered, lang), { parentEventIds });
+    return curateWorm ? orderWormTrendingCards(cards, filtered, pins) : cards;
   }, [filtered, lang, curateWorm, featuredWorm]);
 
   const carouselMarkets = useMemo(() => (

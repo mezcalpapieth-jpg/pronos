@@ -46,6 +46,18 @@ test('one Treasury parent preserves its thresholds without conflating another ev
   assert.equal(groups[2], standalone);
 });
 
+test('a featured event keeps its parent link with a single identically titled child', () => {
+  const singleton = card('only-child', {
+    category: 'crypto', sport: null, title: 'What price will Solana hit in 2026?',
+    eventTitle: 'What price will Solana hit in 2026?', translations: null,
+  });
+  assert.equal(groupWormEventCards([singleton])[0], singleton);
+  const [event] = groupWormEventCards([singleton], { parentEventIds: new Set([EVENT]) });
+  assert.equal(event.wormEventId, EVENT);
+  assert.equal(event.linkToEvent, true);
+  assert.deepEqual(event.contracts, [singleton]);
+});
+
 test('Oscar cards combine different provider events by ceremony and preserve their child contracts', () => {
   const picture = card('picture', { category: 'wtf', sport: null, title: 'The Odyssey',
     eventTitle: 'Oscars 2027: Best Picture Nominations', translations: null });
