@@ -5,6 +5,10 @@ export function mergeWormSoccerLeagues(nativeTabs, nativeToWorm, providerLeagues
   for (const { slug, name } of providerLeagues || []) {
     if (!provider.has(slug)) provider.set(slug, name);
   }
+  // Worm can serve arg.1 fixtures even when its league index omits the slug.
+  if (Array.isArray(providerLeagues) && !provider.has('arg.1')) {
+    provider.set('arg.1', 'Primera División Argentina');
+  }
   const matchedSlugs = new Set();
   const tabs = nativeTabs.map(tab => {
     const wormLeague = nativeToWorm.get(tab.key);
