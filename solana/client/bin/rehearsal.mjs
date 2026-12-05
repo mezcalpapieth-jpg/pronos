@@ -30,7 +30,7 @@ import { buildBuyTransaction, decode, encodeBuyArgs, instructions, pdas, verifyB
 import { reconcile } from '../src/reconcile.js';
 import { finalizedBlockhash, runFinalizedStep, withRehearsalLock, writePrivateJson as writeJson } from '../src/rehearsal-journal.js';
 import { assertConfig, assertInstruction, assertMarket, assertMint, assertReceipt, assertTransfer, assertWalletAccounts,
-  finalizedTransaction, requireMatch } from '../src/rehearsal-evidence.js';
+  finalizedTransaction, requireMatch, verifyBrowserBuy, verifyBrowserClaim } from '../src/rehearsal-evidence.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REHEARSAL = resolve(HERE, '../../rehearsal');
@@ -517,16 +517,76 @@ async function waitForCutoff(connection, cutoffSeconds) {
   }
 }
 
-async function verifiedBuys({ connection, program, p, state }) {
+async function browserContext(ctx) {
+  if (!solDemo) throw new Error('Browser evidence import is available for the SOL $50 scenario');
+  const { deployment, record } = ctx.state;
+  const fixture = await readJson(FIXTURE_PATH);
+  requireMatch(sha256Hex(fixture), deployment.fixtureDigest, 'browser replay fixture digest');
+  return { ...ctx, deployment, record, fixture };
+}
+
+async function cmdImportBrowser(kind) {
+  const role = flag('wallet');
+  const signature = flag('signature');
+  if (!['a', 'b'].includes(role) || !/^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(signature ?? '')) {
+    throw new Error(`import-${kind} requires --wallet a|b and --signature <finalized transaction signature>`);
+  }
+  const ctx = await browserContext(await context());
+  const { state } = ctx;
+  const id = `browser:${kind}:${role}`;
+  if (state.run || state.operations.some(row => ['buy', 'claim'].includes(row.kind) && row.source !== 'browser')) {
+    throw new Error('This directory already has CLI buy or claim activity');
+  }
+  const previous = state.operations.find(row => row.kind === kind && row.role === role && !row.expectFailure);
+  if (previous && (previous.id !== id || previous.signature !== signature)) {
+    throw new Error(`Wallet ${role} already has distinct ${kind} evidence in the journal`);
+  }
+  if (state.operations.some(row => row.id !== id && row.signature === signature)) {
+    throw new Error('This signature is already assigned to another operation');
+  }
+  if (kind === 'claim') {
+    await verifiedBuys(ctx);
+    const settlement = state.operations.find(row => row.id === 'settlement:finalize');
+    if (!settlement?.signature) throw new Error('Run finalize and confirm settlement before importing a browser claim');
+    await assertInstruction(ctx.connection, { program: ctx.program, mint: ctx.deployment.mint,
+      signature: settlement.signature, name: 'finalize' });
+  }
+  const verify = kind === 'buy' ? verifyBrowserBuy : verifyBrowserClaim;
+  const result = await verify({ ...ctx, role, signature });
+  if (!previous) {
+    state.operations.push({ id, ...result });
+    await saveState(state);
+  }
+  log(`Verified browser ${kind} for wallet ${role}: ${EXPLORER(signature)}`);
+  return result;
+}
+
+async function verifiedBuys(ctx) {
+  const { connection, program, p, state } = ctx;
   const { deployment } = state;
   const receipts = {};
   for (const [role, side] of [['a', 'yes'], ['b', 'no']]) {
     const op = state.operations.find(row => row.kind === 'buy' && !row.expectFailure
       && row.role === role && row.side === side && row.shares === (100n * UNIT).toString());
     if (!op?.signature) throw new Error(`Settlement needs finalized wallet ${role} ${side.toUpperCase()} buy`);
-    await assertInstruction(connection, { program, mint: deployment.mint, signature: op.signature, name: 'buy' });
-    const quote = await readJson(join(STATE_DIR, 'evidence', `quote-${op.quoteId}.json`));
-    receipts[role] = await assertReceipt(connection, { p, program, deployment, op, quote });
+    if (op.source === 'browser') {
+      const confirmed = await verifyBrowserBuy({ ...await browserContext(ctx), role, signature: op.signature });
+      requireMatch(confirmed.quoteId, op.quoteId, 'imported browser quote ID');
+      receipts[role] = confirmed.receipt;
+    } else {
+      await assertInstruction(connection, { program, mint: deployment.mint, signature: op.signature, name: 'buy' });
+      const quote = await readJson(join(STATE_DIR, 'evidence', `quote-${op.quoteId}.json`));
+      receipts[role] = await assertReceipt(connection, { p, program, deployment, op, quote });
+    }
+    if (solDemo) {
+      const address = p.position(new PublicKey(deployment.market), new PublicKey(deployment.wallets[role]));
+      const account = await connection.getAccountInfo(address, 'finalized');
+      if (!account?.owner.equals(program)) throw new Error(`Missing exact wallet ${role} position`);
+      const position = decode.Position(account.data);
+      requireMatch(position.yesShares, side === 'yes' ? 100n * UNIT : 0n, `wallet ${role} YES position`);
+      requireMatch(position.noShares, side === 'no' ? 100n * UNIT : 0n, `wallet ${role} NO position`);
+      requireMatch(position.totalPaid, receipts[role].total, `wallet ${role} quote cost`);
+    }
   }
   return receipts;
 }
@@ -619,10 +679,61 @@ async function cmdReconcile() {
   return result;
 }
 
+async function cmdBrowserProof() {
+  const ctx = await browserContext(await context());
+  const { connection, program, state, deployment, record } = ctx;
+  const { mint } = deployment;
+  const cutoff = Math.floor(Date.parse(record.tradingCutoff) / 1000);
+  const receipts = await verifiedBuys(ctx);
+  const settlement = state.operations.find(row => row.id === 'settlement:finalize');
+  if (!settlement?.signature) throw new Error('Missing finalized operator settlement');
+  const settled = await assertInstruction(connection, { program, mint, signature: settlement.signature, name: 'finalize' });
+  const settlementTx = await finalizedTransaction(connection, settlement.signature);
+  if (!Number.isFinite(settlementTx.blockTime) || settlementTx.blockTime < cutoff) throw new Error('Settlement did not follow cutoff');
+
+  const claims = {};
+  for (const role of ['a', 'b']) {
+    const buy = state.operations.find(row => row.id === `browser:buy:${role}`);
+    const claim = state.operations.find(row => row.id === `browser:claim:${role}`);
+    if (!buy?.signature || !claim?.signature) throw new Error(`Missing verified browser buy or claim for wallet ${role}`);
+    const verified = await verifyBrowserClaim({ ...ctx, role, signature: claim.signature });
+    claims[role] = { ...verified, explorer: EXPLORER(claim.signature) };
+  }
+  const reconciliation = await cmdReconcile();
+  if (!reconciliation.ok) throw new Error(reconciliation.problems.join('\n'));
+  const balances = await snapshot(connection, state);
+  requireMatch(balances.liability, 0n, 'browser rehearsal final liability');
+  for (const role of ['a', 'b']) {
+    requireMatch(balances.wallets[role].mxnp, WALLET_FUNDING - BigInt(receipts[role].total) + BigInt(claims[role].payout),
+      `browser rehearsal final wallet ${role} balance`);
+  }
+  requireMatch(balances.vault, VAULT_FUNDING + BigInt(reconciliation.ledger.vaultDelta), 'browser rehearsal final vault');
+  const setup = {};
+  for (const [name, signature] of Object.entries(deployment.setupSignatures)) {
+    const tx = await finalizedTransaction(connection, signature);
+    requireMatch(tx.meta.err, null, `setup phase ${name} result`);
+    setup[name] = { signature, slot: tx.slot, explorer: EXPLORER(signature) };
+  }
+  const publicDeployment = { ...deployment };
+  delete publicDeployment.rpc;
+  const proof = { kind: 'pronos.worm-solana.browser-rehearsal-proof.v1', pass: true,
+    commit: execSync('git rev-parse HEAD', { cwd: HERE }).toString().trim(),
+    recordedAt: new Date().toISOString(), deployment: publicDeployment, setup,
+    record, receipts, settlement: { ...settled, explorer: EXPLORER(settlement.signature) }, claims, balances,
+    operations: state.operations.map(op => ({ ...op, explorer: EXPLORER(op.signature) })), reconciliation };
+  const path = flag('proof-file') ?? join(REHEARSAL, 'runs', `browser-sol50-${proof.recordedAt.replace(/[:.]/g, '-')}.json`);
+  await writeJson(path, proof);
+  log(`PASS: public Devnet browser proof written to ${path}`);
+}
+
 async function cmdRun() {
   const commit = execSync('git rev-parse HEAD', { cwd: HERE }).toString().trim();
   const dirtyWorkingTree = execSync('git status --porcelain', { cwd: HERE }).toString().trim() !== '';
-  if (!(await loadState()).deployment) await cmdSetup();
+  const previous = await loadState();
+  if (previous.operations.some(row => row.source === 'browser')) {
+    throw new Error('This is a browser rehearsal. Finish with finalize and browser-proof instead.');
+  }
+  if (!previous.deployment) await cmdSetup();
   const transferCheck = await cmdTransferCheck();
 
   const initial = await context();
@@ -727,7 +838,8 @@ async function cmdRun() {
 const COMMANDS = {
   keys: cmdKeys, review: cmdReview, setup: cmdSetup, 'transfer-check': cmdTransferCheck, buy: () => cmdBuy(),
   pause: () => marketPause(true), unpause: () => marketPause(false),
-  finalize: () => cmdFinalize(), claim: () => cmdClaim(), reconcile: cmdReconcile, run: cmdRun,
+  'import-buy': () => cmdImportBrowser('buy'), 'import-claim': () => cmdImportBrowser('claim'),
+  finalize: () => cmdFinalize(), claim: () => cmdClaim(), reconcile: cmdReconcile, 'browser-proof': cmdBrowserProof, run: cmdRun,
 };
 
 if (!Object.hasOwn(COMMANDS, command)) {

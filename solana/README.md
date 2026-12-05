@@ -133,6 +133,47 @@ pauses only its own market. The proof includes finalized signatures and slots.
 If the cutoff passes before a required pre-cutoff step, the run cannot prove
 that step after the fact. Retain the journal for recovery review.
 
+## SOL $50 hosted browser rehearsal
+
+Use `setup` to prepare the on-chain market and both canonical buyer token
+accounts. Start with a new rehearsal directory and the intended Devnet
+signers. Review the synthetic winner before setup. Set the hosted Preview
+to use the program, mint, market, authorities, and reviewed record already
+pinned by this setup. Choose a cutoff long enough to finish the hosted
+configuration and the two browser buys.
+
+```bash
+node bin/rehearsal.mjs review --scenario sol-50 --reviewer "<reviewer>" --simulate-winner yes
+node bin/rehearsal.mjs setup --scenario sol-50 --cutoff-minutes 30
+```
+
+In the hosted Preview, wallet A buys 100 YES and wallet B buys 100 NO.
+Import the two finalized transaction signatures, then run settlement from
+the same rehearsal directory. The importer reads the finalized transaction
+and verifies the exact signed instruction, accounts, both buy signers,
+receipt, fixture evidence, and test token movements. Reimporting the same
+signature is safe. Settlement refuses missing or mismatched buys and waits
+for the cutoff.
+
+```bash
+node bin/rehearsal.mjs import-buy --scenario sol-50 --wallet a --signature <buy-a-signature>
+node bin/rehearsal.mjs import-buy --scenario sol-50 --wallet b --signature <buy-b-signature>
+node bin/rehearsal.mjs finalize --scenario sol-50
+```
+
+Both wallets then claim in the browser, including the zero-payout side.
+Import the claims and export the public proof. This proof includes the
+browser buys and claims, operator settlement, and final reconciled balances.
+
+```bash
+node bin/rehearsal.mjs import-claim --scenario sol-50 --wallet a --signature <claim-a-signature>
+node bin/rehearsal.mjs import-claim --scenario sol-50 --wallet b --signature <claim-b-signature>
+node bin/rehearsal.mjs browser-proof --scenario sol-50 --proof-file <proof.json>
+```
+
+Reserve the separate automated `run` path for its own market rehearsal.
+It buys and claims from both positions itself.
+
 ## Not in this milestone
 
 Live-data quotes from a reviewed slate, an authenticated web quote endpoint and the gated

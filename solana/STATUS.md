@@ -1,14 +1,14 @@
 # Pronos × Worm en Solana Devnet: qué se hizo y qué falta
 
-Dec 4, 2026 · Mez
+Actualizado el 5 de diciembre de 2026
 
 ## Resumen
 
 Se construyó el Milestone 0–1 del roadmap del torneo Worm en Solana: un programa on-chain donde un usuario compra YES o NO de un mercado con una cotización co-firmada por Pronos, el mercado se finaliza y el ganador cobra (claim), todo con MXNP de prueba. El código está en el [PR #24](https://github.com/mezcalpapieth-jpg/pronos/pull/24) (borrador, hacia la rama `worm`, branch `claude/project-thread-gxq8qb`) con pruebas en Rust y en JS.
 
-El programa ya está desplegado en Solana Devnet con el ID `FRpkfFXXLHqiqX7gXjcUqbbnLFfVYkyjkTFy8ZaGJAAJ`. Las llaves del ensayo ya existen y el admin tiene 1.3 SOL de Devnet.
+El programa `FRpkfFXXLHqiqX7gXjcUqbbnLFfVYkyjkTFy8ZaGJAAJ` está desplegado y tiene una transacción de despliegue finalizada en Solana Devnet. En el slot finalizado `529765977`, la configuración, la bóveda y el mercado SOL $50 todavía no existían. La cuenta pública del admin previsto tenía 1.3 SOL de Devnet. El ensayo requiere acceso autorizado a los firmantes previstos.
 
-**Lo único que falta es la confirmación escrita de Mez del mercado elegido** (Geerts vs Raquillet, YES = Geerts). Con eso se corre el ensayo completo de compra a claim en Devnet y la prueba se guarda en el PR.
+El ensayo del torneo usa el contrato de **SOL $50** del evento de diciembre. El mercado real sigue abierto. El ensayo usa un libro sintético, un ganador simulado revisado y MXNP de prueba. Se verificó el flujo de compra y cobro en LiteSVM con el binario desplegado. La prueba pública del flujo completo en Devnet queda pendiente.
 
 ## Qué se construyó en el PR #24
 
@@ -49,9 +49,9 @@ El programa ya está desplegado en Solana Devnet con el ID `FRpkfFXXLHqiqX7gXjcU
 - Comprador A `D4xJ57RsutkwXMsT98xteqkzDWUhbLumrznZ1jL7dUr8`
 - Comprador B `83s4rRdPcTtLGrdvDrX4JpU9qgU2vPK4dC2NBU7oAJX5`
 
-## El review pendiente
+## Ensayo histórico de tenis
 
-Es el último paso antes del ensayo. El script se detiene a propósito para que una persona confirme que el mercado está bien mapeado, porque si YES y NO quedan al revés, se le paga al lado equivocado.
+El escenario de tenis se conserva para el ensayo histórico. El mapeo de resultados se revisa antes de usarlo, igual que en el ensayo de SOL.
 
 **Mercado elegido:** "Hersonissos 5: Michael Geerts vs Leo Raquillet, Set 1 Winner" (Worm `8muWnbdk…`, padre `6yzT6m1bZNtPDLAAv5VLGkiv5fjVDFMmUskyT94Vm2fb`).
 
@@ -61,11 +61,11 @@ Es el último paso antes del ensayo. El script se detiene a propósito para que 
 
 **Resultado esperado:** pago [1, 0]. El comprador que tenga YES cobra 1 MXNP por acción y el de NO cobra 0.
 
-## Siguientes pasos
+## Ensayo del torneo en el navegador
 
-1. Confirmación escrita de Mez del review.
-2. Correr el ensayo completo: crear MXNP de prueba, fondear a los dos compradores, comprar YES y NO con cotizaciones co-firmadas, probar la pausa, finalizar con [1, 0], cobrar y conciliar saldos.
-3. Subir la prueba (JSON con firmas y saldos) al PR #24, actualizar la descripción y sacarlo de borrador.
-4. Subir al PR el script de Playground corregido (sin la llamada vieja al airdrop).
+1. Cargar los firmantes previstos desde el directorio privado del operador y revisar el ganador simulado de SOL $50.
+2. Ejecutar `setup` y conectar el Preview al mismo programa, mint, mercado, autoridades y registro revisado.
+3. Comprar 100 YES con la billetera A y 100 NO con la billetera B desde el navegador. Importar las dos firmas finalizadas y ejecutar `finalize` después del corte.
+4. Cobrar desde ambas billeteras, importar las firmas y generar el JSON público con `browser-proof`.
 
-**Fuera de este milestone:** el endpoint web y la UI para comprar desde Pronos, el login con Turnkey para Solana, y una cartelera de mercados en vivo. Eso va en los siguientes milestones del roadmap.
+Los comandos están en el [README](README.md#sol-50-hosted-browser-rehearsal). El ensayo automático de CLI consume las dos posiciones y debe ejecutarse por separado del ensayo del navegador.
