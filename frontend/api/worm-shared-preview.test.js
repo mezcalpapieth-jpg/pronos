@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createWormSharedStore } from './_lib/worm-shared-store.js';
 import { createMxnCheckoutHandler } from './mxn-checkout.js';
 import { createWormPreviewHandler } from './worm-preview.js';
 
@@ -13,6 +14,32 @@ const BASE58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 const MARKET_ID = '5N5PfUTFJJGT1YXJ6p5meUrcXFkRQaBdP1MoT7k36wx6';
 const cardsQuery = id => `view=card_books&marketIds=${id}`;
 const chartQuery = id => `view=history&marketId=${id}&range=1h`;
+
+test('only the explicit tournament namespace may use the Marketplace Redis connection', async () => {
+  const env = {
+    KV_REST_API_URL: 'https://marketplace.upstash.io',
+    KV_REST_API_TOKEN: 'marketplace-token',
+  };
+  const fetchImpl = async (url, options) => {
+    assert.equal(url, 'https://marketplace.upstash.io/');
+    assert.equal(options.headers.Authorization, 'Bearer marketplace-token');
+    const [command, , keyCount, ...args] = JSON.parse(options.body);
+    assert.equal(command, 'EVAL');
+    for (const key of args.slice(0, keyCount)) {
+      assert.match(key, /^worm:\{pronos-worm-tournament\}:/);
+    }
+    return Response.json({ result: [1, 0] });
+  };
+  assert.equal(createWormSharedStore({ env, fetchImpl }), null);
+  const tournamentEnv = { ...env, WORM_REDIS_NAMESPACE: 'pronos-worm-tournament' };
+  assert.throws(() => createWormSharedStore({ env: {
+    ...tournamentEnv, KV_REST_API_TOKEN: undefined, WORM_REDIS_REST_TOKEN: 'manual-token',
+  }, fetchImpl }), /worm_store_unavailable/);
+  const store = createWormSharedStore({ env: {
+    ...tournamentEnv, WORM_REDIS_REST_URL: 'https://manual.upstash.io', WORM_REDIS_REST_TOKEN: 'manual-token',
+  }, fetchImpl });
+  assert.deepEqual(await store.reserve('pages'), { ok: true });
+});
 
 function uniqueMarketId(index) {
   return BASE58[Math.floor(index / BASE58.length)] + BASE58[index % BASE58.length] + MARKET_ID.slice(2);

@@ -71,11 +71,15 @@ function leaseOwner(owner) {
 }
 
 export function createWormSharedStore({ env = process.env, fetchImpl = globalThis.fetch } = {}) {
-  const rawUrl = env.WORM_REDIS_REST_URL?.trim();
-  const token = env.WORM_REDIS_REST_TOKEN?.trim();
+  const namespace = env.WORM_REDIS_NAMESPACE?.trim() || 'pronos-worm';
+  // The Marketplace connection is shared with Worm. Only the tournament's explicit namespace may use it.
+  const marketplaceUrl = env.KV_REST_API_URL?.trim();
+  const marketplaceToken = env.KV_REST_API_TOKEN?.trim();
+  const tournamentMarketplace = namespace === 'pronos-worm-tournament' && (marketplaceUrl || marketplaceToken);
+  const rawUrl = tournamentMarketplace ? marketplaceUrl : env.WORM_REDIS_REST_URL?.trim();
+  const token = tournamentMarketplace ? marketplaceToken : env.WORM_REDIS_REST_TOKEN?.trim();
   if (!rawUrl && !token) return null;
 
-  const namespace = env.WORM_REDIS_NAMESPACE?.trim() || 'pronos-worm';
   let url;
   try {
     url = new URL(rawUrl);
