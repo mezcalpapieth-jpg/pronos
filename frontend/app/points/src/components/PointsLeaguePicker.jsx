@@ -3,7 +3,7 @@ import { ChevronDown } from 'lucide-react';
 import { useT } from '@app/lib/i18n.js';
 import './PointsLeaguePicker.css';
 
-export default function PointsLeaguePicker({ groups, continent, league, onContinent, onLeague }) {
+export default function PointsLeaguePicker({ groups, continent, league, quickLeague, onContinent, onLeague }) {
   const t = useT();
   const id = useId();
   const [collapsedContinent, setCollapsedContinent] = useState(null);
@@ -35,6 +35,16 @@ export default function PointsLeaguePicker({ groups, continent, league, onContin
       >
         {t('points.league.all')}
       </button>
+      {quickLeague && (
+        <button
+          type="button"
+          className="points-league-picker__region"
+          aria-pressed={league === quickLeague.key}
+          onClick={() => onLeague(quickLeague.key)}
+        >
+          {quickLeague.tKey ? t(quickLeague.tKey) : quickLeague.label}
+        </button>
+      )}
       {groups.map(group => {
         const expanded = group.key === expandedContinent;
         const panelId = `${id}-${group.key}`;
@@ -63,7 +73,7 @@ export default function PointsLeaguePicker({ groups, continent, league, onContin
                   >
                     {t('points.league.all')}
                   </button>
-                  {group.leagues.map(tab => (
+                  {group.leagues.filter(tab => tab.key !== quickLeague?.key).map(tab => (
                     <button
                       key={tab.key}
                       type="button"
