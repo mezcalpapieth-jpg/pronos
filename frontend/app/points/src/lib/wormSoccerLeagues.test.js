@@ -26,6 +26,22 @@ test('soccer combines native filters with the Worm league index and deduplicates
     { key: 'bra.1', label: 'Brazilian Serie A', wormLeague: 'bra.1' },
     { key: 'esp.copa_del_rey', label: 'Spanish Copa del Rey', wormLeague: 'esp.copa_del_rey' },
     { key: 'worm:eurocopa', label: 'Eurocopa', wormLeague: 'eurocopa' },
+    { key: 'arg.1', label: 'Primera División Argentina', wormLeague: 'arg.1' },
+  ]);
+});
+
+test('Argentina Primera is available under South America when the Worm index omits it', () => {
+  const fallbackTabs = mergeWormSoccerLeagues(nativeTabs, nativeToWorm, []);
+  const southAmerica = groupSoccerLeagues(fallbackTabs, nativeToWorm).find(group => group.key === 'south-america');
+  assert.deepEqual(southAmerica.leagues, [
+    { key: 'arg.1', label: 'Primera División Argentina', wormLeague: 'arg.1' },
+  ]);
+
+  const providerTabs = mergeWormSoccerLeagues(nativeTabs, nativeToWorm, [
+    { slug: 'arg.1', name: 'Argentine Primera División' },
+  ]);
+  assert.deepEqual(providerTabs.filter(tab => tab.wormLeague === 'arg.1'), [
+    { key: 'arg.1', label: 'Argentine Primera División', wormLeague: 'arg.1' },
   ]);
 });
 
