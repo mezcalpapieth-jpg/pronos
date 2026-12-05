@@ -32,12 +32,16 @@ fn pda(seeds: &[&[u8]]) -> Pubkey {
 
 async fn send(ctx: &mut ProgramTestContext, ixs: &[Instruction], signers: &[&Keypair]) -> Result<(), BanksClientError> {
     let blockhash = ctx.banks_client.get_latest_blockhash().await.unwrap();
+    // Remember it so get_new_latest_blockhash() yields a different one: a byte-identical
+    // retry would otherwise return the cached first result without executing.
+    ctx.last_blockhash = blockhash;
     let mut all: Vec<&Keypair> = vec![&ctx.payer];
     all.extend_from_slice(signers);
     let tx = Transaction::new_signed_with_payer(ixs, Some(&ctx.payer.pubkey()), &all, blockhash);
     ctx.banks_client.process_transaction(tx).await
 }
 
+#[track_caller]
 fn error_code(result: Result<(), BanksClientError>) -> u32 {
     use solana_sdk::{instruction::InstructionError, transaction::TransactionError};
     match result.expect_err("expected failure").unwrap() {
@@ -59,6 +63,8 @@ async fn now(ctx: &mut ProgramTestContext) -> i64 {
     ctx.banks_client.get_sysvar::<Clock>().await.unwrap().unix_timestamp
 }
 
+/// The test bank can roll to a new slot and recompute the clock, so callers set
+/// the time again right before each time-sensitive transaction.
 async fn set_time(ctx: &mut ProgramTestContext, unix: i64) {
     let mut clock = ctx.banks_client.get_sysvar::<Clock>().await.unwrap();
     clock.unix_timestamp = unix;
@@ -283,15 +289,19 @@ async fn two_wallets_buy_to_claim() {
     set_time(&mut env.ctx, cutoff).await;
     let ix = pause_ix(&env, false);
     send(&mut env.ctx, &[ix], &[&admin]).await.unwrap();
+    set_time(&mut env.ctx, cutoff).await;
     assert_eq!(error_code(buy(&mut env, market, &alice, alice_token, buy_args(9, pt::SIDE_YES, MXNP, MXNP / 2, cutoff + 10)).await),
         anchor_code(pt::TournamentError::CutoffPassed));
     let ix = pause_ix(&env, true);
     send(&mut env.ctx, &[ix], &[&admin]).await.unwrap();
 
+    set_time(&mut env.ctx, cutoff).await;
     let ix = finalize_ix(&env, market, admin.pubkey(), 1_000_000, 0);
     assert_eq!(error_code(send(&mut env.ctx, &[ix], &[&admin]).await), anchor_code(pt::TournamentError::Unauthorized));
+    set_time(&mut env.ctx, cutoff).await;
     let ix = finalize_ix(&env, market, resolver.pubkey(), 500_000, 500_000);
     assert_eq!(error_code(send(&mut env.ctx, &[ix], &[&resolver]).await), anchor_code(pt::TournamentError::UnsupportedPayout));
+    set_time(&mut env.ctx, cutoff).await;
     let ix = finalize_ix(&env, market, resolver.pubkey(), 1_000_000, 0);
     send(&mut env.ctx, &[ix], &[&resolver]).await.unwrap();
     let state: Market = read(&mut env.ctx, market).await;
@@ -313,6 +323,7 @@ async fn two_wallets_buy_to_claim() {
     env.ctx.get_new_latest_blockhash().await.unwrap();
     let ix = claim_ix(&env, market, &alice.pubkey(), alice_token);
     assert_eq!(error_code(send(&mut env.ctx, &[ix], &[&alice]).await), anchor_code(pt::TournamentError::AlreadyClaimed));
+    assert_eq!(token_balance(&mut env.ctx, alice_token).await, 537 * MXNP, "repeat claim pays nothing");
     let position: Position = read(&mut env.ctx, pda(&[pt::POSITION_SEED, market.as_ref(), alice.pubkey().as_ref()])).await;
     assert_eq!((position.claimed, position.payout), (true, 100 * MXNP));
 

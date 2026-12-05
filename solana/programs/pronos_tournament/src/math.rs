@@ -7,10 +7,15 @@ use crate::TournamentError;
 pub const PAYOUT_SCALE: u64 = 1_000_000;
 pub const BPS: u64 = 10_000;
 
+// Written out instead of u128::div_ceil so older SBF toolchains (Solana Playground) build it.
+fn div_ceil(a: u128, b: u128) -> u128 {
+    a / b + u128::from(a % b != 0)
+}
+
 /// Simulated fee on notional, rounded up so the vault never under-collects.
 pub fn fee_for(notional: u64, fee_bps: u16) -> Result<u64> {
     let product = (notional as u128) * (fee_bps as u128);
-    let fee = product.div_ceil(BPS as u128);
+    let fee = div_ceil(product, BPS as u128);
     u64::try_from(fee).map_err(|_| error!(TournamentError::Overflow))
 }
 
@@ -32,7 +37,7 @@ pub fn check_binary_payout(payout_yes: u64, payout_no: u64) -> Result<()> {
 
 fn scaled(shares: u64, payout: u64, round_up: bool) -> Result<u64> {
     let product = (shares as u128) * (payout as u128);
-    let value = if round_up { product.div_ceil(PAYOUT_SCALE as u128) } else { product / PAYOUT_SCALE as u128 };
+    let value = if round_up { div_ceil(product, PAYOUT_SCALE as u128) } else { product / PAYOUT_SCALE as u128 };
     u64::try_from(value).map_err(|_| error!(TournamentError::Overflow))
 }
 
