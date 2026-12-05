@@ -3,36 +3,12 @@
   "outputDirectory": ".",
   "cleanUrls": true,
   "trailingSlash": false,
-  "crons": [
-    {
-      "path": "/api/cron/points-official-snapshots",
-      "schedule": "* * * * *"
-    },
-    {
-      "path": "/api/cron/points-stock-snapshot",
-      "schedule": "* * * * *"
-    },
-    {
-      "path": "/api/indexer",
-      "schedule": "* * * * *"
-    },
-    {
-      "path": "/api/cron/mananera-transcript",
-      "schedule": "0 0,3,18,21 * * *"
-    },
-    {
-      "path": "/api/cron/aicm-poll",
-      "schedule": "*/5 * * * *"
-    },
-    {
-      "path": "/api/cron/aicm-timetable-poll",
-      "schedule": "*/20 * * * *"
-    },
-    {
-      "path": "/api/cron/points-tournament-snapshot",
-      "schedule": "0 6 * * *"
+  "git": {
+    "deploymentEnabled": {
+      "worm-tournament": false,
+      "codex/worm-tournament-*": false
     }
-  ],
+  },
   "redirects": [
     { "source": "/",          "destination": "/points/",          "permanent": false },
     { "source": "/privacy",   "destination": "/points/privacy",   "permanent": false },
