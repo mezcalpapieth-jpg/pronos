@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WORM_CATEGORIES, classifyWormMarket, interleaveWormMarkets, resolveWormMarketLocation, toWormPronosCard } from './wormDiscovery.js';
 import { extractMarketLocations } from '../../../src/lib/newsGeo.js';
-import { marketInCategory, marketInGeo, marketInTopic } from './pointsCategoryFilters.js';
+import { marketInCategory, marketInGeo, marketInTopic, marketInWormTopic } from './pointsCategoryFilters.js';
 
 // Minimal source-faithful rows from the archived public weather catalog fetched
 // 2026-12-01 at /markets/?state=open&category=weather&limit=100. Coordinates for
@@ -372,5 +372,22 @@ test('regional membership rejects incidental country names, false artwork, and c
     assert.ok(marketInCategory(card, 'mexico'));
     assert.ok(marketInTopic(card, 'deportes'));
     assert.deepEqual(card.geoTags, ['mexico']);
+  }
+});
+
+
+test('Mexico election topics keep both regional election titles and exclude unrelated political issues', () => {
+  const examples = [
+    ['Campeche Governor Election Winner', true],
+    ['Campeche Congress Election Winner', true],
+    ['Campeche Governor winner?', true],
+    ['New Mexico Governor Election Winner', false],
+    ['Venezuela presidential election in 2026?', false],
+    ['US strike on Mexico by December 31?', false],
+    ['Claudia Sheinbaum out as President of Mexico by December 31?', false],
+  ];
+  for (const [eventTitle, expected] of examples) {
+    const card = toWormPronosCard({ id: 'some-id', category: 'politics', title: 'Market outcome', eventTitle });
+    assert.equal(marketInWormTopic(card, { tag: 'mexico-election' }), expected, eventTitle);
   }
 });
