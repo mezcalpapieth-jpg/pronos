@@ -1,4 +1,5 @@
 import { WORM_CARD_BOOK_BATCH_SIZE } from '../../../shared/worm-card-books.js';
+import { wormGeoSearchTags } from '../../../shared/worm-geography.js';
 import { WORM_HISTORY_RANGES } from '../../../shared/worm-history.js';
 import { validWormTopicCutoff, wormTopicFilter } from '../../../shared/worm-topic-filters.js';
 import { validWormEventId } from './wormRoutes.js';
@@ -117,13 +118,14 @@ export function createWormPreviewClient({ fetchImpl = globalThis.fetch, timeoutM
       return result;
     },
     async markets({ signal, cursor = null, limit = 20, category = null, q = null, sort = null,
-      sport = null, league = null, tag = null, group = null, resolutionAfter = null, lang = 'en' } = {}) {
+      sport = null, league = null, tag = null, group = null, geo = null, resolutionAfter = null, lang = 'en' } = {}) {
       const phrase = typeof q === 'string' ? q.replace(/\s+/gu, ' ').trim() || null : null;
       if (!Number.isInteger(limit) || limit < 1 || limit > 100 || (cursor != null && !validCursor(cursor))
         || (category != null && !CATEGORIES.has(category)) || (sort != null && !CATALOG_SORTS.has(sort))
         || (sport != null && (category !== 'sports' || !sportSlug(sport)))
         || (league != null && (!sport || !sportSlug(league)))
         || (tag != null && !wormTopicFilter(category, tag))
+        || (geo != null && (!wormGeoSearchTags(geo) || tag != null || group != null || sport != null))
         || (group != null && (group !== 'event' || category !== 'wtf' || tag != null))
         || (resolutionAfter != null && !validWormTopicCutoff(resolutionAfter))
         || (q != null && typeof q !== 'string')
@@ -133,8 +135,9 @@ export function createWormPreviewClient({ fetchImpl = globalThis.fetch, timeoutM
       const result = await request({ view: 'markets', limit, ...(cursor ? { cursor } : {}),
         ...(category ? { category } : {}), ...(phrase ? { q: phrase } : {}), ...(sort ? { sort } : {}),
         ...(sport ? { sport } : {}), ...(league ? { league } : {}), ...(tag ? { tag } : {}), ...(group ? { group } : {}),
+        ...(geo ? { geo } : {}),
         ...(resolutionAfter != null ? { resolutionAfter } : {}), ...(lang === 'es' ? { lang } : {}) }, signal);
-      if (!validMarketPage(result, tag || group ? limit * 2 : limit)) {
+      if (!validMarketPage(result, tag || group || geo ? limit * 2 : limit)) {
         throw new Error('La lista de mercados está incompleta. Actualiza la consulta.');
       }
       return result;

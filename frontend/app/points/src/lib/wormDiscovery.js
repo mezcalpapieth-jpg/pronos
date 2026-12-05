@@ -1,4 +1,5 @@
 import { extractNewsLocations, normalizeGeoLocationToCountry } from '../../../src/lib/newsGeo.js';
+import { wormRegionalSubject } from '../../../../shared/worm-geography.js';
 import { isWormOscarsMarket } from './wormOscars.js';
 
 // Reuse Pronos category slugs and translation keys. Technology/science are not
@@ -326,7 +327,9 @@ export function toWormPronosCard(market = {}, { lang = 'es' } = {}) {
   const probabilityNo = probability(market.probabilityNo);
   const classification = classifyWormMarket(market, { lang });
   const endAt = text(market.endAt, 64) || null;
-  const geoTags = ['mexico', 'latam'].includes(location?.region) ? [location.region] : [];
+  // Political or economic jurisdiction does not establish a map location.
+  const region = location?.region ?? (geography.reason === 'location_not_provided' ? wormRegionalSubject(market) : null);
+  const geoTags = ['mexico', 'latam'].includes(region) ? [region] : [];
   const outcomes = localized.outcomes.map(outcome => outcome.text || (outcome.is_yes ? 'Yes' : 'No'));
   const prices = probabilityYes == null && probabilityNo == null
     ? null

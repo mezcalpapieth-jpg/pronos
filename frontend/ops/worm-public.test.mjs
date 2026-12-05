@@ -484,3 +484,32 @@ test('zero, huge, nonfinite, exponent and unknown-side inputs are rejected befor
   await assert.rejects(getWormTradeEstimate({ marketId: ID, usdcAmount: '10', side: 'short', fetchImpl }), { code: 'invalid_query' });
   assert.equal(calls.length, 0);
 });
+
+test('regional search uses verified country tags, exact filters and bounded parent samples', async () => {
+  const upstream = fake({ search: [{ result_type: 'event', summary: {
+    condition_id: FIXTURE, title: 'Campeche Governor Election Winner', category: 'politics',
+    markets: [market({ category: 'politics' }), market({ condition_id: OTHER, category: 'politics' }),
+      market({ condition_id: TOTTENHAM, category: 'politics' })],
+  } }] });
+  const input = { ...upstream, category: 'politics', q: 'Campeche', limit: 1, cursor: 'opaque cursor'.replace(' ', '+') };
+  const result = await getWormMarkets({ ...input, geo: 'mexico' });
+  const parameters = upstream.calls[0].url.searchParams;
+  assert.equal(parameters.get('tag'), 'mexico,mexico-election');
+  assert.equal(parameters.get('result_type'), 'event');
+  assert.equal(parameters.get('category'), 'politics');
+  assert.equal(parameters.get('q'), 'Campeche');
+  assert.equal(parameters.get('cursor'), input.cursor);
+  assert.equal(result.filters.geo, 'mexico');
+  assert.equal(result.nextCursor, 'next-page');
+  assert.deepEqual(result.markets.map(row => [row.id, row.eventId]), [[ID, FIXTURE], [OTHER, FIXTURE]]);
+
+  const allTopics = await getWormMarkets({ ...input, category: undefined, geo: 'mexico-latam' });
+  assert.equal(allTopics.markets.length, 2);
+  assert.equal(upstream.calls[1].url.searchParams.has('category'), false);
+  const regionalTags = upstream.calls[1].url.searchParams.get('tag').split(',');
+  assert.ok(regionalTags.includes('mexico-election') && regionalTags.includes('venezuela'));
+  assert.ok(!regionalTags.includes('latam') && !regionalTags.includes('nicaragua') && !regionalTags.includes('costa-rica'));
+  await assert.rejects(() => getWormMarkets({ ...input, geo: '../mexico' }), { code: 'invalid_query' });
+  await assert.rejects(() => getWormMarkets({ ...input, geo: 'mexico', tag: 'mexico-election' }), { code: 'invalid_query' });
+  assert.equal(upstream.calls.length, 2);
+});
