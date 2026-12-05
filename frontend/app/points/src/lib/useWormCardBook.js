@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createWormPreviewClient } from '@app/lib/wormPreview.js';
 import { WORM_CARD_BOOK_BATCH_SIZE } from '../../../../shared/worm-card-books.js';
 import { wormQuoteCache } from './wormQuoteCache.js';
@@ -68,29 +68,29 @@ function requestCardBook(marketId, signal) {
   });
 }
 
-export function useWormCardBook(marketId, cardRef) {
+export function useWormCardBookRequests(marketIds, cardRef) {
   const [visible, setVisible] = useState(false);
-  const view = useWormQuoteView(marketId);
+  const enabled = marketIds.length > 0;
 
   useEffect(() => {
-    if (!marketId) return undefined;
-    if (typeof IntersectionObserver === 'undefined') {
+    if (!enabled) return undefined;
+    if (!cardRef || typeof IntersectionObserver === 'undefined') {
       setVisible(true);
       return undefined;
     }
     const observer = new IntersectionObserver(([entry]) => setVisible(entry?.isIntersecting === true));
     if (cardRef.current) observer.observe(cardRef.current);
     return () => observer.disconnect();
-  }, [marketId, cardRef]);
+  }, [enabled, cardRef]);
 
   useEffect(() => {
-    if (!marketId || !visible) return undefined;
+    if (!marketIds.length || !visible) return undefined;
     const controller = new AbortController();
     let loading = false;
     async function refresh() {
       if (loading || controller.signal.aborted || document.visibilityState === 'hidden') return;
       loading = true;
-      await requestCardBook(marketId, controller.signal);
+      await Promise.all(marketIds.map(marketId => requestCardBook(marketId, controller.signal)));
       loading = false;
     }
     refresh();
@@ -101,7 +101,11 @@ export function useWormCardBook(marketId, cardRef) {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [marketId, visible]);
+  }, [marketIds, visible]);
+}
 
-  return view;
+export function useWormCardBook(marketId, cardRef) {
+  const marketIds = useMemo(() => marketId ? [marketId] : [], [marketId]);
+  useWormCardBookRequests(marketIds, cardRef);
+  return useWormQuoteView(marketId);
 }

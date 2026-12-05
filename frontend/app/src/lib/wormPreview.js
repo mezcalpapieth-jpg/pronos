@@ -32,7 +32,7 @@ const CATEGORIES = new Set(['politics', 'sports', 'crypto', 'wtf', 'tech', 'fina
 const CATALOG_SORTS = new Set(['trending', 'ending_soon', 'created', 'total_volume']);
 const sportSlug = value => typeof value === 'string' && /^[a-z0-9][a-z0-9._-]{0,63}$/.test(value);
 const validCursor = value => typeof value === 'string' && value.length <= 2000 && /^[\x21-\x7e]+$/.test(value);
-const PUBLIC_READS = ['markets', 'featured', 'market', 'history', 'weather_events', 'weather_event', 'sports_catalog', 'soccer_card', 'sports_events', 'sports_event', 'event', 'snapshot', 'stream', 'card_books'];
+const PUBLIC_READS = ['markets', 'featured', 'market', 'history', 'weather_events', 'weather_event', 'sports_catalog', 'soccer_card', 'sports_events', 'sports_event', 'event', 'event_volumes', 'snapshot', 'stream', 'card_books'];
 const validSnapshot = (result, id) => result?.source === 'worm' && result.readOnly === true
   && result.marketId === id && result.quoteOutcome === 'yes' && Number.isFinite(Date.parse(result.observedAt))
   && result.price && result.liquidity && result.movement && Array.isArray(result.sparkline);
@@ -224,6 +224,20 @@ export function createWormPreviewClient({ fetchImpl = globalThis.fetch, timeoutM
         throw new Error('Los mercados recibidos no corresponden al evento seleccionado.');
       }
       return result;
+    },
+    async eventVolumes(eventId, { offset = 0, signal } = {}) {
+      if (!validWormEventId(eventId) || !Number.isSafeInteger(offset) || offset < 0) {
+        throw new Error('Selecciona un evento de la lista.');
+      }
+      const result = await request({ view: 'event_volumes', eventId, ...(offset ? { offset } : {}) }, signal);
+      if (result.eventId !== eventId || result.source !== 'worm' || result.readOnly !== true
+        || (result.nextOffset != null && (!Number.isSafeInteger(result.nextOffset) || result.nextOffset <= offset))
+        || !Array.isArray(result.markets) || !result.markets.every(row => marketId(row?.id)
+          && (row.totalVolume === null || (Number.isFinite(row.totalVolume) && row.totalVolume >= 0)))
+        || new Set(result.markets.map(row => row.id)).size !== result.markets.length) {
+        throw new Error('El volumen recibido no corresponde al evento seleccionado.');
+      }
+      return { markets: result.markets, nextOffset: result.nextOffset ?? null, retryAfterMs: retryDelay(result.retryAfterMs) };
     },
     async market(id, { signal, lang = 'en' } = {}) {
       if (!marketId(id)) throw new Error('Selecciona un mercado de la lista.');
