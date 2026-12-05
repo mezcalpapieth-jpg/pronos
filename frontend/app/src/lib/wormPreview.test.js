@@ -382,3 +382,40 @@ test('soccer card accepts a verified three-way card and rejects a different fixt
   payload.eventId = 'A'.repeat(43);
   await assert.rejects(client.soccerCard(marketId), /no corresponden/);
 });
+
+test('event volume reads are event-scoped, paginate, and keep missing totals distinct from zero', async () => {
+  const eventId = 'A'.repeat(43);
+  const rows = [{ id: marketId, totalVolume: 0 }, { id: 'B'.repeat(43), totalVolume: null }];
+  const page = { eventId, source: 'worm', readOnly: true, markets: rows, nextOffset: 32, retryAfterMs: 1200 };
+  const calls = [];
+  const client = createWormPreviewClient({ fetchImpl: async (target, options) => {
+    calls.push(target);
+    assert.equal(options.method, 'GET');
+    return response(page);
+  } });
+  assert.deepEqual(await client.eventVolumes(eventId), { markets: rows, nextOffset: 32, retryAfterMs: 1200 });
+  assert.equal(calls[0], `/api/worm-preview?view=event_volumes&eventId=${eventId}`);
+  page.nextOffset = null;
+  assert.equal((await client.eventVolumes(eventId, { offset: 32 })).nextOffset, null);
+  assert.equal(calls[1], `/api/worm-preview?view=event_volumes&eventId=${eventId}&offset=32`);
+  page.eventId = 'C'.repeat(43);
+  await assert.rejects(client.eventVolumes(eventId), /no corresponde/);
+});
+
+test('ranked event uses the selected parent and accepts a verified empty list', async () => {
+  const eventId = 'A'.repeat(43);
+  const child = { ...market, eventId, state: 'open' };
+  const result = { eventId, source: 'worm', readOnly: true, markets: [child] };
+  const client = createWormPreviewClient({ fetchImpl: async (target, options) => {
+    assert.equal(target, `/api/worm-preview?view=ranked_event&eventId=${eventId}&lang=es`);
+    assert.equal(options.cache, 'default');
+    return response(result);
+  } });
+  assert.deepEqual(await client.rankedEvent(eventId, { lang: 'es' }), [child]);
+  result.markets = [];
+  assert.deepEqual(await client.rankedEvent(eventId, { lang: 'es' }), []);
+  result.markets = [{ ...child, state: 'resolved' }];
+  await assert.rejects(client.rankedEvent(eventId, { lang: 'es' }), /no corresponden/);
+  result.markets = [{ ...child, eventId: 'B'.repeat(43) }];
+  await assert.rejects(client.rankedEvent(eventId, { lang: 'es' }), /no corresponden/);
+});

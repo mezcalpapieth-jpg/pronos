@@ -47,6 +47,30 @@ test('featured view hydrates exact event and market pins and filters closed cont
   assert.equal((await request(handler, 'view=featured&eventId=' + ID)).code, 400);
 });
 
+test('ranked event cards select the highest YES prices among open children from the complete verified parent', async () => {
+  const values = ['0.11', null, '0.55', '0.49', '0.51', '0.50', '0.50', '0.25', '0.88', '0.95', '0.14'];
+  const children = values.map((lastTradePrice, index) => ({
+    id: '123456789AB'[index] + ID.slice(1), lastTradePrice, state: index === 5 ? 'resolved' : 'open',
+    ...(index === 6 ? { resolutionAt: new Date(NOW).toISOString() } : {}),
+  }));
+  let endsAt;
+  const handler = createWormPreviewHandler({
+    env: ENABLED, now: () => NOW,
+    event: async ({ eventId }) => {
+      assert.equal(eventId, ID);
+      return { eventId, endAt: endsAt, markets: children };
+    },
+  });
+  const result = await request(handler, 'view=ranked_event&eventId=' + ID);
+  assert.equal(result.code, 200);
+  assert.equal(result.body.data.eventId, ID);
+  assert.deepEqual(result.body.data.markets.map(row => row.id), [9, 8, 2, 4, 3, 7, 10, 0].map(index => children[index].id));
+  const detail = await request(handler, 'view=event&eventId=' + ID);
+  assert.deepEqual(detail.body.data.markets, children);
+  endsAt = new Date(NOW).toISOString();
+  assert.deepEqual((await request(handler, 'view=ranked_event&eventId=' + ID)).body.data.markets, []);
+});
+
 test('Worm has an independent read-only gate and validates before reading providers', async () => {
   const never = () => assert.fail('Unexpected provider lookup');
   const deps = { markets: never, event: never, weatherEvents: never, weatherEvent: never, sportsEvents: never,

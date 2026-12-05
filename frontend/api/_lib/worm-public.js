@@ -6,6 +6,7 @@ import { validWormTopicCutoff, wormTopicFilter } from '../../shared/worm-topic-f
 import { publicJson } from './mxn-checkout-data.js';
 import { readWormOddsHistory } from './worm-odds-history.js';
 import { wormSportsSchedule } from './worm-schedule.js';
+import { rankWormMarkets, wormYesReference } from '../../shared/worm-child-markets.js';
 
 const BASE = 'https://api.worm.wtf';
 const SCALE = 1_000_000_000_000n;
@@ -343,8 +344,10 @@ function catalogEventMarkets(event, category, observedTime) {
   if (endAt && Date.parse(endAt) <= observedTime) return [];
   // Keyword search verifies the group is upcoming. Its compact children normally omit their individual dates.
   const samples = event.markets.filter(row => row?.state === 'open' && (row.category == null || row.category === category)
-    && (row.resolution_date == null || futureResolution(row, observedTime))).slice(0, 2);
-  return eventMarkets(parent, samples.map(row => ({ ...row, category, created: row.created ?? event.created,
+    && (row.resolution_date == null || futureResolution(row, observedTime)));
+  const ranked = category === 'sports' || category === 'weather'
+    ? samples : rankWormMarkets(samples, row => wormYesReference(row.last_trade_price));
+  return eventMarkets(parent, ranked.slice(0, 2).map(row => ({ ...row, category, created: row.created ?? event.created,
     ...(category === 'weather' ? { description: row.description ?? parent.description } : {}) })))
     .map(market => ({ ...market, upcomingEvent: true, ...(endAt ? { endAt } : {}),
       ...(series?.condition?.period === 'm5' ? { crypto5min: true } : {}) }));

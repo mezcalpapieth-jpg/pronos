@@ -1,9 +1,13 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useLang, useT } from '@app/lib/i18n.js';
 import { wormEventPath, wormMarketPath, wormOscarsPath } from '@app/lib/wormRoutes.js';
 import { wormSoccerFixtureNames } from '../../../../shared/worm-soccer-artwork.js';
+import { useRankedWormEvent } from '../lib/useRankedWormEvent.js';
 import { wormClient } from '../lib/useWormCatalog.js';
+import { useWormChildMarketQuotes } from '../lib/useWormChildMarketQuotes.js';
+import { isOpenWormChild, orderWormChildMarkets } from '../lib/wormChildMarketOrdering.js';
+import { toWormPronosCard } from '../lib/wormDiscovery.js';
 import { formatWormEventDate, wormEventSchedule } from '../lib/wormEvents.js';
 import { wormOutcomeOptions, wormPrimaryTeamMarket, wormTeamMatch, wormTeamScope } from '../lib/wormOutcomePreview.js';
 import { wormSoccerMatchRows } from '../lib/wormSoccerMatch.js';
@@ -56,6 +60,11 @@ export default function WormEventCard({ market, leagueName }) {
   const soccer = Boolean(soccerContract);
   const detail = useSoccerCard(market.wormEventId, cardRef, soccer);
   const primaryRows = wormSoccerMatchRows(detail?.card?.outcomes);
+  const rankedMarkets = useRankedWormEvent(market.wormEventId, lang, cardRef, !soccer && !market.oscarsYear);
+  const listedMarkets = useMemo(() => rankedMarkets !== null
+    ? rankedMarkets.map(contract => toWormPronosCard(contract, { lang })).filter(Boolean)
+    : market.contracts, [rankedMarkets, lang, market.contracts]);
+  const { quotes, now } = useWormChildMarketQuotes(listedMarkets, !soccer && listedMarkets.length > 1, { requestBooks: false });
   const eventPath = market.oscarsYear ? wormOscarsPath(market.oscarsYear) : wormEventPath(market.wormEventId);
   const eventState = { from: location.pathname + location.search };
   const childState = { from: eventPath, returnState: eventState };
@@ -85,11 +94,13 @@ export default function WormEventCard({ market, leagueName }) {
     </div>
   );
   const matchWinner = sports && wormPrimaryTeamMarket(market.contracts, bookSample?.eventTitle);
-  const previews = matchWinner ? [matchWinner] : market.contracts.slice(0, 2);
-  const directContract = !soccer && !market.oscarsYear && previews.length === 1 ? previews[0] : null;
+  const eligible = listedMarkets.filter(contract => isOpenWormChild(contract, now));
+  const previews = soccer && matchWinner && isOpenWormChild(matchWinner, now) ? [matchWinner]
+    : orderWormChildMarkets(eligible, 'percentage', { quotes, now }).slice(0, 2);
+  const directContract = !soccer && !market.oscarsYear && listedMarkets.length === 1 ? eligible[0] : null;
   const cardPath = directContract ? wormMarketPath(directContract.id) : eventPath;
   const footerLabel = directContract ? (en ? 'View market' : 'Ver mercado') : (en ? 'View markets' : 'Ver mercados');
-  const winnerNamesAppearInRows = matchWinner && wormTeamMatch(matchWinner).length === 2
+  const winnerNamesAppearInRows = previews.some(contract => contract.id === matchWinner?.id) && wormTeamMatch(matchWinner).length === 2
     && wormOutcomeOptions(matchWinner, lang).every(row => row.named);
 
   return (
@@ -118,7 +129,7 @@ export default function WormEventCard({ market, leagueName }) {
           <WormCardBook key={contract.id} marketId={contract.id} cardRef={cardRef} lang={lang} market={contract}
             live={contract.state === 'open'}
             label={market.oscarsYear ? contract.displayTitle
-              : contract === matchWinner || label === contract.contractTitle ? undefined : contract.contractTitle}
+              : contract.id === matchWinner?.id || label === contract.contractTitle ? undefined : contract.contractTitle}
             returnState={directContract ? eventState : childState} linkOutcomes />
         ))}
       </div>
@@ -126,11 +137,6 @@ export default function WormEventCard({ market, leagueName }) {
         <Link className="worm-event-card-link" to={cardPath} state={eventState} aria-label={`${footerLabel} · ${label}`}>
           <span className="mock-card-deadline">{footerLabel} →</span>
         </Link>
-        {directContract && market.contracts.length > 1 && (
-          <Link className="worm-event-card-link" to={eventPath} state={eventState}>
-            <span className="mock-card-deadline">{en ? 'More markets' : 'Más mercados'} →</span>
-          </Link>
-        )}
       </div>
     </article>
   );
