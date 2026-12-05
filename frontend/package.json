@@ -14,6 +14,11 @@
     "fflate": "0.8.2",
     "linkedom": "0.18.13"
   },
+  "overrides": {
+    "@solana/web3.js": {
+      "rpc-websockets": "9.3.8"
+    }
+  },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.9",
     "@vercel/nft": "1.10.0"
