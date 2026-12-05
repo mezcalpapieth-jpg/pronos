@@ -485,6 +485,24 @@ test('zero, huge, nonfinite, exponent and unknown-side inputs are rejected befor
   assert.equal(calls.length, 0);
 });
 
+test('regional soccer gets one scoped league feed and keeps the requested page size', async () => {
+  const upstream = fake({ listing: [market({ event: { title: 'River Plate vs. Independiente' } })] });
+  const input = { fetchImpl: upstream.fetchImpl, now: upstream.now, category: 'sports', sport: 'soccer', geo: 'latam' };
+  const result = await getWormMarkets(input);
+  assert.equal(upstream.calls.length, 1);
+  const parameters = upstream.calls[0].url.searchParams;
+  assert.equal(parameters.get('result_type'), 'market');
+  assert.equal(parameters.get('sport'), 'soccer');
+  const leagues = parameters.get('league').split(',');
+  assert.ok(leagues.includes('arg.1') && leagues.includes('col.1') && !leagues.includes('mex.1'));
+  assert.equal(parameters.get('tag'), null);
+  assert.equal(result.markets[0].catalogGeo, 'latam');
+  assert.equal(result.markets[0].sport, 'soccer');
+  assert.equal(result.nextCursor, 'next-page');
+  await assert.rejects(() => getWormMarkets({ ...input, league: 'eng.1' }), { code: 'invalid_query' });
+  await assert.rejects(() => getWormMarkets({ ...input, geo: 'mexico-latam' }), { code: 'invalid_query' });
+});
+
 test('regional search uses verified country tags, exact filters and bounded parent samples', async () => {
   const upstream = fake({ search: [{ result_type: 'event', summary: {
     condition_id: FIXTURE, title: 'Campeche Governor Election Winner', category: 'politics',

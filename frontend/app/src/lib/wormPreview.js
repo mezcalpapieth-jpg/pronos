@@ -1,5 +1,5 @@
 import { WORM_CARD_BOOK_BATCH_SIZE } from '../../../shared/worm-card-books.js';
-import { wormGeoSearchTags } from '../../../shared/worm-geography.js';
+import { validWormGeoFilter } from '../../../shared/worm-geography.js';
 import { WORM_HISTORY_RANGES } from '../../../shared/worm-history.js';
 import { validWormTopicCutoff, wormTopicFilter } from '../../../shared/worm-topic-filters.js';
 import { validWormEventId } from './wormRoutes.js';
@@ -125,7 +125,7 @@ export function createWormPreviewClient({ fetchImpl = globalThis.fetch, timeoutM
         || (sport != null && (category !== 'sports' || !sportSlug(sport)))
         || (league != null && (!sport || !sportSlug(league)))
         || (tag != null && !wormTopicFilter(category, tag))
-        || (geo != null && (!wormGeoSearchTags(geo) || tag != null || group != null || sport != null))
+        || (geo != null && (!validWormGeoFilter({ geo, tag, group, sport, league })))
         || (group != null && (group !== 'event' || category !== 'wtf' || tag != null))
         || (resolutionAfter != null && !validWormTopicCutoff(resolutionAfter))
         || (q != null && typeof q !== 'string')
@@ -137,7 +137,7 @@ export function createWormPreviewClient({ fetchImpl = globalThis.fetch, timeoutM
         ...(sport ? { sport } : {}), ...(league ? { league } : {}), ...(tag ? { tag } : {}), ...(group ? { group } : {}),
         ...(geo ? { geo } : {}),
         ...(resolutionAfter != null ? { resolutionAfter } : {}), ...(lang === 'es' ? { lang } : {}) }, signal);
-      if (!validMarketPage(result, tag || group || geo ? limit * 2 : limit)) {
+      if (!validMarketPage(result, tag || group || (geo && !sport) ? limit * 2 : limit)) {
         throw new Error('La lista de mercados está incompleta. Actualiza la consulta.');
       }
       return result;

@@ -13,8 +13,18 @@ const SEARCH_TAGS = new Map([
   ['mexico-latam', [...MEXICO_SEARCH_TAGS, ...LATAM_SEARCH_TAGS].join(',')],
 ]);
 
+export const WORM_LATAM_SOCCER_LEAGUES = [
+  'arg.1', 'arg.2', 'bra.1', 'bra.2', 'bra.copa_do_brazil', 'chi.1', 'col.1', 'col.2',
+  'conmebol.sudamericana', 'ecu.1', 'par.1', 'per.1', 'uru.1',
+];
+
 export function wormGeoSearchTags(geo) {
   return SEARCH_TAGS.get(geo);
+}
+
+export function validWormGeoFilter({ geo, tag, group, sport, league }) {
+  return SEARCH_TAGS.has(geo) && tag == null && group == null
+    && (sport == null || (geo === 'latam' && sport === 'soccer' && league == null));
 }
 
 const MEXICAN_ELECTION_PLACES = new Set([
@@ -62,18 +72,20 @@ function subjectRegion(title, category) {
   return matches.length === 1 ? matches[0][0] : null;
 }
 
-function mexicanSoccerFixture(market) {
+function soccerFixtureRegion(market) {
   const title = market.eventTitle ?? market.event?.title;
-  if (wormSoccerFixtureNames(title).length !== 2 || (market.sport && market.sport !== 'soccer')) return false;
+  if (wormSoccerFixtureNames(title).length !== 2 || (market.sport && market.sport !== 'soccer')) return null;
   const artworkLeague = wormSoccerArtworkScope(market.eventLogo ?? market.event?.logo)?.league;
-  if (market.league && artworkLeague && market.league !== artworkLeague) return false;
+  if (market.league && artworkLeague && market.league !== artworkLeague) return null;
   const league = market.league ?? artworkLeague;
-  return MEXICAN_SOCCER_LEAGUES.has(league);
+  if (MEXICAN_SOCCER_LEAGUES.has(league)) return 'mexico';
+  if (WORM_LATAM_SOCCER_LEAGUES.includes(league)) return 'latam';
+  return !league && market.sport === 'soccer' && market.catalogGeo === 'latam' ? 'latam' : null;
 }
 
 export function wormRegionalSubject(market) {
   const category = market?.providerCategory ?? market?.category;
-  if (category === 'sports') return mexicanSoccerFixture(market) ? 'mexico' : null;
+  if (category === 'sports') return soccerFixtureRegion(market);
   if (category !== 'politics' && category !== 'finance') return null;
   const regions = new Set(originalSubjects(market).map(title => subjectRegion(title, category)).filter(Boolean));
   return regions.size === 1 ? [...regions][0] : null;

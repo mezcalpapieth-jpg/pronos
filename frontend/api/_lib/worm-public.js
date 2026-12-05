@@ -1,5 +1,5 @@
 // Public Worm data only. No wallet, key, draft, order or execution endpoints.
-import { wormGeoSearchTags } from '../../shared/worm-geography.js';
+import { validWormGeoFilter, wormGeoSearchTags, WORM_LATAM_SOCCER_LEAGUES } from '../../shared/worm-geography.js';
 import { WORM_HISTORY_RANGES } from '../../shared/worm-history.js';
 import { wormSoccerArtworkScope, wormSoccerFixtureNames } from '../../shared/worm-soccer-artwork.js';
 import { validWormTopicCutoff, wormTopicFilter } from '../../shared/worm-topic-filters.js';
@@ -110,7 +110,7 @@ export function wormCatalogParameters({ limit = 20, cursor = null, category = nu
       || (sport != null && (category !== 'sports' || typeof sport !== 'string' || !CATALOG_SPORT_SLUG.test(sport)))
       || (league != null && (sport == null || typeof league !== 'string' || !CATALOG_SPORT_SLUG.test(league)))
       || (tag != null && !wormTopicFilter(category, tag))
-      || (geo != null && (!wormGeoSearchTags(geo) || tag != null || group != null || sport != null))
+      || (geo != null && (!validWormGeoFilter({ geo, tag, group, sport, league })))
       || (group != null && (group !== 'event' || category !== 'wtf' || tag != null))
       || (resolutionAfter != null && !validWormTopicCutoff(resolutionAfter))) fail('invalid_query');
   const phrase = q == null ? null : q.replace(/\s+/gu, ' ').trim() || null;
@@ -234,11 +234,14 @@ export async function getWormMarkets({ fetchImpl = globalThis.fetch, now = Date.
   const { limit, cursor, category, q, sort, sport, league, tag, group, geo, resolutionAfter } = wormCatalogParameters(input);
   const observedTime = now();
   const sportsFilters = { ...(sport ? { sport } : {}), ...(league ? { league } : {}) };
+  const latamSoccer = sport === 'soccer' && geo === 'latam';
+  const upstreamLeague = latamSoccer ? WORM_LATAM_SOCCER_LEAGUES.join(',') : league;
   // Worm omits gubernatorial races from mexico-election but includes them under mexico.
-  const searchTag = wormGeoSearchTags(geo ?? (tag === 'mexico-election' ? 'mexico' : null)) ?? tag;
+  const searchTag = latamSoccer ? null : wormGeoSearchTags(geo ?? (tag === 'mexico-election' ? 'mexico' : null)) ?? tag;
   const eventResults = Boolean(searchTag || group === 'event');
   const query = { state: 'open', limit, ...(cursor ? { cursor } : {}), ...(category ? { category } : {}),
-    ...sportsFilters, ...(sort ? { sort } : {}), ...(q ? { q } : {}),
+    ...(sport ? { sport } : {}), ...(upstreamLeague ? { league: upstreamLeague } : {}),
+    ...(sort ? { sort } : {}), ...(q ? { q } : {}),
     ...(searchTag ? { tag: searchTag } : {}), mode: 'keyword', result_type: eventResults ? 'event' : 'market',
     resolution_time_gt: catalogResolutionCutoff(resolutionAfter, observedTime) };
   // Keep the provider cursor with the filters and sort that produced it.
@@ -257,6 +260,7 @@ export async function getWormMarkets({ fetchImpl = globalThis.fetch, now = Date.
     if (market.category === 'sports') {
       market.sport ??= sport;
       market.league ??= league;
+      if (latamSoccer) market.catalogGeo = geo;
     }
     return market;
   });
