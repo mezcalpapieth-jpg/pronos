@@ -1,3 +1,5 @@
+import { wormElectionSubject } from '../../../../shared/worm-geography.js';
+
 function normalizedTags(value) {
   return Array.isArray(value)
     ? value.map(t => String(t || '').toLowerCase()).filter(Boolean)
@@ -52,7 +54,10 @@ export function marketInTopic(m, topic) {
 }
 
 export function marketInWormTopic(market, filter) {
-  if (!filter || market.source === 'worm') return true;
+  if (!filter) return true;
+  if (market.source === 'worm') {
+    return filter.tag !== 'mexico-election' || (marketInGeo(market, 'mexico') && wormElectionSubject(market));
+  }
   const title = [market.title, market.question].filter(Boolean).join(' ')
     .normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
   const tag = filter.tag;

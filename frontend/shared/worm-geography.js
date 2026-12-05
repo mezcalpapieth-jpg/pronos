@@ -75,7 +75,14 @@ export function wormRegionalSubject(market) {
   const category = market?.providerCategory ?? market?.category;
   if (category === 'sports') return mexicanSoccerFixture(market) ? 'mexico' : null;
   if (category !== 'politics' && category !== 'finance') return null;
-  const subjects = [market?.eventTitle ?? market?.event?.title, market?.title].map(normalizedTitle);
-  const regions = new Set(subjects.map(title => subjectRegion(title, category)).filter(Boolean));
+  const regions = new Set(originalSubjects(market).map(title => subjectRegion(title, category)).filter(Boolean));
   return regions.size === 1 ? [...regions][0] : null;
+}
+
+function originalSubjects(market) {
+  return [market?.eventTitle ?? market?.event?.title, market?.title].map(normalizedTitle);
+}
+
+export function wormElectionSubject(market) {
+  return originalSubjects(market).some(title => /\b(?:elections?|eleccion(?:es)?|electorales?|votacion|(?:governor|congress) winner)\b/.test(title));
 }

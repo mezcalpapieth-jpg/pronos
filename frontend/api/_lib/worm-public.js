@@ -234,7 +234,8 @@ export async function getWormMarkets({ fetchImpl = globalThis.fetch, now = Date.
   const { limit, cursor, category, q, sort, sport, league, tag, group, geo, resolutionAfter } = wormCatalogParameters(input);
   const observedTime = now();
   const sportsFilters = { ...(sport ? { sport } : {}), ...(league ? { league } : {}) };
-  const searchTag = geo ? wormGeoSearchTags(geo) : tag;
+  // Worm omits gubernatorial races from mexico-election but includes them under mexico.
+  const searchTag = wormGeoSearchTags(geo ?? (tag === 'mexico-election' ? 'mexico' : null)) ?? tag;
   const eventResults = Boolean(searchTag || group === 'event');
   const query = { state: 'open', limit, ...(cursor ? { cursor } : {}), ...(category ? { category } : {}),
     ...sportsFilters, ...(sort ? { sort } : {}), ...(q ? { q } : {}),

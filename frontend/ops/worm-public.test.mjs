@@ -513,3 +513,12 @@ test('regional search uses verified country tags, exact filters and bounded pare
   await assert.rejects(() => getWormMarkets({ ...input, geo: 'mexico', tag: 'mexico-election' }), { code: 'invalid_query' });
   assert.equal(upstream.calls.length, 2);
 });
+
+
+test('Mexico elections search also discovers governor events filed only under Mexico', async () => {
+  const upstream = fake({ search: [] });
+  const result = await getWormMarkets({ ...upstream, category: 'politics', tag: 'mexico-election', q: 'Campeche' });
+  assert.equal(upstream.calls[0].url.searchParams.get('tag'), 'mexico,mexico-election');
+  assert.equal(upstream.calls[0].url.searchParams.get('q'), 'Campeche');
+  assert.equal(result.filters.tag, 'mexico-election');
+});
