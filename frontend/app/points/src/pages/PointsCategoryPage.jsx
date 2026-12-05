@@ -554,8 +554,13 @@ export default function PointsCategoryPage() {
 
   function setLeague(next) {
     const params = new URLSearchParams(searchParams);
-    if (next === 'all') params.delete('league');
-    else params.set('league', next);
+    if (next === 'all') {
+      params.delete('league');
+    } else {
+      params.set('league', next);
+      const group = soccerGroups.find(region => region.leagues.some(tab => tab.key === next));
+      if (sport === 'soccer' && group) params.set('continent', group.key);
+    }
     setSearchParams(params, { replace: true });
   }
 
@@ -847,7 +852,14 @@ export default function PointsCategoryPage() {
             paddingBottom: isMobile ? 4 : undefined,
           }}>
             {sport === 'soccer' ? (
-              <PointsLeaguePicker groups={soccerGroups} continent={continent} league={league} onContinent={setContinent} onLeague={setLeague} />
+              <PointsLeaguePicker
+                groups={soccerGroups}
+                continent={continent}
+                league={league}
+                quickLeague={showWormSoccerLeagues ? soccerTabs.find(tab => tab.key === 'liga-mx') : undefined}
+                onContinent={setContinent}
+                onLeague={setLeague}
+              />
             ) : (
               <>
                 <div style={{
