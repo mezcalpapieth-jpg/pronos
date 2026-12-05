@@ -12,7 +12,7 @@ Review the $50 scenario and label its simulated winner before running the resuma
 
 Re-run a short-dated candidate screen before the opening window. Match kickoff against the league schedule and verify the exact Worm child, the Polymarket condition, the ordered outcomes and the rule revision. Sweep both direct asks at the promised ticket sizes twice. Archive those snapshots and their receipt times. If either side loses depth, keep the affected market out of the allowlist. Label settlement holds separately from unavailable quotes.
 
-A December 5 recheck found four distinct December 7 games with enough depth for 100 shares on both sides in two direct reads at 14:20–14:21 UTC. The kickoff column shows Worm's reported UTC time. These candidates still need independent schedule and settlement-rule checks, fresh depth near launch and operator approval. They do not affect the $50 replay selection.
+A December 5 recheck found four distinct December 7 games with enough depth for 100 shares on both sides in two direct reads at 14:20–14:21 UTC. The kickoff times matched the league schedules on December 5. These candidates still need review of the exact provider settlement rules, fresh depth near launch and operator approval. Hold any affected market if a fixture is postponed or its identity changes. [Serie A fixtures](https://www.legaseriea.it/serie-a/calendario-risultati) · [LaLiga fixtures](https://www.laliga.com/clubes/sevilla-fc/proximos-partidos) · [Liga Portugal fixtures](https://www.ligaportugal.pt/equipa/135/fc-alverca/calendario)
 
 | Candidate child | Worm kickoff UTC | YES / NO best asks | Worm market |
 | --- | --- | --- | --- |
