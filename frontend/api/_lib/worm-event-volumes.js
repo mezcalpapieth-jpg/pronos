@@ -1,5 +1,6 @@
 import { publicJson } from './mxn-checkout-data.js';
 import { checkoutError } from './mxn-checkout-quote.js';
+import { wormSharedReadStoreKey } from './worm-shared-reads.js';
 
 export const WORM_EVENT_VOLUME_BATCH_SIZE = 32;
 const CONCURRENCY = 4;
@@ -13,7 +14,7 @@ export async function readCachedWormMarketVolumes(ids, { store, now }) {
   if (!store?.readMany) return undefined;
   let records;
   try {
-    records = await store.readMany(ids.map(volumeCacheKey));
+    records = await store.readMany(ids.map(id => wormSharedReadStoreKey(volumeCacheKey(id))));
   } catch {
     return undefined;
   }

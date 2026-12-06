@@ -16,6 +16,10 @@ export function wormSharedStoreUnavailable() {
   return wormReadError('worm_store_unavailable');
 }
 
+export function wormSharedReadStoreKey(key) {
+  return createHash('sha256').update(key).digest('hex');
+}
+
 function retryDelay(value, now) {
   if (value && /^\d+$/.test(value)) {
     const milliseconds = Number(value) * 1000;
@@ -109,7 +113,7 @@ export function createWormSharedReads({ store, now }) {
   }
 
   return (key, load, policy) => {
-    const cacheKey = createHash('sha256').update(key).digest('hex');
+    const cacheKey = wormSharedReadStoreKey(key);
     if (!pending.has(cacheKey)) {
       const result = loadShared(cacheKey, load, policy).finally(() => pending.delete(cacheKey));
       pending.set(cacheKey, result);

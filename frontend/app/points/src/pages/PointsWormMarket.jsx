@@ -371,7 +371,7 @@ function WormMarketDetail({ id, lang }) {
             )}
           </div>
           <aside className="external-detail-secondary">
-            <OrderBook id={id} market={localized} lang={lang} initialOutcome={selectedOutcome} />
+            {card && <OrderBook id={id} market={localized} lang={lang} initialOutcome={selectedOutcome} />}
             {card && <MarketRules market={localized} lang={lang} inline />}
           </aside>
         </div>

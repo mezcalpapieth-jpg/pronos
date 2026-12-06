@@ -3,6 +3,7 @@ import test from 'node:test';
 import { createWormPreviewHandler } from '../worm-preview.js';
 import { WORM_EVENT_VOLUME_BATCH_SIZE } from './worm-event-volumes.js';
 import { createWormSharedStore } from './worm-shared-store.js';
+import { wormSharedReadStoreKey } from './worm-shared-reads.js';
 
 const EVENT_ID = '5N5PfUTFJJGT1YXJ6p5meUrcXFkRQaBdP1MoT7k36wx6';
 const OTHER_ID = '7'.repeat(43);
@@ -97,6 +98,7 @@ test('shared event validation and volume cache are reused, while the cards budge
   const now = () => current;
   const store = {
     async read(key) { return records.get(key); },
+    async readMany(keys) { return keys.map(key => records.get(key)); },
     async acquire(key, owner) {
       if (locks.has(key)) return false;
       locks.set(key, owner);
@@ -118,6 +120,7 @@ test('shared event validation and volume cache are reused, while the cards budge
   };
   const makeHandler = () => createWormPreviewHandler({ env: { WORM_PREVIEW_ENABLED: 'true', VERCEL: '1' }, now,
     sharedStore: store,
+    book: async () => ({ bestBid: '0.41', bestAsk: '0.45', observedAt: new Date(current).toISOString() }),
     fetchImpl: async target => new URL(target).pathname.endsWith('/stats/')
       ? Response.json({ data: { total_volume: '1.50' }, error: null })
       : Response.json({ data: upstreamEvent(2), error: null }),
@@ -128,6 +131,10 @@ test('shared event validation and volume cache are reused, while the cards budge
   assert.deepEqual(reservations, ['pages', 'cards', 'cards']);
   const cached = await request(makeHandler(), volumeQuery);
   assert.deepEqual(cached.body.data, first.body.data);
+  const cardQuery = `view=card_books&marketIds=${[childId(0), childId(1)].join(',')}`;
+  const cards = await request(makeHandler(), cardQuery);
+  assert.equal(cards.code, 200);
+  assert.deepEqual(cards.body.data.volumes, first.body.data.markets);
   assert.deepEqual(reservations, ['pages', 'cards', 'cards']);
 
   current += 300_001;
@@ -138,6 +145,9 @@ test('shared event validation and volume cache are reused, while the cards budge
   assert.equal(stale.body.data.retryAfterMs, retryAfterMs);
   assert.deepEqual(stale.body.data.markets, first.body.data.markets.map(row => ({ ...row, stale: true })));
   assert.equal(stale.headers['Cache-Control'], 'no-store');
+  const staleCards = await request(makeHandler(), cardQuery);
+  assert.deepEqual(staleCards.body.data.volumes, stale.body.data.markets);
+  assert.deepEqual(reservations, ['pages', 'cards', 'cards', 'pages', 'cards', 'cards']);
 });
 
 test('card books read one batch of existing volume records without requesting Worm stats', async () => {
@@ -146,10 +156,11 @@ test('card books read one batch of existing volume records without requesting Wo
   const wormCalls = [];
   const observedAt = new Date(NOW - 360_000).toISOString();
   const known = (id, totalVolume) => ({ id, totalVolume, observedAt, stale: false });
+  const volumeKey = id => wormSharedReadStoreKey(`market-volume:v1:${id}`);
   const records = new Map([
-    [`market-volume:v1:${zeroId}`, { data: known(zeroId, 0), freshUntil: NOW + 100, staleUntil: NOW + 1000 }],
-    [`market-volume:v1:${staleId}`, { data: known(staleId, 125.25), freshUntil: NOW - 1, staleUntil: NOW + 1000 }],
-    [`market-volume:v1:${expiredId}`, { data: known(expiredId, 20), freshUntil: NOW - 100, staleUntil: NOW - 1 }],
+    [volumeKey(zeroId), { data: known(zeroId, 0), freshUntil: NOW + 100, staleUntil: NOW + 1000 }],
+    [volumeKey(staleId), { data: known(staleId, 125.25), freshUntil: NOW - 1, staleUntil: NOW + 1000 }],
+    [volumeKey(expiredId), { data: known(expiredId, 20), freshUntil: NOW - 100, staleUntil: NOW - 1 }],
   ]);
   let volumeCacheUnavailable = false;
   const store = {
@@ -177,7 +188,7 @@ test('card books read one batch of existing volume records without requesting Wo
   assert.equal(result.code, 200);
   assert.deepEqual(result.body.data.volumes, [known(zeroId, 0), { ...known(staleId, 125.25), stale: true }]);
   assert.deepEqual(result.body.data.books.map(row => row.bestAsk), ids.map(() => '0.45'));
-  assert.deepEqual(cacheReads, [ids.map(id => `market-volume:v1:${id}`)]);
+  assert.deepEqual(cacheReads, [ids.map(volumeKey)]);
   assert.deepEqual(wormCalls, ids);
 
   volumeCacheUnavailable = true;
