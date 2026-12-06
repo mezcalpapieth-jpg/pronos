@@ -1,15 +1,12 @@
 import { PublicKey, SystemProgram, Transaction, TransactionInstruction } from '@solana/web3.js';
 import bs58 from 'bs58';
 import { Buffer } from 'buffer';
-import { WORM_SOLANA_DEMO } from '../../../../shared/worm-solana-demo.js';
 
 const ENDPOINT = '/api/worm-solana-demo';
 const GENESIS = 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG';
 const PROGRAM = new PublicKey('FRpkfFXXLHqiqX7gXjcUqbbnLFfVYkyjkTFy8ZaGJAAJ');
 const TOKEN = new PublicKey('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA');
 const ASSOCIATED_TOKEN = new PublicKey('ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL');
-// sha256("worm-child:<exact Worm child ID>"), the program's market seed.
-const MARKET_KEY = '6c09a55595fce61e5675966025844623b2e1d9103d5895d28b2d2ee96abaf051';
 const BUY_DISCRIMINATOR = Buffer.from('66063d1201daebea', 'hex');
 const CLAIM_DISCRIMINATOR = Buffer.from('3ec6d6c1d59f6cd2', 'hex');
 const UNIT = 1_000_000n;
@@ -86,11 +83,17 @@ export async function pilotRequest(input, { post = false, signal } = {}) {
   return body.data;
 }
 
-export function verifyPilotConfig(data) {
+// sha256("worm-child:<exact Worm child ID>"), the program's market seed.
+export async function pilotMarketKey(marketId) {
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode('worm-child:' + marketId));
+  return Buffer.from(digest).toString('hex');
+}
+
+export async function verifyPilotConfig(data, marketId) {
   need(data?.cluster === 'devnet' && data.genesisHash === GENESIS);
   need(data.programId === PROGRAM.toBase58() && data.tokenProgramId === TOKEN.toBase58());
-  need(data.marketId === WORM_SOLANA_DEMO.marketId && data.eventId === WORM_SOLANA_DEMO.eventId);
-  need(data.marketKey === MARKET_KEY && HEX_32.test(data.recordDigest));
+  need(typeof marketId === 'string' && data.marketId === marketId && ['replay', 'live'].includes(data.mode ?? 'replay'));
+  need(data.marketKey === await pilotMarketKey(marketId) && HEX_32.test(data.recordDigest));
   need(Number.isInteger(data.cycleId) && data.cycleId > 0 && data.cycleId <= 0xffffffff);
   need(data.feeBps === 500 && data.feePolicyVersion === 1 && wholeSeconds(data.cutoff));
   need(Array.isArray(data.ticketShares) && data.ticketShares.length > 0 && data.ticketShares.length <= 10);
@@ -100,7 +103,7 @@ export function verifyPilotConfig(data) {
   cycle.writeUInt32LE(data.cycleId);
   need(pda(seed('config')).toBase58() === data.config);
   need(pda(seed('vault')).toBase58() === data.vault);
-  need(pda(seed('market'), cycle, Buffer.from(MARKET_KEY, 'hex')).toBase58() === data.market);
+  need(pda(seed('market'), cycle, Buffer.from(data.marketKey, 'hex')).toBase58() === data.market);
   key(data.mint);
   need(PublicKey.isOnCurve(key(data.quoteAuthority).toBytes()));
   if (data.wallet !== null) need(data.wallet !== data.quoteAuthority && PublicKey.isOnCurve(key(data.wallet).toBytes()));
@@ -140,8 +143,8 @@ export function verifyPilotOperation(data, expected) {
 function verifyQuote(quote, config, wallet, selection, operation, now) {
   const sideCode = selection.side === 'yes' ? 0 : 1;
   need(['yes', 'no'].includes(selection.side) && config.ticketShares.includes(selection.shares));
-  need(quote?.kind === 'pronos.worm-solana.quote.v1' && quote.mode === 'replay');
-  need(quote.wormChildId === config.marketId && quote.marketKey === MARKET_KEY && quote.buyer === wallet);
+  need(quote?.kind === 'pronos.worm-solana.quote.v1' && quote.mode === (config.mode ?? 'replay'));
+  need(quote.wormChildId === config.marketId && quote.marketKey === config.marketKey && quote.buyer === wallet);
   need(quote.cycleId === config.cycleId && quote.recordDigest === config.recordDigest);
   need(quote.side === selection.side && quote.sideCode === sideCode && quote.feeBps === config.feeBps
     && quote.feePolicyVersion === config.feePolicyVersion);

@@ -171,7 +171,7 @@ export function createWormSolanaDemoRuntime({ config, deployment, store, wallet,
     const rents = [];
     if (buy) {
       const shares = BigInt(input.shares) * UNIT;
-      const book = await loadQuoteBook({ record, side: input.side, fixture, now: now() });
+      const book = await loadQuoteBook({ record, side: input.side, fixture, getBook: config.getBook, now: now() });
       quote = createQuote({ record, buyer: walletId, side: input.side, shares, maxTotal: MAX_TOTAL, book, now: now() });
       if (token.amount < BigInt(quote.total)) throw demoError('insufficient_test_mxnp', 409);
       const { activeMarket: live } = deployment;

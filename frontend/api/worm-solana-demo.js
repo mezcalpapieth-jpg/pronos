@@ -14,14 +14,27 @@ function exactFields(data, allowed) {
   return allowed && fields.length === allowed.length && fields.every(field => allowed.includes(field));
 }
 
+const MARKET_ID = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+
+// Every request may name the Worm child it trades; omitted means the
+// original SOL $50 demo market.
+function takeMarketId(input) {
+  if (!Object.hasOwn(input, 'marketId')) return { input, marketId: null };
+  const { marketId, ...rest } = input;
+  if (typeof marketId !== 'string' || !MARKET_ID.test(marketId)) throw demoError('invalid_request');
+  return { input: rest, marketId };
+}
+
 function getInput(req) {
   const search = new URL(req.url ?? '/', 'http://localhost').searchParams;
-  const query = Object.fromEntries(search);
+  if (search.getAll('marketId').length > 1) throw demoError('invalid_request');
+  const { input: query, marketId } = takeMarketId(Object.fromEntries(search));
+  const size = search.size - (marketId ? 1 : 0);
   const allowed = query.view === 'config' && search.has('wallet') ? ['view', 'wallet'] : GET_FIELDS[query.view];
-  if (!Object.hasOwn(GET_FIELDS, query.view) || search.size !== Object.keys(query).length || !exactFields(query, allowed)) {
+  if (!Object.hasOwn(GET_FIELDS, query.view) || size !== Object.keys(query).length || !exactFields(query, allowed)) {
     throw demoError('invalid_request');
   }
-  return query;
+  return { ...query, marketId };
 }
 
 function postInput(req) {
@@ -32,9 +45,10 @@ function postInput(req) {
   if (typeof raw === 'string' && raw.length > 4_096) throw demoError('invalid_request', 413);
   let input;
   try { input = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch { throw demoError('invalid_request'); }
-  if (!input || typeof input !== 'object' || Array.isArray(input)
-    || !Object.hasOwn(POST_FIELDS, input.action) || !exactFields(input, POST_FIELDS[input.action])) throw demoError('invalid_request');
-  return input;
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw demoError('invalid_request');
+  const { input: fields, marketId } = takeMarketId(input);
+  if (!Object.hasOwn(POST_FIELDS, fields.action) || !exactFields(fields, POST_FIELDS[fields.action])) throw demoError('invalid_request');
+  return { ...fields, marketId };
 }
 
 export function createWormSolanaDemoHandler({ env = process.env, loadConfig = loadWormSolanaDemoConfig,
@@ -55,7 +69,7 @@ export function createWormSolanaDemoHandler({ env = process.env, loadConfig = lo
       if ((input.view === 'status' || input.action === 'submit')
         && (typeof input.operationId !== 'string' || !OPERATION_ID.test(input.operationId))) throw demoError('invalid_request');
       if (input.view !== 'config' && typeof input.wallet !== 'string') throw demoError('invalid_wallet');
-      const config = loadConfig(env);
+      const config = input.marketId ? loadConfig(env, input.marketId) : loadConfig(env);
       const wallet = config.wallets.get(input.wallet);
       if (input.wallet != null && !wallet) {
         throw demoError('demo_wallet_not_allowed', 403);

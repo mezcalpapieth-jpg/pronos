@@ -18,6 +18,7 @@ import { createWormSharedStore } from './_lib/worm-shared-store.js';
 import { createWormBudgetFetch, createWormSharedReads, wormSharedStoreUnavailable } from './_lib/worm-shared-reads.js';
 import { getWormFeaturedFeed } from './_lib/worm-featured-feed.js';
 import { getWormTournamentFeature } from '../shared/worm-solana-demo.js';
+import { isCatalogMarket } from './_lib/worm-devnet-catalog.js';
 import { orderWormMarketsByContest, wormContractIsOpen } from './_lib/worm-contest.js';
 import { createWormEventVolumes, createWormMarketVolumes, WORM_EVENT_VOLUME_BATCH_SIZE } from './_lib/worm-event-volumes.js';
 
@@ -348,6 +349,8 @@ export function createWormPreviewHandler({
         || (view === 'market' && data.id === demo.marketId && data.eventId === demo.eventId)
       )) {
         data = { ...data, solanaDemo: { marketId: demo.marketId } };
+      } else if (demo && view === 'market' && isCatalogMarket(data.id)) {
+        data = { ...data, solanaDemo: { marketId: data.id } };
       }
       const seconds = responseCacheSeconds(query, data);
       const remaining = result.freshUntil ? Math.floor((result.freshUntil - now()) / 1000) : seconds;
