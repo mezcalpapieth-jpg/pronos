@@ -1,0 +1,12 @@
+.worm-trade-amount {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.worm-trade-amount small {
+  color: var(--text-secondary);
+  font-size: 0.82em;
+}

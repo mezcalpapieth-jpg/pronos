@@ -6,17 +6,19 @@ export function useWormEventVolumes(eventId, enabled) {
   useEffect(() => {
     if (!enabled) return undefined;
     const controller = new AbortController();
-    const volumes = new Map();
+    const rows = new Map();
     let timer;
 
     async function load(offset, retried = false) {
       try {
         const result = await wormClient.eventVolumes(eventId, { offset, signal: controller.signal });
         if (controller.signal.aborted) return;
-        for (const { id, totalVolume } of result.markets) {
-          if (totalVolume != null) volumes.set(id, totalVolume);
+        for (const row of result.markets) {
+          if (row.totalVolume != null || !rows.has(row.id)) rows.set(row.id, row);
         }
-        setDetail({ eventId, volumes: new Map(volumes) });
+        const volumes = new Map([...rows].filter(([, row]) => row.totalVolume != null)
+          .map(([id, row]) => [id, row.totalVolume]));
+        setDetail({ eventId, volumes, rows: new Map(rows) });
         if (result.retryAfterMs && !retried) {
           timer = setTimeout(() => load(offset, true), result.retryAfterMs);
         } else if (result.nextOffset != null) {
@@ -26,7 +28,7 @@ export function useWormEventVolumes(eventId, enabled) {
         if (controller.signal.aborted) return;
         if (error?.retryAfterMs && !retried) {
           timer = setTimeout(() => load(offset, true), error.retryAfterMs);
-        } else if (!volumes.size) {
+        } else if (!rows.size) {
           setDetail({ eventId, error: true });
         }
       }

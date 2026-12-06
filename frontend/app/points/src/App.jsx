@@ -480,7 +480,7 @@ function Shell({ onOpenLogin, isAdmin }) {
             <Route path={`${WORM_OSCARS_PATH}/:year`} element={<PointsWormOscars />} />
           )}
           {PointsWormMarket && (
-            <Route path={`${WORM_CATALOG_PATH}/:id?`} element={<PointsWormMarket />} />
+            <Route path={`${WORM_CATALOG_PATH}/:id?`} element={<PointsWormMarket onOpenLogin={onOpenLogin} />} />
           )}
           {PointsExternalMarkets && (
             <Route path="/external-markets/:id?" element={<PointsExternalMarkets />} />

@@ -4,7 +4,7 @@ The `worm-tournament` Preview in the Pronos Vercel project features the full Dec
 
 ## First public Devnet rehearsal
 
-The existing program is `FRpkfFXXLHqiqX7gXjcUqbbnLFfVYkyjkTFy8ZaGJAAJ`. On December 5, 2026 its expected config and vault were absent at a finalized Devnet slot. The intended admin had 1.3 Devnet SOL. Run the operator CLI on the machine that already has the named Devnet admin, quote, resolver and test buyer signers. Keep the signer files, signed journal and private records on that machine. The singleton config survives future cycles, so verify the exact expected public role addresses before initialization.
+Cycle 1051 completed on Solana Devnet on December 5, 2026 using the operator CLI on program `FRpkfFXXLHqiqX7gXjcUqbbnLFfVYkyjkTFy8ZaGJAAJ`. Its public proof records setup, two buys, settlement and two claims. Keep the original authority files and private journal on the operator's machine. The singleton config and vault carry into later cycles. [Cycle 1051 receipts](rehearsal/runs/devnet-sol50-cycle1051-2026-12-05.json)
 
 Review the $50 scenario and label its simulated winner before running the resumable rehearsals in [README.md](README.md). The real December SOL market's condition was still open at the check. Archive the resulting Devnet signatures, token deltas, exact Git commit and settlement digest only after finality and reconciliation succeed. For a hosted rehearsal, run setup, then import the two browser buy signatures before operator finalization and the two browser claim signatures before exporting proof. The separate automated CLI run consumes those positions itself.
 
@@ -21,7 +21,7 @@ A December 5 recheck found four distinct December 7 games with enough depth for 
 | Sevilla vs. Málaga · Sevilla win | Dec 7, 20:00 | 0.68 / 0.33 | [Child](https://api.worm.wtf/markets/6kV62sN6ymjcVrYjDoMGrandFF8v8QWnpmMB19nWfTHi/) |
 | Alverca vs. Moreirense · Alverca win | Dec 7, 20:15 | 0.52 / 0.49 | [Child](https://api.worm.wtf/markets/2XjMz1PZjiWTY5Lk9mTCHcmw1nkb2XFGmQLD7xbBSXhC/) |
 
-The live pilot still needs approved enrollment, test-funding allocations and bounds, signer and monitoring ownership, and an operator covering source changes and claim holds. Participants should remain off the allowlist until those items and the exact hosted public Devnet loop pass. The first demo uses controlled external Devnet wallets. Embedded Turnkey and scoped SOL sponsorship remain separate implementation and verification work.
+The live pilot still needs approved enrollment, test-funding allocations and bounds, signer and monitoring ownership, and an operator covering source changes and claim holds. Complete the hosted Turnkey buy and claim with two rehearsal users before opening enrollment. The demo prefunds test SOL for those two users. A pilot-wide SOL sponsorship policy remains open.
 
 ## Read-only settlement and standings tools
 

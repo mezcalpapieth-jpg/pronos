@@ -141,3 +141,10 @@
 .worm-soccer-match-row a.points-card-odds {
   min-height: 36px;
 }
+
+.worm-soccer-row-market {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}

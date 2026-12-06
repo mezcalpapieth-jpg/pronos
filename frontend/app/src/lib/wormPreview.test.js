@@ -419,3 +419,21 @@ test('ranked event uses the selected parent and accepts a verified empty list', 
   result.markets = [{ ...child, eventId: 'B'.repeat(43) }];
   await assert.rejects(client.rankedEvent(eventId, { lang: 'es' }), /no corresponden/);
 });
+
+test('batched Worm card volumes preserve unknown and zero and reject unrelated or duplicated rows', async () => {
+  const other = '8'.repeat(43);
+  const markets = [{ id: marketId, totalVolume: 0, stale: false }, { id: other, totalVolume: null, stale: false }];
+  let requested;
+  const client = createWormPreviewClient({ fetchImpl: async url => {
+    requested = new URL(url, 'https://pronos.example').searchParams;
+    return response({ readOnly: true, source: 'worm', markets });
+  } });
+  assert.deepEqual((await client.marketVolumes([other, marketId])).markets, markets);
+  assert.deepEqual(Object.fromEntries(requested), { view: 'market_volumes', marketIds: `${marketId},${other}` });
+  await assert.rejects(client.marketVolumes([marketId, marketId]), /Selecciona mercados/);
+  for (const invalid of [[markets[0], markets[0]], [markets[0], { ...markets[1], id: '9'.repeat(43) }],
+    [markets[0], { ...markets[1], totalVolume: -1 }], [markets[0]]]) {
+    const mismatched = createWormPreviewClient({ fetchImpl: async () => response({ readOnly: true, source: 'worm', markets: invalid }) });
+    await assert.rejects(mismatched.marketVolumes([other, marketId]), /no corresponde/);
+  }
+});

@@ -12,7 +12,7 @@ const STATES = {
   cancelled: { en: 'Canceled', es: 'Cancelado' },
 };
 
-export default function WormEventContract({ market, lang, returnState }) {
+export default function WormEventContract({ market, lang, returnState, volume }) {
   const ref = useRef(null);
   const localized = localizeWormMarket(market, lang);
   const state = STATES[market.state]?.[lang];
@@ -27,7 +27,7 @@ export default function WormEventContract({ market, lang, returnState }) {
           </Link>
           {(state || date) && <span className="worm-event-contract-meta">{[state, date].filter(Boolean).join(' · ')}</span>}
           <WormCardBook marketId={market.id} cardRef={ref} lang={lang} market={localized}
-            live={market.state === 'open'} returnState={returnState} linkOutcomes />
+            live={market.state === 'open'} returnState={returnState} volume={volume} linkOutcomes />
         </div>
       </div>
     </li>

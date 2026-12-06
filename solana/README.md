@@ -136,16 +136,36 @@ that step after the fact. Retain the journal for recovery review.
 ## SOL $50 hosted browser rehearsal
 
 Use `setup` to prepare the on-chain market and both canonical buyer token
-accounts. Start with a new rehearsal directory and the intended Devnet
-signers. Review the synthetic winner before setup. Set the hosted Preview
-to use the program, mint, market, authorities, and reviewed record already
-pinned by this setup. Choose a cutoff long enough to finish the hosted
-configuration and the two browser buys.
+accounts. Choose a cutoff long enough to finish the hosted configuration
+and the two browser buys. Use the private journal that initialized the
+original program. Cycle 1051 completed using the operator CLI and has a
+[public Devnet receipt bundle](rehearsal/runs/devnet-sol50-cycle1051-2026-12-05.json).
+
+Deploy the updated `worm-tournament` Preview with the wallet flag and
+the existing 1051 configuration before starting the next cycle. Each
+buyer signs into Pronos in their own browser profile and opens the $50
+demo to create or copy their Turnkey Solana address. The old allowlist can
+reject the address after displaying it. If the demo config is unavailable,
+the wallet screen at `/mvp/worm` can show the address independently when
+that route is accessible. Verify both logins and collect the two public
+addresses before starting the cutoff timer.
+
+With the existing private journal and Devnet authority credentials, the
+operator pins those addresses on cycle 1052. The CLI checks the prior
+cycle's cutoff, positions and liability before rotation. Setup reuses
+the mint and vault, funds each buyer with 500 test MXNP, and tops up Devnet
+SOL for fees and rent. Allow time to redeploy the manifest and complete
+both buys. Cycle 1052 is the last ID in the current allowlist.
 
 ```bash
-node bin/rehearsal.mjs review --scenario sol-50 --reviewer "<reviewer>" --simulate-winner yes
+node bin/rehearsal.mjs new-cycle --scenario sol-50 --cycle-id 1052 --cutoff-minutes 30 \
+  --browser-wallet-a <turnkey-address-a> --browser-wallet-b <turnkey-address-b>
 node bin/rehearsal.mjs setup --scenario sol-50 --cutoff-minutes 30
 ```
+
+For a deployment whose config has yet to be initialized, start in its
+dedicated rehearsal directory and run `review --scenario sol-50 --reviewer
+"<reviewer>" --simulate-winner yes` before the original `setup` path.
 
 Run `node bin/preview-config.mjs` to print the public manifest from that
 rehearsal. It reads no key files. In the **Pronos** Vercel project, scope
@@ -153,10 +173,13 @@ the following settings to the `worm-tournament` Preview branch only.
 
 | Variable | Value |
 | --- | --- |
+| `WORM_PREVIEW_ENABLED`, `VITE_WORM_PREVIEW_ENABLED` | `true` |
+| `WORM_TOURNAMENT_FEATURED_EVENT_ID` | `4rAsTcv3AK5iJMCkEunaCgCKFMZ8MSScLLvtpaz2xCRQ` |
 | `WORM_SOLANA_DEMO_DEPLOYMENT` | Output of `node bin/preview-config.mjs` |
 | `WORM_SOLANA_DEMO_RPC_URL` | HTTPS Solana Devnet RPC |
 | `WORM_SOLANA_DEMO_QUOTE_SECRET_KEY` | Authorized Devnet quote co-signer only. Set as a sensitive value directly from its private JSON key file. |
 | `WORM_SOLANA_DEMO_EXECUTION_ENABLED` | `true` after the other settings and Preview protection have been checked |
+| `VITE_WORM_SOLANA_WALLET_ENABLED` | `true` to expose buyer creation and signing through the signed-in Points Turnkey session |
 
 Keep the existing tournament-scoped Worm Redis connection. Demo operations
 use a different deployment-hashed key prefix in that database. No custody,
@@ -183,6 +206,8 @@ node bin/rehearsal.mjs finalize --scenario sol-50
 Both wallets then claim in the browser, including the zero-payout side.
 Import the claims and export the public proof. This proof includes the
 browser buys and claims, operator settlement, and final reconciled balances.
+Claim credits the buyer's associated test MXNP account. The proof checks
+the vault against the starting balance saved for that cycle.
 
 ```bash
 node bin/rehearsal.mjs import-claim --scenario sol-50 --wallet a --signature <claim-a-signature>
@@ -192,6 +217,12 @@ node bin/rehearsal.mjs browser-proof --scenario sol-50 --proof-file <proof.json>
 
 Reserve the separate automated `run` path for its own market rehearsal.
 It buys and claims from both positions itself.
+
+Direct Worm orders and redemptions require a wallet-bound Worm API key,
+signed order and redeem requests, and a verified USDC settlement account.
+Pronos currently uses Worm for read-only quotes on this branch. Confirm the
+Worm test environment and the same-wallet redeem destination before wiring
+that execution path. [Worm wallet authentication](https://docs.worm.wtf/api-reference/authentication) · [Worm redemption API](https://docs.worm.wtf/api-reference/redeems/start-redeem)
 
 ## Live-data pilot
 

@@ -7,7 +7,9 @@ import { useWormCardBook } from '../lib/useWormCardBook.js';
 import { wormClient } from '../lib/useWormCatalog.js';
 import { wormSoccerCrest, wormSoccerMatchRows, wormSoccerTeamProfile } from '../lib/wormSoccerMatch.js';
 import { wormOutcomePath, wormTeamMatch, wormTeamScope } from '../lib/wormOutcomePreview.js';
+import { wormLastTradeReference } from '../lib/wormMarketDisplay.js';
 import WormCardQuote from './WormCardQuote.jsx';
+import WormMarketVolume from './WormMarketVolume.jsx';
 import './WormSoccerRows.css';
 
 let directoryCache;
@@ -107,29 +109,35 @@ export function WormMarketTeams({ market, eventId, lang }) {
   );
 }
 
-function WormSoccerMatchRow({ row, team, logo, lang, formatPrice, returnState, cardRef }) {
+function WormSoccerMatchRow({ row, team, logo, lang, formatPrice, returnState, cardRef, volume }) {
   const book = useWormCardBook(row.state === 'open' ? row.marketId : null, cardRef);
   const en = lang === 'en';
+  const reference = { lastTradePrice: row.yesPrice };
   const title = row.role === 'draw' ? (en ? 'Draw' : 'Empate') : team?.name || row.title;
   return (
     <li className="worm-soccer-row-layout" data-worm-event-market={row.marketId} data-match-outcome={row.role}>
       {team ? <WormTeamCrestLink team={team} logo={logo} lang={lang} /> : <SoccerCrest key={logo} logo={logo} />}
       <div className="points-card-outcome worm-soccer-match-row">
-        <Link className="points-card-outcome-label" to={wormMarketPath(row.marketId)} state={returnState}>{title}</Link>
+        <div className="worm-soccer-row-market">
+          <Link className="points-card-outcome-label" to={wormMarketPath(row.marketId)} state={returnState}>{title}</Link>
+          <WormMarketVolume marketId={row.marketId} cardRef={cardRef} row={volume} lang={lang} />
+        </div>
         <Link className="points-card-odds points-ui-number is-yes" data-outcome="yes"
           to={wormOutcomePath(row.marketId, 'yes')} state={returnState}>
-          <span>{en ? 'Yes' : 'Sí'}</span><WormCardQuote book={book} outcome="yes" lang={lang} format={formatPrice} />
+          <span>{en ? 'Yes' : 'Sí'}</span><WormCardQuote book={book} outcome="yes" lang={lang} format={formatPrice}
+            lastTrade={wormLastTradeReference(reference, 'yes')} />
         </Link>
         <Link className="points-card-odds points-ui-number is-no" data-outcome="no"
           to={wormOutcomePath(row.marketId, 'no')} state={returnState}>
-          <span>No</span><WormCardQuote book={book} outcome="no" lang={lang} format={formatPrice} />
+          <span>No</span><WormCardQuote book={book} outcome="no" lang={lang} format={formatPrice}
+            lastTrade={wormLastTradeReference(reference, 'no')} />
         </Link>
       </div>
     </li>
   );
 }
 
-export default function WormSoccerRows({ rows, lang, league, eventLogo, returnState }) {
+export default function WormSoccerRows({ rows, lang, league, eventLogo, returnState, volumes }) {
   const cardRef = useRef(null);
   const en = lang === 'en';
   const percent = new Intl.NumberFormat(en ? 'en-US' : 'es-MX', { style: 'percent', maximumFractionDigits: 2 });
@@ -140,7 +148,8 @@ export default function WormSoccerRows({ rows, lang, league, eventLogo, returnSt
       <ul className="points-card-outcomes worm-soccer-match-rows" aria-label={en ? 'Match result markets' : 'Mercados de resultado del partido'}>
         {outcomes.map(({ row, team, logo }) => (
           <WormSoccerMatchRow key={row.marketId} row={row} team={team} logo={logo} lang={lang}
-            formatPrice={formatPrice} returnState={returnState} cardRef={cardRef} />
+            formatPrice={formatPrice} returnState={returnState} cardRef={cardRef}
+            volume={volumes === undefined ? undefined : volumes?.get(row.marketId) ?? null} />
         ))}
       </ul>
     </div>

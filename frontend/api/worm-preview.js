@@ -9,7 +9,7 @@ import { getWormFundingOptions } from './_lib/worm-funding.js';
 import { getWormSportsCatalog } from './_lib/worm-sports-catalog.js';
 import { createWormTranslator } from './_lib/worm-translation.js';
 import { WORM_HISTORY_RANGES } from '../shared/worm-history.js';
-import { WORM_CARD_BOOK_BATCH_SIZE } from '../shared/worm-card-books.js';
+import { WORM_CARD_BOOK_BATCH_SIZE, WORM_MARKET_VOLUME_BATCH_SIZE } from '../shared/worm-card-books.js';
 import { createWormCardBooks } from './_lib/worm-card-books.js';
 import { createWormSnapshotService } from './_lib/worm-snapshot.js';
 import { createWormStreamService } from './_lib/worm-stream.js';
@@ -19,7 +19,7 @@ import { createWormBudgetFetch, createWormSharedReads, wormSharedStoreUnavailabl
 import { getWormFeaturedFeed } from './_lib/worm-featured-feed.js';
 import { getWormTournamentFeature } from '../shared/worm-solana-demo.js';
 import { orderWormMarketsByContest, wormContractIsOpen } from './_lib/worm-contest.js';
-import { createWormEventVolumes, WORM_EVENT_VOLUME_BATCH_SIZE } from './_lib/worm-event-volumes.js';
+import { createWormEventVolumes, createWormMarketVolumes, WORM_EVENT_VOLUME_BATCH_SIZE } from './_lib/worm-event-volumes.js';
 
 const POLICY = Object.freeze({
   mode: 'read_only', tradingEnabled: false, fundingEnabled: false, leverage: 1,
@@ -33,6 +33,7 @@ const KEYS = {
   event: ['view', 'eventId'],
   ranked_event: ['view', 'eventId'],
   event_volumes: ['view', 'eventId'],
+  market_volumes: ['view', 'marketIds'],
   weather_events: ['view'],
   weather_event: ['view', 'eventId'],
   sports_catalog: ['view'],
@@ -127,9 +128,10 @@ function readQuery(req) {
     || (usdcAmount != null && (direction !== 'cashout' || !/^(?:0|[1-9]\d{0,3})(?:\.\d{1,6})?$/.test(usdcAmount) || Number(usdcAmount) <= 0))) {
     throw checkoutError('invalid_query');
   }
-  if (query.view === 'card_books') {
+  if (query.view === 'card_books' || query.view === 'market_volumes') {
+    const maxIds = query.view === 'card_books' ? WORM_CARD_BOOK_BATCH_SIZE : WORM_MARKET_VOLUME_BATCH_SIZE;
     const marketIds = query.marketIds.split(',');
-    if (marketIds.length > WORM_CARD_BOOK_BATCH_SIZE || marketIds.some(id => !MARKET_ID.test(id))
+    if (marketIds.length > maxIds || marketIds.some(id => !MARKET_ID.test(id))
       || new Set(marketIds).size !== marketIds.length) throw checkoutError('invalid_query');
     return { ...query, marketIds };
   }
@@ -237,6 +239,7 @@ export function createWormPreviewHandler({
   const eventVolumes = createWormEventVolumes({
     event: loadSharedEvent, fetchImpl: cardsFetch, now, readShared,
   });
+  const marketVolumes = createWormMarketVolumes({ fetchImpl: cardsFetch, now, readShared });
   const loadSnapshot = snapshot ?? createWormSnapshotService({ market, book, fetchImpl: pagesFetch, now });
   const loadStream = stream ?? createWormStreamService({ snapshot: loadSnapshot, now });
 
@@ -260,6 +263,8 @@ export function createWormPreviewHandler({
       }
       case 'event_volumes':
         return eventVolumes(eventId, Number(offset ?? 0));
+      case 'market_volumes':
+        return marketVolumes(marketIds);
       case 'weather_events':
         return weatherEvents({ fetchImpl: pagesFetch, now, limit, cursor, resolutionAfter });
       case 'weather_event':

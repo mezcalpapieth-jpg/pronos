@@ -127,6 +127,16 @@ test('shared event validation and volume cache are reused, while the cards budge
   assert.deepEqual(reservations, ['pages', 'cards', 'cards']);
   const cached = await request(makeHandler(), volumeQuery);
   assert.deepEqual(cached.body.data, first.body.data);
+  const cardQuery = `view=market_volumes&marketIds=${childId(0)},${childId(1)}`;
+  const cards = await request(makeHandler(), cardQuery);
+  assert.equal(cards.code, 200);
+  assert.deepEqual(cards.body.data, { source: 'worm', readOnly: true, markets: first.body.data.markets });
+  for (const invalid of ['view=market_volumes', 'view=market_volumes&marketIds=../stats',
+    `view=market_volumes&marketIds=${childId(0)},${childId(0)}`,
+    `view=market_volumes&marketIds=${Array.from({ length: 7 }, (_, index) => childId(index)).join(',')}`]) {
+    assert.equal((await request(makeHandler(), invalid)).code, 400);
+  }
+  assert.equal((await request(makeHandler(), cardQuery, 'POST')).code, 405);
   assert.deepEqual(reservations, ['pages', 'cards', 'cards']);
 
   current += 300_001;

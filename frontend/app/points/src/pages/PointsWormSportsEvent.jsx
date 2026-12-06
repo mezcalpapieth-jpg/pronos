@@ -4,6 +4,8 @@ import { useLang } from '@app/lib/i18n.js';
 import { orderPointsMarkets } from '@app/lib/pointsMarketOrdering.js';
 import { validWormEventId } from '@app/lib/wormRoutes.js';
 import PointsMarketCard from '../components/PointsMarketCard.jsx';
+import { WormEventVolume } from '../components/WormMarketVolume.jsx';
+import { useWormEventVolumes } from '../lib/useWormEventVolumes.js';
 import { WormMarketTeams } from '../components/WormSoccerRows.jsx';
 import { wormClient } from '../lib/useWormCatalog.js';
 import { toWormPronosCard } from '../lib/wormDiscovery.js';
@@ -36,6 +38,7 @@ function SportsEvent({ eventId }) {
 
   const active = detail?.key === key ? detail : null;
   const cards = active?.cards ?? [];
+  const volumes = useWormEventVolumes(eventId, cards.length > 0)?.rows;
   const { startAt, startAtSource } = wormEventSchedule(cards);
   const startLabel = startAtSource === 'original_schedule' ? (en ? 'Original start' : 'Inicio original')
     : (en ? 'Scheduled start' : 'Inicio previsto');
@@ -51,6 +54,7 @@ function SportsEvent({ eventId }) {
           {active?.venues?.length > 0 && <span>· {active.venues.join(' / ')}</span>}
         </div>
         <h1>{title}</h1>
+        <WormEventVolume markets={cards} volumes={volumes} lang={lang} openOnly />
         {cards.length > 0 && <WormMarketTeams market={cards[0]} lang={lang} />}
         {startAt && (
           <p className="external-original-title">
@@ -73,7 +77,8 @@ function SportsEvent({ eventId }) {
       {cards.length > 0 && (
         <div className="markets-grid">
           {cards.map(market => (
-            <PointsMarketCard key={market.id} market={{ ...market, displayTitle: market.contractTitle }} returnState={location.state} />
+            <PointsMarketCard key={market.id} market={{ ...market, displayTitle: market.contractTitle }} returnState={location.state}
+              wormVolume={volumes?.get(market.id) ?? null} />
           ))}
         </div>
       )}

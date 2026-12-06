@@ -19,6 +19,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.worm-pilot-wallet-address {
+  overflow-wrap: anywhere;
+}
+
 .worm-pilot-facts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 112px), 1fr));

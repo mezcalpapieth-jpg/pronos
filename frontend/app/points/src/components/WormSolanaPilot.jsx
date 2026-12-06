@@ -1,4 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
+import {
+  enablePointsSolanaWallet, findPointsSolanaWallet, pointsSolanaWalletEnabled, signPointsSolanaTransaction, usePointsAuth,
+} from '@app/lib/pointsAuth.js';
 import { Button, Tabs } from '../ui/index.jsx';
 import {
   formatPilotUnits, pilotRequest, pilotWallets, verifiedSignedBytes, verifyPilotConfig,
@@ -10,6 +13,7 @@ const isTerminal = state => ['finalized', 'failed', 'expired'].includes(state);
 const clockSeconds = () => Math.floor(Date.now() / 1000);
 const label = (en, english, spanish) => en ? english : spanish;
 const testAmount = amount => formatPilotUnits(amount) + ' MXNP';
+const signedTestAmount = amount => (amount < 0n ? '−' : '') + testAmount(amount < 0n ? -amount : amount);
 const shortWallet = wallet => wallet.slice(0, 6) + '…' + wallet.slice(-6);
 
 function request(input, options = {}) {
@@ -56,6 +60,18 @@ function errorText(error, en, operationStarted = false) {
   if (['wrong_wallet', 'demo_wallet_not_allowed'].includes(error?.code)) {
     return label(en, 'Select the prefunded wallet approved for this private demo.',
       'Selecciona la cartera con fondos de prueba aprobada para esta demo privada.');
+  }
+  if (error?.code === 'embedded_wallet_not_enrolled') {
+    return label(en, 'Ask the demo operator to approve and fund this Solana address for Devnet.',
+      'Pide al operador de la demo que apruebe y fondee esta dirección Solana para Devnet.');
+  }
+  if (error?.code === 'delegation_owner_login_required') {
+    return label(en, 'Sign in to Pronos again to use your Solana wallet.',
+      'Vuelve a iniciar sesión en Pronos para usar tu cartera Solana.');
+  }
+  if (error?.code === 'turnkey_signature_incomplete') {
+    return label(en, 'Turnkey did not complete the signature. You can try again.',
+      'Turnkey no completó la firma. Puedes volver a intentarlo.');
   }
   if (error?.code === 'unverified_transaction') {
     return label(en, 'The transaction failed verification. This attempt cannot be signed or submitted.',
@@ -115,7 +131,9 @@ function Review({ review, config, position, now, en, busy, onSign, onCancel }) {
           <div><dt>{label(en, 'Subtotal', 'Subtotal')}</dt><dd>{testAmount(terms.notional)}</dd></div>
           <div><dt>{label(en, 'Protocol fee', 'Comisión del protocolo')}</dt><dd>{testAmount(terms.fee)}</dd></div>
           <div><dt>{label(en, 'Total debit', 'Cargo total')}</dt><dd>{testAmount(terms.total)}</dd></div>
-          <div><dt>{label(en, 'Payout if correct', 'Pago si aciertas')}</dt><dd>{testAmount(terms.shares)}</dd></div>
+          <div><dt>{label(en, 'Gross payout if correct', 'Pago bruto si aciertas')}</dt><dd>{testAmount(terms.shares)}</dd></div>
+          <div><dt>{label(en, 'Net profit if correct', 'Ganancia neta si aciertas')}</dt>
+            <dd>{signedTestAmount(terms.shares - terms.total)}</dd></div>
         </>}
         {!terms && position.claimablePayout != null &&
           <div><dt>{label(en, 'Claimable payout', 'Pago por cobrar')}</dt><dd>{testAmount(position.claimablePayout)}</dd></div>}
@@ -143,8 +161,10 @@ function Review({ review, config, position, now, en, busy, onSign, onCancel }) {
   );
 }
 
-function Participant({ config: publicConfig, en }) {
+function Participant({ config: publicConfig, en, identity, authLoading, onOpenLogin }) {
   const [connection, setConnection] = useState(null);
+  const [embeddedAddress, setEmbeddedAddress] = useState(null);
+  const [needsActivation, setNeedsActivation] = useState(false);
   const [position, setPosition] = useState(null);
   const [operation, setOperation] = useState(null);
   const [review, setReview] = useState(null);
@@ -153,6 +173,7 @@ function Participant({ config: publicConfig, en }) {
   const [now, setNow] = useState(clockSeconds);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [showLogin, setShowLogin] = useState(false);
   const active = useRef(0);
   const lock = useRef(false);
   const provider = connection?.provider;
@@ -257,10 +278,14 @@ function Participant({ config: publicConfig, en }) {
     const version = active.current;
     setBusy(true);
     setError('');
+    setShowLogin(false);
     try {
       await action(version);
     } catch (issue) {
-      if (version === active.current) setError(errorText(issue, en, submitStarted()));
+      if (version === active.current) {
+        setError(errorText(issue, en, submitStarted()));
+        setShowLogin(issue?.code === 'delegation_owner_login_required');
+      }
     } finally {
       if (version === active.current) {
         lock.current = false;
@@ -269,25 +294,50 @@ function Participant({ config: publicConfig, en }) {
     }
   }
 
+  async function openWallet(wallet, selected, version, embedded = false) {
+    if (version !== active.current) return;
+    if (!selected || walletAddress(wallet.publicKey) !== selected) throw Object.assign(new Error('wrong_wallet'), { code: 'wrong_wallet' });
+    const data = await request({ view: 'config', wallet: selected }).catch(issue => {
+      if (embedded && issue.code === 'demo_wallet_not_allowed') {
+        throw Object.assign(new Error('embedded_wallet_not_enrolled'), { code: 'embedded_wallet_not_enrolled' });
+      }
+      throw issue;
+    });
+    const approved = verifyPilotConfig(data);
+    const pinned = ['programId', 'market', 'mint', 'recordDigest', 'quoteAuthority', 'cycleId', 'cutoff'];
+    if (approved.wallet !== selected || pinned.some(field => approved[field] !== publicConfig[field])) {
+      throw Object.assign(new Error('unverified_transaction'), { code: 'unverified_transaction' });
+    }
+    const fresh = await loadPosition(approved);
+    if (version !== active.current || walletAddress(wallet.publicKey) !== selected) return;
+    setPosition(fresh);
+    setConnection({ config: approved, provider: wallet, embedded });
+    const saved = readAttempt(approved);
+    if (saved) {
+      setOperation(saved.operation);
+      await refreshStatus(saved.operation, version, fresh, approved);
+    }
+  }
+
   function connect(wallet) {
     return perform(async version => {
       const selectedWallet = await wallet.connect();
+      await openWallet(wallet, walletAddress(selectedWallet?.publicKey ?? wallet.publicKey), version);
+    });
+  }
+
+  function connectEmbedded() {
+    return perform(async version => {
+      const selected = await (needsActivation ? enablePointsSolanaWallet(identity) : findPointsSolanaWallet(identity));
       if (version !== active.current) return;
-      const selected = walletAddress(selectedWallet?.publicKey ?? wallet.publicKey);
-      if (!selected || walletAddress(wallet.publicKey) !== selected) throw Object.assign(new Error('wrong_wallet'), { code: 'wrong_wallet' });
-      const approved = verifyPilotConfig(await request({ view: 'config', wallet: selected }));
-      const pinned = ['programId', 'market', 'mint', 'recordDigest', 'quoteAuthority', 'cycleId', 'cutoff'];
-      if (approved.wallet !== selected || pinned.some(field => approved[field] !== publicConfig[field])) {
-        throw Object.assign(new Error('unverified_transaction'), { code: 'unverified_transaction' });
-      }
-      const fresh = await loadPosition(approved);
-      if (version !== active.current || walletAddress(wallet.publicKey) !== selected) return;
-      setPosition(fresh);
-      setConnection({ config: approved, provider: wallet });
-      const saved = readAttempt(approved);
-      if (saved) {
-        setOperation(saved.operation);
-        await refreshStatus(saved.operation, version, fresh, approved);
+      setEmbeddedAddress(selected);
+      setNeedsActivation(!selected);
+      if (selected) {
+        const wallet = {
+          publicKey: selected,
+          signTransaction: transaction => signPointsSolanaTransaction(identity, selected, transaction),
+        };
+        await openWallet(wallet, selected, version, true);
       }
     });
   }
@@ -375,14 +425,24 @@ function Participant({ config: publicConfig, en }) {
   return (
     <div className="worm-pilot" aria-busy={busy}>
       {!provider ? <>
-        <p>{label(en, 'Connect your assigned wallet. It must have test MXNP and Devnet SOL for network fees.',
+        <p>{label(en, 'Connect an approved wallet with test MXNP and Devnet SOL for network fees.',
           'Conecta tu cartera asignada. Necesita MXNP de prueba y SOL de Devnet para las comisiones de red.')}</p>
-        <div className="worm-pilot-actions">
+        {pointsSolanaWalletEnabled && !authLoading && (identity
+          ? <Button variant="primary" disabled={busy} onClick={connectEmbedded}>
+            {needsActivation
+              ? label(en, 'Activate Pronos Solana wallet', 'Activar cartera Solana de Pronos')
+              : label(en, 'Connect Pronos wallet', 'Conectar cartera Pronos')}
+          </Button>
+          : <Button variant="primary" onClick={onOpenLogin}>{label(en, 'Sign in to Pronos', 'Iniciar sesión en Pronos')}</Button>)}
+        {embeddedAddress && <div className="worm-pilot-wallet-address">
+          {label(en, 'Pronos Solana address', 'Dirección Solana de Pronos')} <code>{embeddedAddress}</code>
+        </div>}
+        {wallets.length > 0 && <div className="worm-pilot-actions">
           {wallets.map(wallet => <Button key={wallet.name} disabled={busy} onClick={() => connect(wallet.provider)}>
             {label(en, 'Connect', 'Conectar')} {wallet.name}
           </Button>)}
-        </div>
-        {!wallets.length && <p role="status">{label(en, 'Open this page with a Solana browser wallet and select Devnet.',
+        </div>}
+        {!pointsSolanaWalletEnabled && !wallets.length && <p role="status">{label(en, 'Open this page with a Solana browser wallet and select Devnet.',
           'Abre esta página con una cartera Solana en el navegador y selecciona Devnet.')}</p>}
       </> : <>
         <div className="worm-pilot-wallet">
@@ -393,11 +453,22 @@ function Participant({ config: publicConfig, en }) {
             if (version === active.current) setPosition(fresh);
           })}>{label(en, 'Refresh position', 'Actualizar posición')}</Button>
         </div>
+        {connection.embedded && <div className="worm-pilot-wallet-address">
+          {label(en, 'Pronos Solana address', 'Dirección Solana de Pronos')} <code>{address}</code>
+        </div>}
+        {position && <div className="worm-pilot-wallet-address">
+          {label(en, 'Demo payouts go to this wallet’s test MXNP account',
+            'Los pagos de la demo van a la cuenta de MXNP de prueba de esta cartera')} <code>{position.tokenAccount}</code>
+        </div>}
         {position && <dl className="worm-pilot-facts">
           <div><dt>{label(en, 'Test balance', 'Saldo de prueba')}</dt><dd>{testAmount(position.tokenBalance)}</dd></div>
           <div><dt>{label(en, 'Yes shares', 'Participaciones Sí')}</dt><dd>{formatPilotUnits(position.yesShares)}</dd></div>
           <div><dt>{label(en, 'No shares', 'Participaciones No')}</dt><dd>{formatPilotUnits(position.noShares)}</dd></div>
           {position.claimed && <div><dt>{label(en, 'Claimed', 'Cobrado')}</dt><dd>{testAmount(position.payout)}</dd></div>}
+          {position.marketStatus === 'finalized' && position.totalPaid > 0n && (position.claimed || position.claimablePayout != null) && (
+            <div><dt>{label(en, 'Net test result at settlement', 'Resultado neto de prueba al liquidar')}</dt>
+              <dd>{signedTestAmount((position.claimed ? position.payout : position.claimablePayout) - position.totalPaid)}</dd></div>
+          )}
         </dl>}
         <Status operation={operation} awaitingSubmission={Boolean(review?.signedTransaction)} en={en} />
         {operation && !isTerminal(operation.state) &&
@@ -423,13 +494,18 @@ function Participant({ config: publicConfig, en }) {
         </>}
       </>}
       {error && <p role="alert">{error}</p>}
+      {showLogin && <Button onClick={onOpenLogin}>{label(en, 'Sign in again', 'Volver a iniciar sesión')}</Button>}
     </div>
   );
 }
 
-export default function WormSolanaPilot({ marketId, lang }) {
+export default function WormSolanaPilot({ marketId, lang, onOpenLogin }) {
   const en = lang === 'en';
   const [config, setConfig] = useState(null);
+  const { authenticated, loading, user } = usePointsAuth();
+  const identity = pointsSolanaWalletEnabled && authenticated && user?.suborgId && user.walletAddress
+    ? { suborgId: user.suborgId, ethereumAddress: user.walletAddress }
+    : null;
   useEffect(() => {
     const controller = new AbortController();
     request({ view: 'config' }, { signal: controller.signal }).then(data => {
@@ -445,7 +521,8 @@ export default function WormSolanaPilot({ marketId, lang }) {
       <p>{label(en, 'SOL dips to $50 by December 31. This demo uses test MXNP and a simulated result.',
         'SOL baja a US$50 antes de fin de año. Esta demo usa MXNP de prueba y un resultado simulado.')}</p>
       {config?.marketId === marketId &&
-        <Participant key={config.market + config.wallet} config={config} en={en} />}
+        <Participant key={JSON.stringify([config.market, identity?.suborgId, identity?.ethereumAddress])}
+          config={config} en={en} identity={identity} authLoading={loading} onOpenLogin={onOpenLogin} />}
     </section>
   );
 }

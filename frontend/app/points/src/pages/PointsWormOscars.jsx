@@ -3,6 +3,8 @@ import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-r
 import { useLang } from '@app/lib/i18n.js';
 import { validWormEventId } from '@app/lib/wormRoutes.js';
 import WormEventContract from '../components/WormEventContract.jsx';
+import { WormEventVolume } from '../components/WormMarketVolume.jsx';
+import { useWormEventVolumes } from '../lib/useWormEventVolumes.js';
 import { useWormCatalog, wormClient } from '../lib/useWormCatalog.js';
 import { localizeWormMarket } from '../lib/wormDiscovery.js';
 import { wormOscarsCatalogYear, wormOscarsTitle, wormOscarsYear } from '../lib/wormOscars.js';
@@ -27,6 +29,7 @@ function OscarContracts({ eventId, lang, returnState }) {
   }, [eventId, lang, retry]);
 
   const active = detail?.lang === lang && detail.retry === retry ? detail : null;
+  const volumes = useWormEventVolumes(eventId, active?.event?.markets.length > 0)?.rows;
   if (!active) return <p className="external-empty" role="status">{en ? 'Loading markets…' : 'Cargando mercados…'}</p>;
   if (active.error) return (
     <div>
@@ -39,11 +42,15 @@ function OscarContracts({ eventId, lang, returnState }) {
   const markets = active.event.markets;
   if (!markets.length) return <p className="external-empty">{en ? 'No markets available.' : 'No hay mercados disponibles.'}</p>;
   return (
-    <ul className="worm-event-contracts" aria-label={en ? 'Markets in this category' : 'Mercados de esta categoría'}>
-      {markets.map(market => (
-        <WormEventContract key={market.id} market={market} lang={lang} returnState={returnState} />
-      ))}
-    </ul>
+    <>
+      <WormEventVolume markets={markets} volumes={volumes} lang={lang} />
+      <ul className="worm-event-contracts" aria-label={en ? 'Markets in this category' : 'Mercados de esta categoría'}>
+        {markets.map(market => (
+          <WormEventContract key={market.id} market={market} lang={lang} returnState={returnState}
+            volume={volumes?.get(market.id) ?? null} />
+        ))}
+      </ul>
+    </>
   );
 }
 

@@ -1,14 +1,12 @@
 # Pronos × Worm en Solana Devnet: qué se hizo y qué falta
 
-Actualizado el 5 de diciembre de 2026
+Actualizado el 6 de diciembre de 2026
 
 ## Resumen
 
-Se construyó el Milestone 0–1 del roadmap del torneo Worm en Solana: un programa on-chain donde un usuario compra YES o NO de un mercado con una cotización co-firmada por Pronos, el mercado se finaliza y el ganador cobra (claim), todo con MXNP de prueba. El código está en el [PR #24](https://github.com/mezcalpapieth-jpg/pronos/pull/24) (borrador, hacia la rama `worm`, branch `claude/project-thread-gxq8qb`) con pruebas en Rust y en JS.
+Se construyó el Milestone 0–1 del torneo Worm en Solana. El programa permite comprar YES o NO con una cotización cofirmada por Pronos, finalizar el mercado y cobrar en MXNP de prueba. La implementación actual está en `worm-tournament` y parte del trabajo original del [PR #24](https://github.com/mezcalpapieth-jpg/pronos/pull/24).
 
-El programa `FRpkfFXXLHqiqX7gXjcUqbbnLFfVYkyjkTFy8ZaGJAAJ` está desplegado y tiene una transacción de despliegue finalizada en Solana Devnet. En el slot finalizado `529765977`, la configuración, la bóveda y el mercado SOL $50 todavía no existían. La cuenta pública del admin previsto tenía 1.3 SOL de Devnet. El ensayo requiere acceso autorizado a los firmantes previstos.
-
-El ensayo del torneo usa el contrato de **SOL $50** del evento de diciembre. El mercado real sigue abierto. El ensayo usa un libro sintético, un ganador simulado revisado y MXNP de prueba. Se verificó el flujo de compra y cobro en LiteSVM con el binario desplegado. La prueba pública del flujo completo en Devnet queda pendiente.
+El ciclo 1051 de **SOL $50** finalizó en Solana Devnet con dos compras, liquidación y dos cobros ejecutados mediante el CLI del operador. El ensayo usa un libro sintético, un ganador simulado y MXNP de prueba. El siguiente paso es verificar el mismo flujo en el Preview con dos compradores autenticados y sus carteras Solana de Turnkey. [Recibos públicos del ciclo 1051](rehearsal/runs/devnet-sol50-cycle1051-2026-12-05.json)
 
 ## Qué se construyó en el PR #24
 
@@ -63,8 +61,8 @@ El escenario de tenis se conserva para el ensayo histórico. El mapeo de resulta
 
 ## Ensayo del torneo en el navegador
 
-1. Cargar los firmantes previstos desde el directorio privado del operador y revisar el ganador simulado de SOL $50.
-2. Ejecutar `setup` y conectar el Preview al mismo programa, mint, mercado, autoridades y registro revisado.
+1. Verificar el acceso de ambos compradores al Preview y reunir sus dos direcciones públicas de Turnkey antes de iniciar el corte.
+2. Desde el directorio privado del operador, preparar el ciclo 1052, fondear a ambos compradores con tokens de prueba y redeplegar el Preview con el manifiesto del ciclo.
 3. Comprar 100 YES con la billetera A y 100 NO con la billetera B desde el navegador. Importar las dos firmas finalizadas y ejecutar `finalize` después del corte.
 4. Cobrar desde ambas billeteras, importar las firmas y generar el JSON público con `browser-proof`.
 

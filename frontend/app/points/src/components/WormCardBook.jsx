@@ -4,10 +4,12 @@ import { useWormCardBook } from '../lib/useWormCardBook.js';
 import { wormOutcomeOptions, wormOutcomePath, wormTeamMatch, wormTeamScope } from '../lib/wormOutcomePreview.js';
 import { findWormTeamProfile } from '../lib/wormSoccerMatch.js';
 import { WormTeamCrestLink, useWormTeamDirectory } from './WormSoccerRows.jsx';
+import { wormLastTradeReference } from '../lib/wormMarketDisplay.js';
 import WormCardQuote from './WormCardQuote.jsx';
+import WormMarketVolume from './WormMarketVolume.jsx';
 import './WormCardBook.css';
 
-export default function WormCardBook({ marketId, cardRef, lang, label, market, returnState, linkOutcomes = false, live = true }) {
+export default function WormCardBook({ marketId, cardRef, lang, label, market, returnState, linkOutcomes = false, live = true, volume }) {
   const book = useWormCardBook(live ? marketId : null, cardRef);
   const en = lang === 'en';
   const percent = new Intl.NumberFormat(en ? 'en-US' : 'es-MX', { style: 'percent', maximumFractionDigits: 2 });
@@ -28,7 +30,8 @@ export default function WormCardBook({ marketId, cardRef, lang, label, market, r
         aria-label={en ? 'Market outcomes' : 'Resultados del mercado'}>
         {rows.map((row, index) => {
           const team = teams[index];
-          const price = <WormCardQuote book={book} outcome={row.side} lang={lang} format={percent.format} />;
+          const price = <WormCardQuote book={book} outcome={row.side} lang={lang} format={percent.format}
+            lastTrade={wormLastTradeReference(market, row.side)} />;
           const className = yesNo ? `points-card-odds points-ui-number worm-book-preview-binary is-${row.side}`
             : 'points-card-outcome worm-book-preview-row';
           const contents = yesNo ? <><span>{row.label}</span>{price}</> : <>
@@ -47,6 +50,7 @@ export default function WormCardBook({ marketId, cardRef, lang, label, market, r
           );
         })}
       </ul>
+      <WormMarketVolume marketId={marketId} cardRef={cardRef} row={volume} lang={lang} />
     </div>
   );
 }

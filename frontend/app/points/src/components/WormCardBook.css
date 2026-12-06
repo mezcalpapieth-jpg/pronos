@@ -62,3 +62,25 @@
   color: var(--text-secondary);
   font: 500 10px/1.1 var(--font-body);
 }
+
+.worm-market-volume {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  color: var(--text-secondary);
+  font: 500 11px/1.35 var(--font-body);
+}
+
+.worm-market-volume strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.worm-event-volume {
+  margin-top: 6px;
+}
+
+.worm-event-volume .worm-market-volume {
+  font-size: 13px;
+}

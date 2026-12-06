@@ -199,10 +199,17 @@ const delegationClient = createDelegationClient({
 export const authorizeDelegation = () => delegationClient.authorize();
 export const revokeDelegation = () => delegationClient.revoke();
 
+function pointsSolanaOwnerClient(suborgId) {
+  return getIdbClient().then(client => delegationOwnerClient({
+    browser: getBrowser(), client, organizationId: suborgId,
+  }));
+}
+
+export const pointsSolanaWalletEnabled = import.meta.env?.VITE_WORM_PREVIEW_ENABLED === 'true'
+  && import.meta.env.VITE_WORM_SOLANA_WALLET_ENABLED === 'true';
+
 async function pointsSolanaWallet({ suborgId, ethereumAddress }, enable = false) {
-  const client = await delegationOwnerClient({
-    browser: getBrowser(), client: await getIdbClient(), organizationId: suborgId,
-  });
+  const client = await pointsSolanaOwnerClient(suborgId);
   const lookup = () => getPointsSolanaAccount({ client, organizationId: suborgId, ethereumAddress, enable });
   if (enable && globalThis.navigator?.locks) {
     return globalThis.navigator.locks.request(`pronos-solana-wallet:${suborgId}`, lookup);
@@ -215,11 +222,15 @@ export function findPointsSolanaWallet(user) {
 }
 
 export function enablePointsSolanaWallet(user) {
-  if (import.meta.env.VITE_WORM_PREVIEW_ENABLED !== 'true'
-    || import.meta.env.VITE_WORM_SOLANA_WALLET_ENABLED !== 'true') {
-    throw new Error('worm_solana_wallet_disabled');
-  }
+  if (!pointsSolanaWalletEnabled) throw new Error('worm_solana_wallet_disabled');
   return pointsSolanaWallet(user, true);
+}
+
+export async function signPointsSolanaTransaction({ suborgId, ethereumAddress }, address, transaction) {
+  if (!pointsSolanaWalletEnabled) throw new Error('worm_solana_wallet_disabled');
+  const { signPointsSolanaWalletTransaction } = await import('./pointsSolanaSigner.js');
+  const client = await pointsSolanaOwnerClient(suborgId);
+  return signPointsSolanaWalletTransaction({ client, organizationId: suborgId, ethereumAddress, address, transaction });
 }
 
 export async function signPointsWalletTypedData({ address, suborgId, payload }) {

@@ -10,11 +10,13 @@ import { wormClient } from '../lib/useWormCatalog.js';
 import { useWormQuoteView } from '../lib/useWormQuoteView.js';
 import { wormDisplayedQuote, wormQuoteCache } from '../lib/wormQuoteCache.js';
 import { localizeWormMarket, toWormPronosCard, WORM_CATEGORIES } from '../lib/wormDiscovery.js';
+import { wormLastTradeReference } from '../lib/wormMarketDisplay.js';
 import { Card, Tabs } from '../ui/index.jsx';
 import '@app/pages/WormPreviewPage.css';
 import './PointsExternalMarkets.css';
 import { WormMarketTeams } from '../components/WormSoccerRows.jsx';
 import WormFeeEstimate from '../components/WormFeeEstimate.jsx';
+import WormMarketVolume from '../components/WormMarketVolume.jsx';
 import './PointsWormMarket.css';
 
 const WormSolanaPilot = lazy(() => import('../components/WormSolanaPilot.jsx'));
@@ -283,7 +285,7 @@ function OrderBook({ id, market, lang, initialOutcome }) {
   );
 }
 
-function WormMarketDetail({ id, lang }) {
+function WormMarketDetail({ id, lang, onOpenLogin }) {
   const en = lang === 'en';
   const location = useLocation();
   const [params] = useSearchParams();
@@ -315,6 +317,8 @@ function WormMarketDetail({ id, lang }) {
   const backToEvent = back === parent;
   const geo = card?.geoLocations[0];
   const localized = market && localizeWormMarket(market, lang);
+  const lastYes = wormLastTradeReference(card, 'yes');
+  const lastNo = wormLastTradeReference(card, 'no');
   return (
     <main className="external-markets external-market-detail worm-catalog-detail">
       <Link className="external-market-back" to={back} state={location.state?.returnState}>
@@ -335,13 +339,14 @@ function WormMarketDetail({ id, lang }) {
           {['deportes', 'esports'].includes(card.category) && (
             <WormMarketTeams market={market} eventId={parent ? card.eventId : undefined} lang={lang} />
           )}
+          <div className="worm-event-volume"><WormMarketVolume marketId={id} lang={lang} /></div>
           {parent && !backToEvent && <Link className="external-market-back worm-detail-parent" to={parent}>
             {en ? 'View all event markets' : 'Ver mercados del evento'} →
           </Link>}
         </header>
       )}
       {market?.solanaDemo?.marketId === id && (
-        <Suspense fallback={null}><WormSolanaPilot marketId={id} lang={lang} /></Suspense>
+        <Suspense fallback={null}><WormSolanaPilot marketId={id} lang={lang} onOpenLogin={onOpenLogin} /></Suspense>
       )}
       {!error && (
         <div className="external-detail-grid worm-catalog-readouts">
@@ -354,9 +359,10 @@ function WormMarketDetail({ id, lang }) {
                   <h2 id="worm-facts-heading">{en ? 'Market details' : 'Datos del mercado'}</h2>
                   <dl>
                     <WormMarketSchedule market={market} lang={lang} />
-                    {card.lastTradePrice != null && (
-                      <div><dt>{en ? 'Last trade price' : 'Último precio negociado'}</dt>
-                        <dd>{odds(card.lastTradePrice, lang)}</dd></div>
+                    {lastYes && lastNo && (
+                      <div><dt>{en ? 'Last-trade reference' : 'Referencia de la última operación'}</dt>
+                        <dd>{outcomeLabel(localized, 'yes', lang)} {odds(lastYes.price, lang)} ·{' '}
+                          {outcomeLabel(localized, 'no', lang)} {odds(lastNo.price, lang)} ({en ? 'implied' : 'implícito'})</dd></div>
                     )}
                     {market.provider && <div><dt>{en ? 'Default venue' : 'Plataforma predeterminada'}</dt>
                       <dd>{market.provider}</dd></div>}
@@ -377,11 +383,11 @@ function WormMarketDetail({ id, lang }) {
   );
 }
 
-export default function PointsWormMarket() {
+export default function PointsWormMarket({ onOpenLogin }) {
   const { id } = useParams();
   const lang = useLang();
   const [params] = useSearchParams();
-  if (id) return <WormMarketDetail key={id} id={id} lang={lang} />;
+  if (id) return <WormMarketDetail key={id} id={id} lang={lang} onOpenLogin={onOpenLogin} />;
   const map = params.get('view') === 'map';
   const category = WORM_CATEGORIES.find(entry => entry.providerCategory === params.get('category'))?.category;
   const path = map || !category || category === 'other' ? '/' : '/c/' + category;

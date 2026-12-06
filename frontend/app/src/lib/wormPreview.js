@@ -1,4 +1,4 @@
-import { WORM_CARD_BOOK_BATCH_SIZE } from '../../../shared/worm-card-books.js';
+import { WORM_CARD_BOOK_BATCH_SIZE, WORM_MARKET_VOLUME_BATCH_SIZE } from '../../../shared/worm-card-books.js';
 import { validWormGeoFilter } from '../../../shared/worm-geography.js';
 import { WORM_HISTORY_RANGES } from '../../../shared/worm-history.js';
 import { validWormTopicCutoff, wormTopicFilter } from '../../../shared/worm-topic-filters.js';
@@ -32,7 +32,7 @@ const CATEGORIES = new Set(['politics', 'sports', 'crypto', 'wtf', 'tech', 'fina
 const CATALOG_SORTS = new Set(['trending', 'ending_soon', 'created', 'total_volume']);
 const sportSlug = value => typeof value === 'string' && /^[a-z0-9][a-z0-9._-]{0,63}$/.test(value);
 const validCursor = value => typeof value === 'string' && value.length <= 2000 && /^[\x21-\x7e]+$/.test(value);
-const PUBLIC_READS = ['markets', 'featured', 'market', 'history', 'weather_events', 'weather_event', 'sports_catalog', 'soccer_card', 'sports_events', 'sports_event', 'event', 'ranked_event', 'event_volumes', 'snapshot', 'stream', 'card_books'];
+const PUBLIC_READS = ['markets', 'featured', 'market', 'history', 'weather_events', 'weather_event', 'sports_catalog', 'soccer_card', 'sports_events', 'sports_event', 'event', 'ranked_event', 'event_volumes', 'market_volumes', 'snapshot', 'stream', 'card_books'];
 const validSnapshot = (result, id) => result?.source === 'worm' && result.readOnly === true
   && result.marketId === id && result.quoteOutcome === 'yes' && Number.isFinite(Date.parse(result.observedAt))
   && result.price && result.liquidity && result.movement && Array.isArray(result.sparkline);
@@ -248,6 +248,20 @@ export function createWormPreviewClient({ fetchImpl = globalThis.fetch, timeoutM
         throw new Error('El volumen recibido no corresponde al evento seleccionado.');
       }
       return { markets: result.markets, nextOffset: result.nextOffset ?? null, retryAfterMs: retryDelay(result.retryAfterMs) };
+    },
+    async marketVolumes(ids, { signal } = {}) {
+      if (!Array.isArray(ids) || !ids.length || ids.length > WORM_MARKET_VOLUME_BATCH_SIZE
+        || !ids.every(marketId) || new Set(ids).size !== ids.length) {
+        throw new Error('Selecciona mercados de la lista.');
+      }
+      const result = await request({ view: 'market_volumes', marketIds: [...ids].sort().join(',') }, signal);
+      if (result.source !== 'worm' || result.readOnly !== true || !Array.isArray(result.markets)
+        || result.markets.length !== ids.length || new Set(result.markets.map(row => row?.id)).size !== ids.length
+        || !result.markets.every(row => ids.includes(row?.id) && typeof row.stale === 'boolean'
+          && (row.totalVolume === null || (Number.isFinite(row.totalVolume) && row.totalVolume >= 0)))) {
+        throw new Error('El volumen recibido no corresponde a los mercados seleccionados.');
+      }
+      return { markets: result.markets, retryAfterMs: retryDelay(result.retryAfterMs) };
     },
     async market(id, { signal, lang = 'en' } = {}) {
       if (!marketId(id)) throw new Error('Selecciona un mercado de la lista.');

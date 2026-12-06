@@ -4,6 +4,7 @@ import { useLang } from '@app/lib/i18n.js';
 import { validWormEventId, wormMarketPath } from '@app/lib/wormRoutes.js';
 import WormEventContract from '../components/WormEventContract.jsx';
 import WormEventSort, { useWormEventSort } from '../components/WormEventSort.jsx';
+import { WormEventVolume } from '../components/WormMarketVolume.jsx';
 import WormSoccerRows, { WormMarketTeams } from '../components/WormSoccerRows.jsx';
 import { wormClient } from '../lib/useWormCatalog.js';
 import { useWormChildMarketQuotes } from '../lib/useWormChildMarketQuotes.js';
@@ -70,14 +71,15 @@ function WormEventDetail({ eventId }) {
   const matchWinner = sports && primaryRows.length === 0 ? wormPrimaryTeamMarket(markets, event?.title) : null;
   const primaryMarket = order === 'in-order' && matchWinner === markets[0] ? matchWinner : null;
   const { quotes, now } = useWormChildMarketQuotes(sortable, order === 'contested' && sortable.length > 1);
-  const volumeDetail = useWormEventVolumes(eventId, order === 'volume' && sortable.length > 1);
+  const volumeDetail = useWormEventVolumes(eventId, markets.length > 0);
   const otherMarkets = orderWormChildMarkets(sortable, order, { quotes, volumes: volumeDetail?.volumes, now })
     .filter(market => market !== primaryMarket);
   const canExpand = (primaryRows.length > 0 || primaryMarket) && otherMarkets.length > 0;
 
   const renderContract = market => (
     <WormEventContract key={market.id} market={{ ...market, sport: market.sport ?? event.sport, league: market.league ?? event.league,
-      eventLogo: market.eventLogo ?? event.logo }} lang={lang} returnState={returnState} />
+      eventLogo: market.eventLogo ?? event.logo }} lang={lang} returnState={returnState}
+      volume={volumeDetail?.rows?.get(market.id) ?? null} />
   );
 
   return (
@@ -96,6 +98,7 @@ function WormEventDetail({ eventId }) {
             {kickoff && <> · {kickoffLabel} · <time dateTime={kickoff}>{formatWormEventDate(kickoff, lang)}</time> CDMX</>}
           </p>
         )}
+        <WormEventVolume markets={markets} volumes={volumeDetail?.rows} lang={lang} />
         {sports && primaryRows.length === 0 && <WormMarketTeams market={event} lang={lang} />}
       </header>
       {demo && (
@@ -122,7 +125,7 @@ function WormEventDetail({ eventId }) {
       {event?.markets.length > 0 && (
         <>
           {primaryRows.length > 0 && <WormSoccerRows rows={primaryRows} lang={lang} league={event.league}
-            eventLogo={event.logo} returnState={returnState} />}
+            eventLogo={event.logo} returnState={returnState} volumes={volumeDetail?.rows ?? null} />}
           {primaryMarket && <ul className="worm-event-contracts" aria-label={en ? 'Match winner' : 'Ganador del partido'}>
             {renderContract(primaryMarket)}
           </ul>}

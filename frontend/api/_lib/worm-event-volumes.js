@@ -24,7 +24,7 @@ async function readVolume(id, { fetchImpl, now }) {
   return { id, totalVolume: Number(volume), observedAt: new Date(now()).toISOString(), stale: false };
 }
 
-export function createWormEventVolumes({ event, fetchImpl, now, readShared }) {
+export function createWormMarketVolumes({ fetchImpl, now, readShared }) {
   async function load(id) {
     const refresh = async previous => {
       try {
@@ -42,6 +42,19 @@ export function createWormEventVolumes({ event, fetchImpl, now, readShared }) {
     }
   }
 
+  return async ids => {
+    const results = [];
+    for (let index = 0; index < ids.length; index += CONCURRENCY) {
+      results.push(...await Promise.all(ids.slice(index, index + CONCURRENCY).map(load)));
+    }
+    const markets = results.map(({ data, stale }) => stale && data.totalVolume != null ? { ...data, stale: true } : data);
+    const retryAfterMs = Math.max(0, ...results.map(result => result.retryAfterMs ?? (result.stale ? RETRY_MS : 0)));
+    return { source: 'worm', readOnly: true, markets, ...(retryAfterMs > 0 ? { retryAfterMs } : {}) };
+  };
+}
+
+export function createWormEventVolumes({ event, fetchImpl, now, readShared }) {
+  const marketVolumes = createWormMarketVolumes({ fetchImpl, now, readShared });
   return async (eventId, offset) => {
     // Verify membership through Worm's event before reserving any stats reads.
     const parent = await event(eventId);
@@ -50,18 +63,13 @@ export function createWormEventVolumes({ event, fetchImpl, now, readShared }) {
     const ids = parent.markets.slice(offset, offset + WORM_EVENT_VOLUME_BATCH_SIZE).map(market => market.id);
     if (ids.some(id => typeof id !== 'string' || !MARKET_ID.test(id))) throw checkoutError('worm_invalid_data');
 
-    const results = [];
-    for (let index = 0; index < ids.length; index += CONCURRENCY) {
-      results.push(...await Promise.all(ids.slice(index, index + CONCURRENCY).map(load)));
-    }
-    const markets = results.map(({ data, stale }) => stale && data.totalVolume != null ? { ...data, stale: true } : data);
-    const retryAfterMs = Math.max(0, ...results.map(result => result.retryAfterMs ?? (result.stale ? RETRY_MS : 0)));
+    const result = await marketVolumes(ids);
+    const { markets } = result;
     const nextOffset = offset + ids.length;
     return {
-      source: 'worm', readOnly: true, eventId, markets,
+      ...result, eventId,
       coverage: { known: markets.filter(market => market.totalVolume != null).length, returned: markets.length, total: parent.markets.length },
       nextOffset: nextOffset < parent.markets.length ? nextOffset : null,
-      ...(retryAfterMs > 0 ? { retryAfterMs } : {}),
     };
   };
 }
