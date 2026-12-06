@@ -161,14 +161,13 @@ function Review({ review, config, position, now, en, busy, onSign, onCancel }) {
   );
 }
 
-function Participant({ config: publicConfig, en, identity, authLoading, onOpenLogin }) {
+function Participant({ config: publicConfig, en, identity, authLoading, onOpenLogin, side, onSideChange }) {
   const [connection, setConnection] = useState(null);
   const [embeddedAddress, setEmbeddedAddress] = useState(null);
   const [needsActivation, setNeedsActivation] = useState(false);
   const [position, setPosition] = useState(null);
   const [operation, setOperation] = useState(null);
   const [review, setReview] = useState(null);
-  const [side, setSide] = useState('yes');
   const [shares, setShares] = useState(publicConfig.ticketShares[0]);
   const [now, setNow] = useState(clockSeconds);
   const [busy, setBusy] = useState(false);
@@ -479,7 +478,7 @@ function Participant({ config: publicConfig, en, identity, authLoading, onOpenLo
           onSign={signAndSubmit} onCancel={cancelReview} />
         {position && (!operation || isTerminal(operation.state)) && <>
           {buyOpen && position.tokenBalance > 0n && <div className="worm-pilot-actions">
-            <Tabs label={label(en, 'Outcome', 'Resultado')} value={side} onChange={setSide}
+            <Tabs label={label(en, 'Outcome', 'Resultado')} value={side} onChange={onSideChange}
               options={[{ value: 'yes', label: label(en, 'Yes', 'Sí') }, { value: 'no', label: 'No' }]} />
             <Tabs label={label(en, 'Test shares', 'Participaciones de prueba')} value={shares} onChange={setShares}
               options={config.ticketShares.map(value => ({ value, label: value }))} />
@@ -499,7 +498,7 @@ function Participant({ config: publicConfig, en, identity, authLoading, onOpenLo
   );
 }
 
-export default function WormSolanaPilot({ marketId, lang, onOpenLogin }) {
+export default function WormSolanaPilot({ marketId, lang, onOpenLogin, side, onSideChange }) {
   const en = lang === 'en';
   const [config, setConfig] = useState(null);
   const { authenticated, loading, user } = usePointsAuth();
@@ -516,13 +515,14 @@ export default function WormSolanaPilot({ marketId, lang, onOpenLogin }) {
     return () => controller.abort();
   }, []);
   return (
-    <section className="external-panel worm-solana-demo" data-worm-solana-demo={marketId} aria-labelledby="worm-market-demo">
+    <section className="worm-solana-demo" data-worm-solana-demo={marketId} aria-labelledby="worm-market-demo">
       <h2 id="worm-market-demo">Solana Devnet demo</h2>
       <p>{label(en, 'SOL dips to $50 by December 31. This demo uses test MXNP and a simulated result.',
         'SOL baja a US$50 antes de fin de año. Esta demo usa MXNP de prueba y un resultado simulado.')}</p>
       {config?.marketId === marketId &&
         <Participant key={JSON.stringify([config.market, identity?.suborgId, identity?.ethereumAddress])}
-          config={config} en={en} identity={identity} authLoading={loading} onOpenLogin={onOpenLogin} />}
+          config={config} en={en} identity={identity} authLoading={loading} onOpenLogin={onOpenLogin}
+          side={side} onSideChange={onSideChange} />}
     </section>
   );
 }

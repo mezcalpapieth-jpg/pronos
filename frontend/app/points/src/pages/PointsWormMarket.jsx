@@ -1,6 +1,7 @@
 import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useLang } from '@app/lib/i18n.js';
+import { useIsMobile } from '@app/lib/useIsMobile.js';
 import { WORM_HISTORY_RANGES } from '../../../../shared/worm-history.js';
 import { validWormEventId, wormEventPath } from '@app/lib/wormRoutes.js';
 import MultiSparkline from '@app/components/MultiSparkline.jsx';
@@ -11,11 +12,13 @@ import { useWormQuoteView } from '../lib/useWormQuoteView.js';
 import { wormDisplayedQuote, wormQuoteCache } from '../lib/wormQuoteCache.js';
 import { localizeWormMarket, toWormPronosCard, WORM_CATEGORIES } from '../lib/wormDiscovery.js';
 import { wormLastTradeReference } from '../lib/wormMarketDisplay.js';
+import { wormOutcomeOptions } from '../lib/wormOutcomePreview.js';
 import { Card, Tabs } from '../ui/index.jsx';
 import '@app/pages/WormPreviewPage.css';
 import './PointsExternalMarkets.css';
 import { WormMarketTeams } from '../components/WormSoccerRows.jsx';
 import WormFeeEstimate from '../components/WormFeeEstimate.jsx';
+import MobileMarketBuyBar from '../components/MobileMarketBuyBar.jsx';
 import WormMarketVolume from '../components/WormMarketVolume.jsx';
 import WormResolvedResult from '../components/WormResolvedResult.jsx';
 import './PointsWormMarket.css';
@@ -292,9 +295,13 @@ function WormMarketDetail({ id, lang, onOpenLogin }) {
   const [params] = useSearchParams();
   const selectedOutcome = ['yes', 'no'].includes(params.get('outcome')) ? params.get('outcome') : undefined;
   const previous = location.state?.from;
+  const isMobile = useIsMobile(741);
   const [market, setMarket] = useState(null);
   const [error, setError] = useState('');
+  const [tradeSide, setTradeSide] = useState('buy');
+  const [tradeSelection, setTradeSelection] = useState(null);
   const titleRef = useRef(null);
+  const tradePanelRef = useRef(null);
   useEffect(() => {
     const controller = new AbortController();
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -320,8 +327,32 @@ function WormMarketDetail({ id, lang, onOpenLogin }) {
   const localized = market && localizeWormMarket(market, lang);
   const lastYes = wormLastTradeReference(card, 'yes');
   const lastNo = wormLastTradeReference(card, 'no');
+  const open = card && market.state === 'open';
+  const isDemo = market?.solanaDemo?.marketId === id;
+  const showMobileBuyBar = isMobile && open && !error;
+  const tradeOutcome = tradeSelection && tradeSelection.routeOutcome === selectedOutcome
+    ? tradeSelection.outcome : selectedOutcome ?? 'yes';
+  const quotes = useWormQuoteView(open ? id : null);
+  const tradeOutcomes = open ? wormOutcomeOptions(localized, lang).map(option => ({
+    ...option,
+    buyPrice: quotes?.outcomes[option.side]?.bestAsk,
+    sellPrice: quotes?.outcomes[option.side]?.bestBid,
+  })) : [];
+  const tradeLabel = en ? 'Trade' : 'Operar';
+
+  function chooseTradeOutcome(outcome) {
+    setTradeSelection({ routeOutcome: selectedOutcome, outcome });
+  }
+
+  function openBuyEstimate(outcome) {
+    setTradeSide('buy');
+    chooseTradeOutcome(outcome);
+    tradePanelRef.current?.focus({ preventScroll: true });
+    tradePanelRef.current?.scrollIntoView({ block: 'start' });
+  }
+
   return (
-    <main className="external-markets external-market-detail worm-catalog-detail">
+    <main className={`external-markets external-market-detail worm-catalog-detail${showMobileBuyBar ? ' points-mobile-buy-clearance' : ''}`}>
       <Link className="external-market-back" to={back} state={location.state?.returnState}>
         ← {backToEvent ? (en ? 'Back to event' : 'Volver al evento') : (en ? 'Back to markets' : 'Volver a mercados')}
       </Link>
@@ -349,15 +380,12 @@ function WormMarketDetail({ id, lang, onOpenLogin }) {
           </Link>}
         </header>
       )}
-      {market?.solanaDemo?.marketId === id && (
-        <Suspense fallback={null}><WormSolanaPilot marketId={id} lang={lang} onOpenLogin={onOpenLogin} /></Suspense>
-      )}
       {!error && (
         <div className="external-detail-grid worm-catalog-readouts">
           <div className="external-detail-primary">
             <MarketChart key={id} id={id} market={localized} lang={lang} initialOutcome={selectedOutcome} />
             {card && (
-              <>
+              <div className="worm-market-information">
                 {market.state === 'open' && <SnapshotPanel id={id} market={localized} lang={lang} />}
                 <section className="external-panel worm-market-facts" aria-labelledby="worm-facts-heading">
                   <h2 id="worm-facts-heading">{en ? 'Market details' : 'Datos del mercado'}</h2>
@@ -372,16 +400,38 @@ function WormMarketDetail({ id, lang, onOpenLogin }) {
                       <dd>{market.provider}</dd></div>}
                   </dl>
                 </section>
-                {market.state === 'open' && <WormFeeEstimate key={selectedOutcome} market={localized}
-                  lang={lang} initialOutcome={selectedOutcome} />}
-              </>
+              </div>
             )}
           </div>
-          <aside className="external-detail-secondary">
-            <OrderBook id={id} market={localized} lang={lang} initialOutcome={selectedOutcome} />
-            {card && <MarketRules market={localized} lang={lang} inline />}
+          <aside className="external-detail-secondary worm-market-sidebar" aria-label={en ? 'Market actions and rules' : 'Operaciones y reglas del mercado'}>
+            {(open || isDemo) && (
+              <section className="external-panel worm-trade-rail" ref={tradePanelRef} tabIndex={-1} aria-label={tradeLabel}>
+                {open && <WormFeeEstimate marketId={id} lang={lang}
+                  side={tradeSide} onSideChange={setTradeSide} outcome={tradeOutcome} onOutcomeChange={chooseTradeOutcome}
+                  outcomes={tradeOutcomes} />}
+                {isDemo && (
+                  <Suspense fallback={null}>
+                    <WormSolanaPilot marketId={id} lang={lang} onOpenLogin={onOpenLogin}
+                      side={tradeOutcome} onSideChange={chooseTradeOutcome} />
+                  </Suspense>
+                )}
+              </section>
+            )}
+            <div className="worm-market-information worm-sidebar-information">
+              <OrderBook id={id} market={localized} lang={lang} initialOutcome={selectedOutcome} />
+              {card && <MarketRules market={localized} lang={lang} inline />}
+            </div>
           </aside>
         </div>
+      )}
+      {showMobileBuyBar && (
+        <MobileMarketBuyBar tradePanelRef={tradePanelRef}
+          label={en ? 'Estimate a purchase' : 'Estimar una compra'}
+          outcomes={tradeOutcomes.map(option => ({
+            label: option.label,
+            percent: option.buyPrice == null ? null : Math.round(option.buyPrice * 100),
+            onBuy: () => openBuyEstimate(option.side),
+          }))} />
       )}
     </main>
   );

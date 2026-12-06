@@ -30,7 +30,46 @@
 
 @media (width > 740px) {
   .external-detail-grid.worm-catalog-readouts {
-    grid-template-columns: minmax(0, 1fr) clamp(272px, 25vw, 344px);
+    grid-template-columns: minmax(0, 1fr) clamp(300px, 30vw, 360px);
+  }
+}
+
+.worm-market-information {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+}
+
+.worm-trade-rail {
+  scroll-margin-block-start: 80px;
+}
+
+.worm-trade-rail:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 3px;
+}
+
+.worm-trade-rail .worm-solana-demo {
+  margin-bottom: 0;
+}
+
+.worm-fee-estimate + .worm-solana-demo {
+  margin-top: var(--points-space-4);
+  padding-top: var(--points-space-4);
+  border-top: 1px solid var(--border);
+}
+
+@media (width <= 740px) {
+  .worm-catalog-detail.points-mobile-buy-clearance {
+    padding-block-end: max(40px, var(--points-mobile-buy-clearance));
+  }
+
+  .worm-catalog-readouts > :is(.external-detail-primary, .worm-market-sidebar) {
+    display: contents;
+  }
+
+  .worm-catalog-readouts .worm-trade-rail {
+    grid-row: 2;
   }
 }
 
@@ -182,10 +221,8 @@
 }
 
 .worm-fee-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--points-space-2);
+  display: grid;
+  gap: var(--points-space-3);
   margin-top: var(--points-space-3);
 }
 
@@ -194,8 +231,49 @@
   max-width: 100%;
 }
 
+.worm-fee-controls .points-ui-tabs button {
+  flex: 1 1 auto;
+  min-height: 36px;
+}
+
+.worm-fee-outcomes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--points-space-2);
+}
+
+.worm-fee-outcomes button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+  min-height: 44px;
+  padding: 6px var(--points-space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--points-radius-sm);
+  background: var(--points-control);
+  color: var(--outcome-ink);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  font: 700 var(--text-sm) var(--font-body);
+}
+
+.worm-fee-outcome--yes {
+  --outcome-ink: var(--points-yes-ink);
+}
+
+.worm-fee-outcome--no {
+  --outcome-ink: var(--points-no-ink);
+}
+
+.worm-fee-outcomes button[aria-pressed='true'] {
+  border-color: currentColor;
+  background: color-mix(in srgb, currentColor 12%, var(--points-control));
+}
+
 .worm-fee-breakdown dl {
-  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr));
   column-gap: var(--points-space-4);
 }
 

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useT } from '@app/lib/i18n.js';
 
-export default function MobileMarketBuyBar({ tradePanelRef, outcomes, onChooseOutcome }) {
+export default function MobileMarketBuyBar({ tradePanelRef, outcomes, onChooseOutcome, label }) {
   const t = useT();
   const [panelInView, setPanelInView] = useState(false);
 
@@ -18,7 +18,7 @@ export default function MobileMarketBuyBar({ tradePanelRef, outcomes, onChooseOu
   if (panelInView) return null;
 
   return (
-    <div className="points-mobile-buy-bar" role="group" aria-label={t('points.buy.title')}>
+    <div className="points-mobile-buy-bar" role="group" aria-label={label ?? t('points.buy.title')}>
       {outcomes ? outcomes.map(({ label, percent, onBuy }, index) => (
         <button
           className={`points-mobile-buy-bar__outcome points-mobile-buy-bar__outcome--${index === 0 ? 'yes' : 'no'}`}
@@ -27,7 +27,7 @@ export default function MobileMarketBuyBar({ tradePanelRef, outcomes, onChooseOu
           onClick={onBuy}
         >
           <span>{label}</span>
-          <strong>{percent}%</strong>
+          {percent != null && <strong>{percent}%</strong>}
         </button>
       )) : (
         <button className="points-mobile-buy-bar__choose" type="button" onClick={onChooseOutcome}>

@@ -4,7 +4,6 @@ import { wormTradeEstimate } from '@app/lib/wormTradeEstimate.js';
 import { odds } from '@app/components/WormMarketReadout.jsx';
 import WormTradeEstimateRows, { WormTradeAmount, WormTradeCurrencyNote } from '@app/components/WormTradeEstimateRows.jsx';
 import { wormClient } from '../lib/useWormCatalog.js';
-import { wormOutcomeOptions } from '../lib/wormOutcomePreview.js';
 import { Button, Tabs } from '../ui/index.jsx';
 
 function amount(value) {
@@ -81,16 +80,20 @@ function FeeBreakdown({ quote, lang }) {
   );
 }
 
-export default function WormFeeEstimate({ market, lang, initialOutcome }) {
+export default function WormFeeEstimate({ marketId, lang, side, onSideChange, outcome, onOutcomeChange, outcomes }) {
   const en = lang === 'en';
-  const [side, setSide] = useState('buy');
-  const [outcome, setOutcome] = useState(initialOutcome ?? 'yes');
   const [mxnAmount, setMxnAmount] = useState(WORM_TICKETS_MXN[0]);
   const [result, setResult] = useState(null);
   const request = useRef(null);
-  useEffect(() => () => request.current?.abort(), []);
+  const active = result?.side === side && result.outcome === outcome ? result : null;
+  const selling = side === 'sell';
+  useEffect(() => {
+    setResult(null);
+    return () => request.current?.abort();
+  }, [side, outcome]);
 
-  function changeSelection(setValue, value) {
+  function changeSelection(setValue, current, value) {
+    if (value === current) return;
     request.current?.abort();
     setResult(null);
     setValue(value);
@@ -101,39 +104,51 @@ export default function WormFeeEstimate({ market, lang, initialOutcome }) {
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
-    setResult({ pending: true });
+    const selection = { side, outcome };
+    setResult({ ...selection, pending: true });
     try {
-      const quote = await wormClient.trade({ marketId: market.id, side, outcome, mxnAmount }, { signal: controller.signal });
-      if (!controller.signal.aborted) setResult({ quote });
+      const quote = await wormClient.trade({ marketId, side, outcome, mxnAmount }, { signal: controller.signal });
+      if (!controller.signal.aborted) setResult({ ...selection, quote });
     } catch {
-      if (!controller.signal.aborted) setResult({ failed: true });
+      if (!controller.signal.aborted) setResult({ ...selection, failed: true });
     }
   }
 
   const amounts = new Intl.NumberFormat(en ? 'en-US' : 'es-MX');
-  const outcomes = wormOutcomeOptions(market, lang).map(({ side, label }) => ({ value: side, label }));
   const sides = [{ value: 'buy', label: en ? 'Buy' : 'Compra' }, { value: 'sell', label: en ? 'Sell' : 'Venta' }];
 
   return (
-    <section className="external-panel worm-market-facts worm-fee-estimate" aria-labelledby="worm-fee-heading">
+    <section className="worm-market-facts worm-fee-estimate" aria-labelledby="worm-fee-heading">
       <h2 id="worm-fee-heading">{en ? 'Trade estimate' : 'Estimación de operación'}</h2>
+      <form className="worm-fee-controls" onSubmit={estimate} aria-busy={Boolean(active?.pending)}>
+        <Tabs label={en ? 'Trade type' : 'Tipo de operación'} options={sides} value={side}
+          onChange={value => changeSelection(onSideChange, side, value)} />
+        <div className="worm-fee-outcomes" role="group" aria-label={en ? 'Outcome to estimate' : 'Resultado para estimar'}>
+          {outcomes.map(option => {
+            const price = selling ? option.sellPrice : option.buyPrice;
+            return (
+              <button key={option.side} type="button" className={`worm-fee-outcome--${option.side}`}
+                aria-pressed={option.side === outcome}
+                onClick={() => changeSelection(onOutcomeChange, outcome, option.side)}>
+                <span>{option.label}</span>
+                {price != null && <strong>{odds(price, lang)}</strong>}
+              </button>
+            );
+          })}
+        </div>
+        <Tabs label={en ? 'MXNB reference amount' : 'Monto de referencia en MXNB'} value={mxnAmount}
+          options={WORM_TICKETS_MXN.map(value => ({ value, label: amounts.format(value) + ' MXNB' }))}
+          onChange={value => changeSelection(setMxnAmount, mxnAmount, value)} />
+        <Button type="submit" variant="primary" disabled={active?.pending}>
+          {active?.pending ? (en ? 'Calculating…' : 'Calculando…')
+            : selling ? (en ? 'Estimate sell' : 'Estimar venta') : (en ? 'Estimate buy' : 'Estimar compra')}
+        </Button>
+      </form>
       <p className="external-panel-note">
         {en ? '1× simulation. No order is placed.' : 'Simulación a 1×. No se envía ninguna orden.'}
       </p>
-      <form className="worm-fee-controls" onSubmit={estimate} aria-busy={Boolean(result?.pending)}>
-        <Tabs label={en ? 'Trade type' : 'Tipo de operación'} options={sides} value={side}
-          onChange={value => changeSelection(setSide, value)} />
-        <Tabs label={en ? 'Outcome to estimate' : 'Resultado para estimar'} options={outcomes} value={outcome}
-          onChange={value => changeSelection(setOutcome, value)} />
-        <Tabs label={en ? 'MXNB reference amount' : 'Monto de referencia en MXNB'} value={mxnAmount}
-          options={WORM_TICKETS_MXN.map(value => ({ value, label: amounts.format(value) + ' MXNB' }))}
-          onChange={value => changeSelection(setMxnAmount, value)} />
-        <Button type="submit" disabled={result?.pending}>
-          {result?.pending ? (en ? 'Calculating…' : 'Calculando…') : (en ? 'Calculate' : 'Calcular')}
-        </Button>
-      </form>
-      {result?.failed && <p role="alert">{en ? 'Trade estimate is temporarily unavailable.' : 'La estimación de operación no está disponible por ahora.'}</p>}
-      {result?.quote && <FeeBreakdown quote={result.quote} lang={lang} />}
+      {active?.failed && <p role="alert">{en ? 'Trade estimate is temporarily unavailable.' : 'La estimación de operación no está disponible por ahora.'}</p>}
+      {active?.quote && <FeeBreakdown quote={active.quote} lang={lang} />}
     </section>
   );
 }
