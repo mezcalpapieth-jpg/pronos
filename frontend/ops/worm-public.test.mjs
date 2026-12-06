@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getWormBook, getWormEvent, getWormHistory, getWormMarket, getWormMarkets, getWormSoccerCard,
+import { getWormBook, getWormEvent, getWormHistory, getWormMarket, getWormMarkets, getWormResolvedMarkets, getWormSoccerCard,
   getWormSportsEvents, getWormTradeEstimate, getWormWeatherEvents } from '../api/_lib/worm-public.js';
 
 const ID = '11111111111111111111111111111111';
@@ -126,6 +126,31 @@ test('bounded catalog requests only open market summaries', async () => {
   assert.equal(result.hasMore, true);
   assert.equal(result.readOnly, true);
   await assert.rejects(getWormMarkets({ fetchImpl, limit: 101 }), { code: 'invalid_query' });
+});
+
+test('resolved catalog uses exact provider state and retains unsettled outcome evidence', async () => {
+  const settlement = { state: 'settled', outcome: null, price: null };
+  const cursor = 'archive+/=?';
+  const upstream = fake({ listing: [
+    market({ state: 'resolved', resolution_date: CATALOG_NOW / 1000 + 500,
+      venues: [{ venue: 'polymarket', market_key: '0xabc', settlement }] }),
+    market({ condition_id: OTHER, state: 'canceled' }),
+    market({ condition_id: TOTTENHAM, state: 'open', resolution_date: CATALOG_NOW / 1000 - 500 }),
+  ] });
+  const result = await getWormResolvedMarkets({ ...upstream, category: 'sports', sport: 'soccer',
+    league: 'mex.1', q: 'Example outcome', cursor, limit: 3, sort: 'created' });
+  assert.equal(upstream.calls.length, 1);
+  assert.deepEqual(Object.fromEntries(upstream.calls[0].url.searchParams), {
+    state: 'resolved', mode: 'keyword', result_type: 'market', limit: '3', cursor,
+    category: 'sports', q: 'Example outcome', sort: 'created', sport: 'soccer', league: 'mex.1',
+  });
+  assert.deepEqual(result.markets.map(row => row.id), [ID]);
+  assert.equal(result.markets[0].state, 'resolved');
+  assert.equal(result.markets[0].league, 'mex.1');
+  assert.deepEqual(result.markets[0].venues[0].settlement, settlement);
+  assert.equal(result.readOnly, true);
+  assert.equal(result.nextCursor, 'next-page');
+  assert.equal(result.hasMore, true);
 });
 
 test('catalog passes opaque cursors unchanged, supports weather and hundred-row pages, and stops only at null cursor', async () => {

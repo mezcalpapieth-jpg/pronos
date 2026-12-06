@@ -37,6 +37,7 @@ import { useCardLiveScore } from '../lib/useCardLiveScore.js';
 import { wormCardDateLabel } from '../lib/wormCardDate.js';
 import WormCardBook from './WormCardBook.jsx';
 import WormMarketArtwork from './WormMarketArtwork.jsx';
+import WormResolvedResult from './WormResolvedResult.jsx';
 
 const STAKE_PREVIEW = 100; // MXNP reference stake for the card payout preview
 
@@ -492,7 +493,10 @@ export default function PointsMarketCard({ market, userPosition, returnState, wo
         </div>
       )}
 
-      {isWorm && (
+      {isWorm && isResolved && (
+        <WormResolvedResult market={market} lang={lang} className="points-card-subtitle" />
+      )}
+      {isWorm && !isResolved && (
         <WormCardBook marketId={market.id} cardRef={cardRef} lang={lang} market={market} live={market.status === 'active'}
           returnState={wormState} volume={wormVolume} linkOutcomes />
       )}

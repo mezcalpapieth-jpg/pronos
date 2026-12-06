@@ -2,7 +2,7 @@ import { applyCors } from './_lib/cors.js';
 import { checkoutData } from './_lib/mxn-checkout-data.js';
 import { checkoutError, FEE_CAP_BPS, FX_TTL_MS, TICKETS_MXN, units } from './_lib/mxn-checkout-quote.js';
 import {
-  getWormBook, getWormEvent, getWormHistory, getWormMarket, getWormMarkets, getWormSoccerCard, getWormSportsEvent, getWormSportsEvents, getWormTradeEstimate, getWormWeatherEvent,
+  getWormBook, getWormEvent, getWormHistory, getWormMarket, getWormMarkets, getWormResolvedMarkets, getWormSoccerCard, getWormSportsEvent, getWormSportsEvents, getWormTradeEstimate, getWormWeatherEvent,
   getWormWeatherEvents, wormCatalogParameters,
 } from './_lib/worm-public.js';
 import { getWormFundingOptions } from './_lib/worm-funding.js';
@@ -28,6 +28,7 @@ const POLICY = Object.freeze({
 });
 const KEYS = {
   markets: ['view'],
+  resolved_markets: ['view'],
   featured: ['view'],
   market: ['view', 'marketId'],
   event: ['view', 'eventId'],
@@ -50,10 +51,11 @@ const KEYS = {
 };
 const MARKET_ID = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const AMOUNTS = TICKETS_MXN.map(String);
-const MARKET_LIST_VIEWS = ['markets', 'featured', 'event', 'ranked_event', 'weather_events', 'weather_event', 'sports_events', 'sports_event'];
+const MARKET_LIST_VIEWS = ['markets', 'resolved_markets', 'featured', 'event', 'ranked_event', 'weather_events', 'weather_event', 'sports_events', 'sports_event'];
 const CATALOG_CACHE_SECONDS = Object.fromEntries([
   ...[...MARKET_LIST_VIEWS, 'market'].map(view => [view, 30]),
   ['ranked_event', 180],
+  ['resolved_markets', 120],
   ['history', 120],
   ['sports_catalog', 300],
   ['soccer_card', 30],
@@ -91,6 +93,11 @@ function readQuery(req) {
     && Object.hasOwn(query, 'lang')) keys.push('lang');
   if (query.view === 'markets') {
     for (const key of ['limit', 'cursor', 'category', 'q', 'sort', 'sport', 'league', 'tag', 'group', 'geo', 'resolutionAfter']) {
+      if (Object.hasOwn(query, key)) keys.push(key);
+    }
+  }
+  if (query.view === 'resolved_markets') {
+    for (const key of ['limit', 'cursor', 'category', 'q', 'sort', 'sport', 'league', 'geo']) {
       if (Object.hasOwn(query, key)) keys.push(key);
     }
   }
@@ -135,7 +142,7 @@ function readQuery(req) {
       || new Set(marketIds).size !== marketIds.length) throw checkoutError('invalid_query');
     return { ...query, marketIds };
   }
-  if (query.view === 'markets') {
+  if (query.view === 'markets' || query.view === 'resolved_markets') {
     if (query.limit != null && !/^(?:[1-9]\d?|100)$/.test(query.limit)) throw checkoutError('invalid_query');
     return { ...query, ...wormCatalogParameters({
       ...(query.limit != null ? { limit: Number(query.limit) } : {}), cursor: query.cursor ?? null,
@@ -198,6 +205,7 @@ export function createWormPreviewHandler({
   fx = checkoutData({ fetchImpl, now }).fx,
   localizeMarkets = createWormTranslator({ env, fetchImpl, now }),
   markets = getWormMarkets,
+  resolvedMarkets = getWormResolvedMarkets,
   market = getWormMarket,
   event = getWormEvent,
   weatherEvents = getWormWeatherEvents,
@@ -250,6 +258,8 @@ export function createWormPreviewHandler({
         return markets({ fetchImpl: pagesFetch, now, limit, cursor, category, q, sort, sport, league,
           ...(tag ? { tag } : {}), ...(group ? { group } : {}), ...(geo ? { geo } : {}),
           ...(resolutionAfter != null ? { resolutionAfter } : {}) });
+      case 'resolved_markets':
+        return resolvedMarkets({ fetchImpl: pagesFetch, now, limit, cursor, category, q, sort, sport, league, geo });
       case 'featured':
         return getWormFeaturedFeed({ env, featuredPins, market, event, fetchImpl: pagesFetch, readShared, now });
       case 'event':

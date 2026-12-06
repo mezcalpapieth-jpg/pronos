@@ -306,6 +306,14 @@ export function localizeWormMarket(market, lang) {
   };
 }
 
+function verifiedWormResult(market) {
+  if (market.state !== 'resolved' || !market.provider || !Array.isArray(market.venues)) return null;
+  const matches = market.venues.filter(venue => venue?.venue === market.provider);
+  if (matches.length !== 1) return null;
+  const { state, outcome } = matches[0].settlement ?? {};
+  return state === 'settled' && ['yes', 'no', 'half', 'void'].includes(outcome) ? outcome : null;
+}
+
 export function toWormPronosCard(market = {}, { lang = 'es' } = {}) {
   if (!object(market)) return null;
   const id = text(market.id ?? market.condition_id, 128);
@@ -345,7 +353,8 @@ export function toWormPronosCard(market = {}, { lang = 'es' } = {}) {
     createdAt: text(market.createdAt, 64) || null,
     startAt: text(market.startAt, 64) || null, startAtSource: text(market.startAtSource, 64) || null,
     endTime: endAt, endAt,
-    status: market.state === 'open' ? 'active' : null,
+    status: market.state === 'open' ? 'active' : market.state === 'resolved' ? 'resolved' : null,
+    resolvedOutcome: verifiedWormResult(market),
     outcomes, outcomeOptions: localized.outcomes,
     yesOutcome: outcomes[localized.outcomes.findIndex(outcome => outcome.is_yes)] ?? null,
     geoLocations: location ? [location] : [], geoStatus: geography.status, geoReason: geography.reason,

@@ -17,6 +17,7 @@ import './PointsExternalMarkets.css';
 import { WormMarketTeams } from '../components/WormSoccerRows.jsx';
 import WormFeeEstimate from '../components/WormFeeEstimate.jsx';
 import WormMarketVolume from '../components/WormMarketVolume.jsx';
+import WormResolvedResult from '../components/WormResolvedResult.jsx';
 import './PointsWormMarket.css';
 
 const WormSolanaPilot = lazy(() => import('../components/WormSolanaPilot.jsx'));
@@ -338,6 +339,9 @@ function WormMarketDetail({ id, lang, onOpenLogin }) {
           </p>
           {['deportes', 'esports'].includes(card.category) && (
             <WormMarketTeams market={market} eventId={parent ? card.eventId : undefined} lang={lang} />
+          )}
+          {card.status === 'resolved' && (
+            <WormResolvedResult market={card} lang={lang} className="external-original-title" showStatus />
           )}
           <div className="worm-event-volume"><WormMarketVolume marketId={id} lang={lang} /></div>
           {parent && !backToEvent && <Link className="external-market-back worm-detail-parent" to={parent}>
