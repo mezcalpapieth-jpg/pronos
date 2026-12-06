@@ -28,6 +28,31 @@ const STATION_WEATHER = [
     description: 'The resolution source for this market will be the routine observations for Marcos A. Gelabert Intl Airport (MPMG) published here:\nhttps://aviationweather.gov/api/data/metar?ids=MPMG&format=raw&date=2026-12-04T08:00:00Z&hours=30' },
 ];
 
+test('resolved Worm cards verify explicit outcomes at the primary venue', () => {
+  const market = { id: 'settled-test', title: 'Archived market', state: 'resolved',
+    provider: 'polymarket', lastTradePrice: '1' };
+  const primary = { venue: 'polymarket', settlement: { state: 'settled', outcome: 'no' } };
+  const secondary = { venue: 'drift', settlement: { state: 'settled', outcome: 'yes' } };
+  const verified = toWormPronosCard({ ...market, venues: [primary, secondary] });
+  assert.equal(verified.status, 'resolved');
+  assert.equal(verified.resolvedOutcome, 'no');
+  for (const outcome of ['half', 'void']) {
+    const venue = { ...primary, settlement: { state: 'settled', outcome } };
+    assert.equal(toWormPronosCard({ ...market, venues: [venue] }).resolvedOutcome, outcome);
+  }
+  for (const venues of [
+    [],
+    [secondary],
+    [primary, primary],
+    [{ ...primary, settlement: { state: 'settling', outcome: 'no' } }],
+    [{ ...primary, settlement: { state: 'settled', outcome: null } }],
+  ]) {
+    assert.equal(toWormPronosCard({ ...market, venues }).resolvedOutcome, null);
+  }
+  assert.equal(toWormPronosCard({ ...market, state: 'open', venues: [primary] }).resolvedOutcome, null);
+  assert.equal(toWormPronosCard({ ...market, state: 'canceled', venues: [primary] }).status, null);
+});
+
 test('uses Pronos categories and preserves weather, Other and raw provider category', () => {
   assert.deepEqual(new Set(WORM_CATEGORIES.map(value => value.providerCategory)),
     new Set(['sports', 'crypto', 'politics', 'finance', 'weather', 'tech', 'wtf']));

@@ -268,6 +268,8 @@ export default function PointsCategoryPage() {
   const { authenticated } = usePointsAuth();
   const slug = canonicalCategorySlug(routeSlug);
   const categoryFilter = slug;
+  const isResueltos = RESOLVED_SLUGS.has(slug);
+  const resueltosCat = searchParams.get('cat') || 'all';
   const isNewMarketsShelf = NEW_MARKETS_SHELF_SLUGS.has(slug);
   // Drives layout collapses for the league sidebar + page padding on
   // phones. The sport sub-filter row is already overflow-scrollable
@@ -285,7 +287,8 @@ export default function PointsCategoryPage() {
   const sport = searchParams.get('sport') || 'all';
   const wormPreview = import.meta.env.VITE_WORM_PREVIEW_ENABLED === 'true';
   const isEsports = slug === 'esports';
-  const showWormSoccerLeagues = wormPreview && slug === 'deportes' && sport === 'soccer';
+  const wormCategorySlug = isResueltos ? resueltosCat : slug;
+  const showWormSoccerLeagues = wormPreview && wormCategorySlug === 'deportes' && sport === 'soccer';
   const needsSportsCatalog = wormPreview && (showWormSoccerLeagues || isEsports);
   useEffect(() => {
     if (!needsSportsCatalog) return undefined;
@@ -317,19 +320,15 @@ export default function PointsCategoryPage() {
   const leagueContinent = soccerGroups.find(group => group.leagues.some(tab => tab.key === league))?.key;
   const requestedContinent = searchParams.get('continent');
   const continent = leagueContinent ?? (soccerGroups.some(group => group.key === requestedContinent) ? requestedContinent : 'all');
-  // Category narrower for /c/resueltos: 'all' shows every resolved
-  // market; otherwise scopes to a single category and lets the
-  // existing sport / crypto-type sub-filters work inside it.
-  const resueltosCat = searchParams.get('cat') || 'all';
   // Crypto-type narrower: 'all' shows everything, 'general' hides
   // 5-min rollover markets, '5min' shows only them. Applies on
   // /c/crypto and on /c/resueltos?cat=crypto.
   const cryptoType = searchParams.get('ctype') || 'all';
   const geo = searchParams.get('geo') || 'all';
   const topic = searchParams.get('topic') || 'all';
-  const wormCategory = isEsports ? 'sports' : slug === 'mexico' && topic === 'weather'
-    ? 'weather'
-    : WORM_CATEGORIES.find(category => category.category === slug)?.providerCategory;
+  const wormMexico = wormCategorySlug === 'mexico';
+  const wormCategory = isEsports ? 'sports' : wormMexico && topic === 'weather' ? 'weather'
+    : WORM_CATEGORIES.find(category => category.category === wormCategorySlug)?.providerCategory;
   const scopeWormSport = wormCategory === 'sports' && (isEsports || sport !== 'all');
   const isBoxing = sport === 'combate' && league === 'boxing';
   const wormSportFilter = isEsports ? { sport: 'esports' } : isBoxing ? { sport: 'boxing' }
@@ -341,19 +340,21 @@ export default function PointsCategoryPage() {
     : wormSportFilter?.league;
   const wormSport = wormSportFilter?.sport;
   const supportedWormSport = !scopeWormSport || (wormSport && (!selectedWormLeague || wormLeague));
-  const wormDiscovery = wormPreview && (Boolean(wormCategory) || WORM_UNFILTERED_SLUGS.has(slug));
+  const wormDiscovery = wormPreview && (Boolean(wormCategory) || WORM_UNFILTERED_SLUGS.has(slug)
+    || (isResueltos && (resueltosCat === 'all' || wormMexico)));
   const wormEnabled = wormDiscovery && Boolean(supportedWormSport);
-  const wormTopicTabs = wormEnabled ? WORM_TOPIC_FILTERS[wormCategory] : undefined;
+  const wormTopicTabs = wormEnabled && !isResueltos ? WORM_TOPIC_FILTERS[wormCategory] : undefined;
   const selectedWormTopic = wormTopicTabs ? wormTopicFilter(wormCategory, searchParams.get('tag')) : undefined;
   const regionalGeo = geo === 'mexico' || geo === 'latam' ? geo : undefined;
   const wormGeo = selectedWormTopic ? undefined
-    : slug === 'mexico' && wormCategory !== 'weather' ? (regionalGeo ?? 'mexico-latam')
+    : wormMexico && wormCategory !== 'weather' ? (regionalGeo ?? 'mexico-latam')
       : wormCategory === 'politics' ? regionalGeo : undefined;
-  const regionalCategory = slug === 'mexico' && wormGeo
+  const regionalCategory = wormMexico && wormGeo
     ? WORM_CATEGORIES.find(category => category.category === topic)?.providerCategory : undefined;
   const wormLeagueName = leagueTab?.name ?? (wormLeague && leagueTab ? (leagueTab.tKey ? t(leagueTab.tKey) : leagueTab.label) : null);
-  const defaultSort = 'trending';
-  const sort = resolvePointsMarketSort(searchParams.get('sort'), defaultSort);
+  const archiveSort = isResueltos && wormPreview;
+  const defaultSort = archiveSort ? 'new' : 'trending';
+  const sort = resolvePointsMarketSort(searchParams.get('sort'), defaultSort, { archive: archiveSort });
   const wormSort = { trending: 'trending', closing: 'ending_soon', volume: 'total_volume', new: 'created' }[sort];
   const wormQuery = searchQuery.replace(/\s+/g, ' ');
   const wormSearch = wormQuery.length >= 2 && wormQuery.length <= 120 ? wormQuery : undefined;
@@ -365,30 +366,33 @@ export default function PointsCategoryPage() {
     league: wormLeague,
     tag: selectedWormTopic?.tag,
     geo: wormGeo,
-    group: wormCategory === 'wtf' ? wtfEventGrouping : undefined,
+    group: wormCategory === 'wtf' && !isResueltos ? wtfEventGrouping : undefined,
     q: wormSearch,
-    sportsEvents: Boolean(wormSport && !wormSearch),
+    resolved: isResueltos,
+    sportsEvents: Boolean(wormSport && !wormSearch && !isResueltos),
     limit: wormSport || wormCategory === 'wtf' ? 100 : 64, sort: wormSort, lang,
     enabled: wormEnabled,
   });
   const entertainmentCatalog = useWormCatalog({
-    category: 'wtf', group: wtfEventGrouping, q: wormSearch, limit: 100, sort: wormSort, lang,
-    enabled: wormEnabled && slug === 'musica',
+    category: 'wtf', resolved: isResueltos, group: isResueltos ? undefined : wtfEventGrouping,
+    q: wormSearch, limit: 100, sort: wormSort, lang,
+    enabled: wormEnabled && wormCategorySlug === 'musica',
   });
-  const weatherShelf = wormCategory === 'weather';
+  const weatherShelf = wormCategory === 'weather' && !isResueltos;
   const weatherCatalog = useWormCatalog({
-    weatherEvents: true, limit: 48, lang,
-    enabled: wormEnabled && !wormSearch && (weatherShelf || (slug === 'mexico' && topic === 'all')),
+    category: isResueltos ? 'weather' : undefined, resolved: isResueltos,
+    weatherEvents: !isResueltos, limit: 48, lang,
+    enabled: wormEnabled && !wormSearch && (weatherShelf || (wormMexico && topic === 'all')),
   });
   // Worm's country tags omit Liga MX fixtures. Use the verified league catalog.
   const regionalSoccerCatalog = useWormCatalog({
-    category: 'sports', sport: 'soccer', league: 'mex.1', sportsEvents: !wormSearch,
+    category: 'sports', sport: 'soccer', league: 'mex.1', resolved: isResueltos, sportsEvents: !wormSearch && !isResueltos,
     q: wormSearch, limit: 32, sort: wormSort, lang,
-    enabled: wormEnabled && slug === 'mexico' && geo !== 'latam' && (topic === 'all' || topic === 'deportes'),
+    enabled: wormEnabled && wormMexico && geo !== 'latam' && (topic === 'all' || topic === 'deportes'),
   });
   const latamSoccerCatalog = useWormCatalog({
-    category: 'sports', sport: 'soccer', geo: 'latam', q: wormSearch, limit: 32, sort: wormSort, lang,
-    enabled: wormEnabled && slug === 'mexico' && geo !== 'mexico' && (topic === 'all' || topic === 'deportes'),
+    category: 'sports', sport: 'soccer', geo: 'latam', resolved: isResueltos, q: wormSearch, limit: 32, sort: wormSort, lang,
+    enabled: wormEnabled && wormMexico && geo !== 'mexico' && (topic === 'all' || topic === 'deportes'),
   });
   const wormCards = useMemo(() => {
     const byId = new Map([...wormCatalog.markets, ...entertainmentCatalog.markets, ...weatherCatalog.markets,
@@ -548,10 +552,12 @@ export default function PointsCategoryPage() {
     geo, topic, supportsGeoFilters, supportsTopicFilters, selectedWormTopic, searchQuery, wormSearch, featuredTeamKeys, sort]);
 
   const browseCards = useMemo(() => {
+    if (isResueltos) return filtered;
     const cards = groupWormEventCards(groupWormWeatherCards(filtered, lang));
     if (!weatherShelf) return cards;
     return [...cards.filter(card => card.weatherCity), ...cards.filter(card => !card.weatherCity)];
-  }, [filtered, lang, weatherShelf]);
+  }, [filtered, isResueltos, lang, weatherShelf]);
+  const resolvedWormCount = isResueltos ? filtered.filter(market => market.source === 'worm').length : 0;
   const wormCatalogs = [wormCatalog, entertainmentCatalog, weatherCatalog, regionalSoccerCatalog, latamSoccerCatalog];
   const wormPending = leaguePending || wormCatalogs.some(page => page.pending);
   const wormCanLoadMore = wormCatalogs.some(page => page.nextCursor);
@@ -636,7 +642,6 @@ export default function PointsCategoryPage() {
   }
 
   const titleKey = SLUG_TO_TITLE_KEY[slug] || null;
-  const isResueltos = RESOLVED_SLUGS.has(slug);
   // /c/deportes always shows the sport bar; /c/resueltos shows it only
   // when the user has scoped to category=deportes via the chip row.
   const showSportBar = slug === 'deportes'
@@ -679,6 +684,11 @@ export default function PointsCategoryPage() {
         margin: '0 0 20px',
       }}>
         {t('points.catpage.eyebrow', { n: browseCards.length })}
+        {isResueltos && wormEnabled && (resolvedWormCount > 0 || (!wormCatalog.pending && !wormCatalog.error)) && (
+          <span aria-live="polite">{lang === 'en'
+            ? ` · ${resolvedWormCount} resolved Worm markets shown`
+            : ` · ${resolvedWormCount} mercados resueltos de Worm en pantalla`}</span>
+        )}
         {showAicmHubCard && ' · Hub AICM'}
       </p>
 
@@ -694,7 +704,9 @@ export default function PointsCategoryPage() {
           marginBottom: 16,
           paddingBottom: 4,
         }}>
-          {RESUELTOS_CATEGORIES.filter(c => !wormPreview || c.key !== 'ai').map(c => (
+          {(wormPreview ? [...RESUELTOS_CATEGORIES.filter(c => c.key !== 'ai'),
+            { key: 'neta', tKey: 'points.cat.neta' },
+            { key: 'weather', tKey: 'points.topic.weather' }] : RESUELTOS_CATEGORIES).map(c => (
             <button
               key={c.key}
               className={`filter-btn${resueltosCat === c.key ? ' active' : ''}`}
@@ -921,6 +933,7 @@ export default function PointsCategoryPage() {
             loading={gridLoading}
             error={gridError}
             defaultSort={defaultSort}
+            archiveSort={archiveSort}
             browseCards={browseCards}
             wormLeagueName={wormLeagueName}
             positionByMarket={positionByMarket}
@@ -935,6 +948,7 @@ export default function PointsCategoryPage() {
           loading={gridLoading}
           error={gridError}
           defaultSort={defaultSort}
+          archiveSort={archiveSort}
           browseCards={browseCards}
           wormLeagueName={wormLeagueName}
           positionByMarket={positionByMarket}
@@ -1027,10 +1041,10 @@ function AicmInfrastructureHubCard() {
   );
 }
 
-function MarketsGrid({ loading, error, browseCards, wormLeagueName, positionByMarket, defaultSort, emptyKey, searchQuery, t, before = null }) {
+function MarketsGrid({ loading, error, browseCards, wormLeagueName, positionByMarket, defaultSort, archiveSort, emptyKey, searchQuery, t, before = null }) {
   return (
     <div style={{ minWidth: 0 }}>
-      <PointsMarketSort defaultSort={defaultSort} />
+      <PointsMarketSort defaultSort={defaultSort} archive={archiveSort} />
       <MarketGridResults {...{ loading, error, browseCards, wormLeagueName, positionByMarket, emptyKey, searchQuery, t, before }} />
     </div>
   );

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getWormBook, getWormEvent, getWormHistory, getWormMarket, getWormMarkets, getWormSoccerCard,
+import { getWormBook, getWormEvent, getWormHistory, getWormMarket, getWormMarkets, getWormResolvedMarkets, getWormSoccerCard,
   getWormSportsEvents, getWormTradeEstimate, getWormWeatherEvents } from '../api/_lib/worm-public.js';
 
 const ID = '11111111111111111111111111111111';
@@ -126,6 +126,45 @@ test('bounded catalog requests only open market summaries', async () => {
   assert.equal(result.hasMore, true);
   assert.equal(result.readOnly, true);
   await assert.rejects(getWormMarkets({ fetchImpl, limit: 101 }), { code: 'invalid_query' });
+});
+
+test('resolved catalog uses exact provider state and retains unsettled outcome evidence', async () => {
+  const settlement = { state: 'settled', outcome: null, price: null };
+  const cursor = 'archive+/=?';
+  const upstream = fake({ listing: [
+    market({ state: 'resolved', resolution_date: CATALOG_NOW / 1000 + 500,
+      venues: [{ venue: 'polymarket', market_key: '0xabc', settlement }] }),
+    market({ condition_id: OTHER, state: 'canceled' }),
+    market({ condition_id: TOTTENHAM, state: 'open', resolution_date: CATALOG_NOW / 1000 - 500 }),
+  ] });
+  const result = await getWormResolvedMarkets({ ...upstream, category: 'sports', sport: 'soccer',
+    league: 'mex.1', q: 'Example outcome', cursor, limit: 3, sort: 'created' });
+  assert.equal(upstream.calls.length, 1);
+  assert.deepEqual(Object.fromEntries(upstream.calls[0].url.searchParams), {
+    state: 'resolved', mode: 'keyword', result_type: 'market', limit: '3', cursor,
+    category: 'sports', q: 'Example outcome', sort: 'created', sport: 'soccer', league: 'mex.1',
+  });
+  assert.deepEqual(result.markets.map(row => row.id), [ID]);
+  assert.equal(result.markets[0].state, 'resolved');
+  assert.equal(result.markets[0].league, 'mex.1');
+  assert.deepEqual(result.markets[0].venues[0].settlement, settlement);
+  assert.equal(result.readOnly, true);
+  assert.equal(result.nextCursor, 'next-page');
+  assert.equal(result.hasMore, true);
+});
+
+test('resolved LATAM soccer uses league coverage and omits active-market cutoffs', async () => {
+  const upstream = fake({ listing: [market({ state: 'resolved', resolution_date: 1_750_000_000 })] });
+  const result = await getWormResolvedMarkets({ ...upstream, category: 'sports', sport: 'soccer',
+    geo: 'latam', sort: 'ending_soon' });
+  const parameters = upstream.calls[0].url.searchParams;
+  assert.equal(parameters.get('state'), 'resolved');
+  assert.equal(parameters.get('tag'), null);
+  assert.equal(parameters.get('sort'), null);
+  assert.equal(parameters.get('resolution_time_gt'), null);
+  const leagues = parameters.get('league').split(',');
+  assert.ok(leagues.includes('arg.1') && leagues.includes('col.1') && !leagues.includes('mex.1'));
+  assert.deepEqual(result.markets.map(row => [row.id, row.catalogGeo, row.sport]), [[ID, 'latam', 'soccer']]);
 });
 
 test('catalog passes opaque cursors unchanged, supports weather and hundred-row pages, and stops only at null cursor', async () => {

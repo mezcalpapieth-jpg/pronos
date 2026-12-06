@@ -2,8 +2,8 @@ import { sortMarketsByLiveThenEndDate } from './marketOrdering.js';
 
 export const POINTS_MARKET_SORTS = ['trending', 'volume', 'new', 'closing'];
 
-export function resolvePointsMarketSort(sort, defaultSort = 'trending') {
-  return POINTS_MARKET_SORTS.includes(sort) ? sort : defaultSort;
+export function resolvePointsMarketSort(sort, defaultSort = 'trending', { archive = false } = {}) {
+  return POINTS_MARKET_SORTS.includes(sort) && (!archive || sort !== 'closing') ? sort : defaultSort;
 }
 
 function timestamp(value) {

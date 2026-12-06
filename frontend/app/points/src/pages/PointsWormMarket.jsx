@@ -9,12 +9,14 @@ import { MarketRules, WormMarketSchedule, odds, time } from '@app/components/Wor
 import { wormClient } from '../lib/useWormCatalog.js';
 import { useWormQuoteView } from '../lib/useWormQuoteView.js';
 import { wormDisplayedQuote, wormQuoteCache } from '../lib/wormQuoteCache.js';
+import { wormLastTradeReference } from '../lib/wormCardQuoteDisplay.js';
 import { localizeWormMarket, toWormPronosCard, WORM_CATEGORIES } from '../lib/wormDiscovery.js';
 import { Card, Tabs } from '../ui/index.jsx';
 import '@app/pages/WormPreviewPage.css';
 import './PointsExternalMarkets.css';
 import { WormMarketTeams } from '../components/WormSoccerRows.jsx';
 import WormFeeEstimate from '../components/WormFeeEstimate.jsx';
+import WormResolvedResult from '../components/WormResolvedResult.jsx';
 import './PointsWormMarket.css';
 
 function outcomeLabel(market, outcome, lang) {
@@ -313,6 +315,8 @@ function WormMarketDetail({ id, lang }) {
   const backToEvent = back === parent;
   const geo = card?.geoLocations[0];
   const localized = market && localizeWormMarket(market, lang);
+  const lastYes = wormLastTradeReference(card?.lastTradePrice, 'yes');
+  const lastNo = wormLastTradeReference(card?.lastTradePrice, 'no');
   return (
     <main className="external-markets external-market-detail worm-catalog-detail">
       <Link className="external-market-back" to={back} state={location.state?.returnState}>
@@ -333,6 +337,9 @@ function WormMarketDetail({ id, lang }) {
           {['deportes', 'esports'].includes(card.category) && (
             <WormMarketTeams market={market} eventId={parent ? card.eventId : undefined} lang={lang} />
           )}
+          {card.status === 'resolved' && (
+            <WormResolvedResult market={card} lang={lang} className="external-original-title" showStatus />
+          )}
           {parent && !backToEvent && <Link className="external-market-back worm-detail-parent" to={parent}>
             {en ? 'View all event markets' : 'Ver mercados del evento'} →
           </Link>}
@@ -349,9 +356,10 @@ function WormMarketDetail({ id, lang }) {
                   <h2 id="worm-facts-heading">{en ? 'Market details' : 'Datos del mercado'}</h2>
                   <dl>
                     <WormMarketSchedule market={market} lang={lang} />
-                    {card.lastTradePrice != null && (
-                      <div><dt>{en ? 'Last trade price' : 'Último precio negociado'}</dt>
-                        <dd>{odds(card.lastTradePrice, lang)}</dd></div>
+                    {lastYes && lastNo && (
+                      <div><dt>{en ? 'Last-trade reference' : 'Referencia de la última operación'}</dt>
+                        <dd>{outcomeLabel(localized, 'yes', lang)} {odds(lastYes.price, lang)} ·{' '}
+                          {outcomeLabel(localized, 'no', lang)} {odds(lastNo.price, lang)} ({en ? 'implied' : 'implícito'})</dd></div>
                     )}
                     {market.provider && <div><dt>{en ? 'Default venue' : 'Plataforma predeterminada'}</dt>
                       <dd>{market.provider}</dd></div>}

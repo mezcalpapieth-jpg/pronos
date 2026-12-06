@@ -2,8 +2,10 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Nav from '../components/Nav.jsx';
 import Footer from '../components/Footer.jsx';
 import { BookPreview, MarketHistory, MarketRules, odds, time } from '../components/WormMarketReadout.jsx';
+import WormTradeEstimateRows, { WormTradeAmount, WormTradeCurrencyNote } from '../components/WormTradeEstimateRows.jsx';
 import { enablePointsSolanaWallet, findPointsSolanaWallet, usePointsAuth } from '../lib/pointsAuth.js';
 import { createWormPreviewClient, WORM_TICKETS_MXN, wormQuoteExpired } from '../lib/wormPreview.js';
+import { wormTradeEstimate } from '../lib/wormTradeEstimate.js';
 import './WormPreviewPage.css';
 
 const pesos = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
@@ -117,6 +119,7 @@ function Choices({ label, value, options, onChange, name }) {
 }
 
 const ticketOptions = WORM_TICKETS_MXN.map(value => ({ value, label: pesos.format(value) }));
+const tradeTicketOptions = WORM_TICKETS_MXN.map(value => ({ value, label: amount(value, 'MXNB') }));
 
 function WalletPreview({ authenticated, user, onOpenLogin }) {
   const [address, setAddress] = useState(null);
@@ -195,6 +198,7 @@ function WalletPreview({ authenticated, user, onOpenLogin }) {
 
 function TradeResult({ trade }) {
   const expired = useExpired(trade.expiresAt);
+  const estimate = wormTradeEstimate(expired ? null : trade);
   const feeOverCap = trade.feeCapStatus === 'disclosed_fee_exceeds_cap';
   const fees = trade.fees || {};
   const status = expired ? 'Estimación caducada' : feeOverCap ? 'Supera el límite de comisiones'
@@ -206,26 +210,30 @@ function TradeResult({ trade }) {
         <span className={`worm-status${feeOverCap || expired ? ' worm-status-alert' : ''}`}>{status}</span>
       </div>
       <dl className="worm-facts">
-        <div><dt>Monto de referencia</dt><dd>{amount(trade.mxnAmount, 'MXN')}</dd></div>
+        <div><dt>Monto de referencia</dt><dd>{amount(trade.mxnAmount, 'MXNB')}</dd></div>
         <div><dt>Participaciones</dt><dd>{amount(trade.shares)}</dd></div>
         <div><dt>Precio promedio</dt><dd>{odds(trade.averagePrice)}</dd></div>
-        <div><dt>{trade.side === 'sell' ? 'Venta bruta estimada' : 'Importe reportado por el proveedor'}</dt><dd>{amount(trade.estimatedGrossUSDC, 'USDC')}</dd></div>
-        <div><dt>Comisión reportada por el proveedor</dt><dd>{amount(fees.providerFeeAmount, 'USDC')}</dd></div>
-        <div><dt>Fondos necesarios reportados</dt><dd>{amount(fees.providerFundsNeeded, 'USDC')}</dd></div>
+        {trade.side === 'buy' && <div><dt>Importe reportado por el proveedor</dt>
+          <dd><WormTradeAmount value={numeric(trade.estimatedGrossUSDC)} rate={estimate.fxRate} lang="es" /></dd></div>}
+        <div><dt>Comisión reportada por el proveedor</dt>
+          <dd><WormTradeAmount value={numeric(fees.providerFeeAmount)} rate={estimate.fxRate} lang="es" /></dd></div>
+        <div><dt>Fondos necesarios reportados</dt>
+          <dd><WormTradeAmount value={numeric(fees.providerFundsNeeded)} rate={estimate.fxRate} lang="es" /></dd></div>
         {[['makerRate', 'Tasa maker publicada'], ['takerRate', 'Tasa taker publicada'], ['opening', 'Tasa de apertura publicada'],
           ['closing', 'Tasa de cierre publicada'], ['annual', 'Tasa anual publicada']]
           .filter(([key]) => numeric(fees[key]) !== null)
           .map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{odds(fees[key])}</dd></div>)}
-        <div><dt>Tipo de cambio de referencia</dt><dd>{amount(trade.fxRate, 'MXN/USD')}</dd></div>
+        {!expired && trade.status !== 'unavailable' && <WormTradeEstimateRows estimate={estimate} side={trade.side} lang="es" />}
         <div><dt>Límite de comisiones de trading</dt><dd>{amount(Number(trade.feeCapBps) / 100, '%')}</dd></div>
         <div><dt>Comisión divulgada / importe reportado</dt><dd>{trade.disclosedFeeBps == null ? 'Sin verificar' : amount(Number(trade.disclosedFeeBps) / 100, '%')}</dd></div>
         <div><dt>Verificación del límite total</dt><dd>{feeOverCap ? 'La comisión divulgada ya supera 5%' : 'Pendiente de verificar el costo total'}</dd></div>
         <div><dt>Ingreso Pronos atribuido en la simulación</dt><dd>{amount(trade.matchingBuilderRevenueMxn, 'MXN')}</dd></div>
       </dl>
+      {!expired && trade.status !== 'unavailable' && <WormTradeCurrencyNote rate={estimate.fxRate} lang="es" />}
       <p>Se simula una posición de 1×. El costo total incluye cargos que esta vista aún no puede confirmar.</p>
       {trade.expiresAt && <p>Vigencia {time(trade.expiresAt)}.</p>}
       <p>{trade.side === 'sell'
-        ? 'La venta calcula las participaciones necesarias para el monto bruto de referencia. Requiere tener esas participaciones.'
+        ? 'La venta calcula las participaciones necesarias para el monto bruto de referencia. El importe neto requiere la comisión de cierre. La ganancia o pérdida también requiere el costo de compra de las participaciones vendidas.'
         : 'La compra es una estimación con los datos publicados por el proveedor.'}</p>
       {Array.isArray(trade.warnings) && trade.warnings.length > 0 && (
         <ul>{trade.warnings.filter(warning => typeof warning === 'string').map((warning, index) => <li key={index}>{WARNINGS[warning] || warning}</li>)}</ul>
@@ -443,9 +451,9 @@ export default function WormPreviewPage({ onOpenLogin }) {
       <Nav onOpenLogin={onOpenLogin} className="worm-nav" showFunding={false} />
       <main className="worm-preview">
         <header className="worm-page-heading">
-          <p className="worm-eyebrow">Worm · USDC en Solana</p>
+          <p className="worm-eyebrow">Worm en Solana</p>
           <h1>Explora mercados desde Pronos</h1>
-          <p>Consulta las reglas, compara los precios y simula tu operación en pesos.</p>
+          <p>Consulta las reglas, compara los precios y simula tu operación en MXNB.</p>
         </header>
         {!accountLoading && <WalletPreview authenticated={authenticated} user={user} onOpenLogin={onOpenLogin} />}
         <div className="worm-market-layout">
@@ -483,8 +491,8 @@ export default function WormPreviewPage({ onOpenLogin }) {
                 <Choices label="Operación" name="worm-side" value={side}
                   options={[{ value: 'buy', label: 'Comprar' }, { value: 'sell', label: 'Vender' }]}
                   onChange={value => change(setSide, value)} />
-                <Choices label={side === 'buy' ? 'Monto en MXN' : 'Valor bruto de referencia en MXN'} name="worm-ticket"
-                  value={ticket} options={ticketOptions} onChange={value => change(setTicket, value)} />
+                <Choices label={side === 'buy' ? 'Monto de referencia en MXNB' : 'Valor bruto de referencia en MXNB'} name="worm-ticket"
+                  value={ticket} options={tradeTicketOptions} onChange={value => change(setTicket, value)} />
                 <button className="btn-primary" type="submit" disabled={tradePending || catalogPending || bookPending || !book}>
                   {tradePending ? 'Simulando…' : side === 'buy' ? 'Simular compra' : 'Simular venta'}
                 </button>

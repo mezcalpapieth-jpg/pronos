@@ -32,7 +32,7 @@ const CATEGORIES = new Set(['politics', 'sports', 'crypto', 'wtf', 'tech', 'fina
 const CATALOG_SORTS = new Set(['trending', 'ending_soon', 'created', 'total_volume']);
 const sportSlug = value => typeof value === 'string' && /^[a-z0-9][a-z0-9._-]{0,63}$/.test(value);
 const validCursor = value => typeof value === 'string' && value.length <= 2000 && /^[\x21-\x7e]+$/.test(value);
-const PUBLIC_READS = ['markets', 'featured', 'market', 'history', 'weather_events', 'weather_event', 'sports_catalog', 'soccer_card', 'sports_events', 'sports_event', 'event', 'ranked_event', 'event_volumes', 'snapshot', 'stream', 'card_books'];
+const PUBLIC_READS = ['markets', 'resolved_markets', 'featured', 'market', 'history', 'weather_events', 'weather_event', 'sports_catalog', 'soccer_card', 'sports_events', 'sports_event', 'event', 'ranked_event', 'event_volumes', 'snapshot', 'stream', 'card_books'];
 const validSnapshot = (result, id) => result?.source === 'worm' && result.readOnly === true
   && result.marketId === id && result.quoteOutcome === 'yes' && Number.isFinite(Date.parse(result.observedAt))
   && result.price && result.liquidity && result.movement && Array.isArray(result.sparkline);
@@ -117,7 +117,7 @@ export function createWormPreviewClient({ fetchImpl = globalThis.fetch, timeoutM
       }
       return result;
     },
-    async markets({ signal, cursor = null, limit = 20, category = null, q = null, sort = null,
+    async markets({ resolved = false, signal, cursor = null, limit = 20, category = null, q = null, sort = null,
       sport = null, league = null, tag = null, group = null, geo = null, resolutionAfter = null, lang = 'en' } = {}) {
       const phrase = typeof q === 'string' ? q.replace(/\s+/gu, ' ').trim() || null : null;
       if (!Number.isInteger(limit) || limit < 1 || limit > 100 || (cursor != null && !validCursor(cursor))
@@ -128,16 +128,19 @@ export function createWormPreviewClient({ fetchImpl = globalThis.fetch, timeoutM
         || (geo != null && (!validWormGeoFilter({ geo, tag, group, sport, league })))
         || (group != null && (group !== 'event' || category !== 'wtf' || tag != null))
         || (resolutionAfter != null && !validWormTopicCutoff(resolutionAfter))
+        || (resolved && (tag != null || group != null || resolutionAfter != null))
         || (q != null && typeof q !== 'string')
         || (phrase != null && (phrase.length < 2 || phrase.length > 200 || /[\x00-\x1f\x7f]/.test(phrase)))) {
         throw new Error('Revisa los filtros y la página de mercados.');
       }
-      const result = await request({ view: 'markets', limit, ...(cursor ? { cursor } : {}),
+      const result = await request({ view: resolved ? 'resolved_markets' : 'markets', limit, ...(cursor ? { cursor } : {}),
         ...(category ? { category } : {}), ...(phrase ? { q: phrase } : {}), ...(sort ? { sort } : {}),
         ...(sport ? { sport } : {}), ...(league ? { league } : {}), ...(tag ? { tag } : {}), ...(group ? { group } : {}),
         ...(geo ? { geo } : {}),
         ...(resolutionAfter != null ? { resolutionAfter } : {}), ...(lang === 'es' ? { lang } : {}) }, signal);
-      if (!validMarketPage(result, tag || group || (geo && !sport) ? limit * 2 : limit)) {
+      const maximum = !resolved && (tag || group || (geo && !sport)) ? limit * 2 : limit;
+      if (!validMarketPage(result, maximum) || (resolved && (result.source !== 'worm' || result.readOnly !== true
+        || !result.markets.every(market => market.state === 'resolved')))) {
         throw new Error('La lista de mercados está incompleta. Actualiza la consulta.');
       }
       return result;
@@ -316,7 +319,12 @@ export function createWormPreviewClient({ fetchImpl = globalThis.fetch, timeoutM
         || new Set(result.books.map(book => book.marketId)).size !== result.books.length) {
         throw new Error('Los precios recibidos no corresponden a los mercados seleccionados.');
       }
-      return { books: result.books, retryAfterMs: retryDelay(result.retryAfterMs) };
+      const { volumes } = result;
+      const validVolumes = Array.isArray(volumes) && volumes.length <= marketIds.length
+        && volumes.every(row => marketIds.includes(row?.id) && Number.isFinite(row.totalVolume)
+          && row.totalVolume >= 0 && Number.isFinite(Date.parse(row.observedAt)) && typeof row.stale === 'boolean')
+        && new Set(volumes.map(row => row.id)).size === volumes.length;
+      return { books: result.books, retryAfterMs: retryDelay(result.retryAfterMs), ...(validVolumes ? { volumes } : {}) };
     },
     async trade(input, { signal } = {}) {
       if (!['buy', 'sell'].includes(input.side) || !WORM_TICKETS_MXN.includes(input.mxnAmount)) {

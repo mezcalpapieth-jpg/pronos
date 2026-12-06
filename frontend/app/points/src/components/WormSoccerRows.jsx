@@ -8,6 +8,7 @@ import { wormClient } from '../lib/useWormCatalog.js';
 import { wormSoccerCrest, wormSoccerMatchRows, wormSoccerTeamProfile } from '../lib/wormSoccerMatch.js';
 import { wormOutcomePath, wormTeamMatch, wormTeamScope } from '../lib/wormOutcomePreview.js';
 import WormCardQuote from './WormCardQuote.jsx';
+import WormCardVolume from './WormCardVolume.jsx';
 import './WormSoccerRows.css';
 
 let directoryCache;
@@ -108,21 +109,26 @@ export function WormMarketTeams({ market, eventId, lang }) {
 }
 
 function WormSoccerMatchRow({ row, team, logo, lang, formatPrice, returnState, cardRef }) {
-  const book = useWormCardBook(row.state === 'open' ? row.marketId : null, cardRef);
+  const { book, volume } = useWormCardBook(row.state === 'open' ? row.marketId : null, cardRef);
   const en = lang === 'en';
   const title = row.role === 'draw' ? (en ? 'Draw' : 'Empate') : team?.name || row.title;
   return (
     <li className="worm-soccer-row-layout" data-worm-event-market={row.marketId} data-match-outcome={row.role}>
       {team ? <WormTeamCrestLink team={team} logo={logo} lang={lang} /> : <SoccerCrest key={logo} logo={logo} />}
       <div className="points-card-outcome worm-soccer-match-row">
-        <Link className="points-card-outcome-label" to={wormMarketPath(row.marketId)} state={returnState}>{title}</Link>
+        <div className="worm-soccer-row-market">
+          <Link className="points-card-outcome-label" to={wormMarketPath(row.marketId)} state={returnState}>{title}</Link>
+          <WormCardVolume volume={volume} lang={lang} />
+        </div>
         <Link className="points-card-odds points-ui-number is-yes" data-outcome="yes"
           to={wormOutcomePath(row.marketId, 'yes')} state={returnState}>
-          <span>{en ? 'Yes' : 'Sí'}</span><WormCardQuote book={book} outcome="yes" lang={lang} format={formatPrice} />
+          <span>{en ? 'Yes' : 'Sí'}</span><WormCardQuote book={book} outcome="yes" lang={lang} format={formatPrice}
+            lastTradePrice={row.yesPrice} />
         </Link>
         <Link className="points-card-odds points-ui-number is-no" data-outcome="no"
           to={wormOutcomePath(row.marketId, 'no')} state={returnState}>
-          <span>No</span><WormCardQuote book={book} outcome="no" lang={lang} format={formatPrice} />
+          <span>No</span><WormCardQuote book={book} outcome="no" lang={lang} format={formatPrice}
+            lastTradePrice={row.yesPrice} />
         </Link>
       </div>
     </li>

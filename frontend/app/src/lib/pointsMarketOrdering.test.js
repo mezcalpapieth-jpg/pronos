@@ -25,6 +25,8 @@ test('discovery can default to closing while keeping explicit sorts and provider
   assert.equal(resolvePointsMarketSort('trending', 'closing'), 'trending');
   assert.equal(resolvePointsMarketSort('unknown', 'closing'), 'closing');
   assert.equal(resolvePointsMarketSort(null), 'trending');
+  assert.equal(resolvePointsMarketSort('closing', 'new', { archive: true }), 'new');
+  assert.equal(resolvePointsMarketSort('volume', 'new', { archive: true }), 'volume');
   const providerPage = [
     { id: 'ranked-earlier', source: 'worm', createdAt: '2026-12-02' },
     { id: 'ranked-later', source: 'worm', createdAt: '2026-11-18' },

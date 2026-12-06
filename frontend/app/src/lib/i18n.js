@@ -897,6 +897,7 @@ const STRINGS = {
   'points.sort.trending': { es: 'Tendencia', en: 'Trending' },
   'points.sort.volume':   { es: 'Más volumen', en: 'Highest volume' },
   'points.sort.new':      { es: 'Nuevos', en: 'Newest' },
+  'points.sort.recentlyCreated': { es: 'Creados recientemente', en: 'Recently created' },
   'points.sort.closing':  { es: 'Cierran pronto', en: 'Closing soon' },
   'points.card.moreOptions':  { es: '+{n} resultados más',     en: '+{n} more outcomes' },
   'points.card.ifYouWin':     { es: 'si ganas',              en: 'if you win' },

@@ -62,3 +62,21 @@
   color: var(--text-secondary);
   font: 500 10px/1.1 var(--font-body);
 }
+
+.worm-card-volume {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  color: var(--text-secondary);
+  font: 500 11px/1.35 var(--font-body);
+  overflow-wrap: anywhere;
+}
+
+.worm-card-volume strong {
+  color: var(--text-primary);
+}
+
+.worm-card-volume small {
+  font-size: inherit;
+}

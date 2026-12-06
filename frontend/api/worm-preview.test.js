@@ -18,6 +18,27 @@ async function request(handler, query, method = 'GET') {
   return res;
 }
 
+test('resolved Worm feed uses a dedicated read-only view with cursor and closed-state filters', async () => {
+  const data = { source: 'worm', readOnly: true, markets: [], nextCursor: 'next', hasMore: true, pageSize: 64 };
+  const calls = [];
+  const deps = { markets: () => assert.fail('Unexpected open catalog lookup'),
+    resolvedMarkets: async args => { calls.push(args); return data; } };
+  const handler = createWormPreviewHandler({ env: ENABLED, ...deps });
+  const query = 'view=resolved_markets&limit=64&category=sports&sport=soccer&league=mex.1&cursor=archive%2B%2F';
+  const result = await request(handler, query);
+  assert.equal(result.code, 200);
+  assert.deepEqual(result.body.data, data);
+  assert.equal(result.body.policy.tradingEnabled, false);
+  assert.deepEqual(calls.map(({ limit, category, sport, league, cursor }) => ({ limit, category, sport, league, cursor })),
+    [{ limit: 64, category: 'sports', sport: 'soccer', league: 'mex.1', cursor: 'archive+/' }]);
+  assert.equal((await request(handler, query, 'POST')).code, 405);
+  assert.equal((await request(handler, 'view=resolved_markets&resolutionAfter=1799999700')).code, 400);
+  assert.equal((await request(handler, 'view=resolved_markets&category=wtf&group=event')).code, 400);
+  const disabled = createWormPreviewHandler({ env: {}, ...deps });
+  assert.equal((await request(disabled, query)).body.error, 'worm_preview_disabled');
+  assert.equal(calls.length, 1);
+});
+
 test('featured view hydrates exact event and market pins and filters closed contracts', async () => {
   const eventMarket = '8'.repeat(43);
   const expiredMarket = '9'.repeat(43);

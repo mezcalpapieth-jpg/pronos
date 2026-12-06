@@ -272,6 +272,35 @@ export async function getWormMarkets({ fetchImpl = globalThis.fetch, now = Date.
     filters: { category, q, ...sportsFilters, ...(tag ? { tag } : {}), ...(group ? { group } : {}), ...(geo ? { geo } : {}) }, sort, detailRequired: true };
 }
 
+export async function getWormResolvedMarkets({ fetchImpl = globalThis.fetch, now = Date.now, ...input } = {}) {
+  const { limit, cursor, category, q, sort, sport, league, geo } = wormCatalogParameters(input);
+  const latamSoccer = sport === 'soccer' && geo === 'latam';
+  const upstreamLeague = latamSoccer ? WORM_LATAM_SOCCER_LEAGUES.join(',') : league;
+  const tag = latamSoccer ? null : wormGeoSearchTags(geo);
+  const { data, meta } = await get('/search/', {
+    state: 'resolved', mode: 'keyword', result_type: 'market', limit,
+    ...(cursor ? { cursor } : {}), ...(category ? { category } : {}), ...(q ? { q } : {}),
+    ...(sort && sort !== 'ending_soon' ? { sort } : {}),
+    ...(sport ? { sport } : {}), ...(upstreamLeague ? { league: upstreamLeague } : {}), ...(tag ? { tag } : {}),
+  }, fetchImpl, { maxBytes: EVENT_RESPONSE_BYTES });
+  if (!Array.isArray(data) || data.length > limit) fail('worm_invalid_data');
+  const markets = data.map(hit => searchSummary(hit, 'market'))
+    .filter(row => row.state === 'resolved' && (!category || row.category === category))
+    .map(row => {
+      const market = normalizedMarket(row);
+      if (market.category === 'sports') {
+        market.sport ??= sport;
+        market.league ??= league;
+        if (latamSoccer) market.catalogGeo = geo;
+      }
+      return market;
+    });
+  assertUniqueMarketIds(markets);
+  const nextCursor = cursorToken(meta.next_cursor, 'worm_invalid_data');
+  return { source: 'worm', readOnly: true, observedAt: new Date(now()).toISOString(), markets,
+    nextCursor, hasMore: nextCursor != null, pageSize: limit };
+}
+
 export async function searchWormAdminEvents({ fetchImpl = globalThis.fetch, now = Date.now, ...input } = {}) {
   const { limit, cursor, category, q } = wormCatalogParameters(input);
   const { data, meta } = await get('/search/', {

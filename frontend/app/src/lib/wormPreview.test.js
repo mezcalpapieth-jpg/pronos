@@ -43,6 +43,27 @@ test('market catalog rejects ambiguous binary outcomes and duplicate market IDs'
   }
 });
 
+test('resolved market pages retain the cursor and require all rows to be resolved', async () => {
+  const seen = [];
+  const nextCursor = 'archive+/=?';
+  const client = createWormPreviewClient({ fetchImpl: async (target, options) => {
+    const query = new URL(target, 'https://pronos.example').searchParams;
+    seen.push(Object.fromEntries(query));
+    assert.equal(options.cache, 'default');
+    return response({ source: 'worm', readOnly: true,
+      markets: [{ ...market, state: query.has('cursor') ? 'canceled' : 'resolved' }],
+      nextCursor, hasMore: true });
+  } });
+  const page = await client.markets({ resolved: true, category: 'politics' });
+  await assert.rejects(client.markets({ resolved: true, category: 'politics', cursor: page.nextCursor }),
+    /lista de mercados está incompleta/);
+  await assert.rejects(client.markets({ resolved: true, resolutionAfter: 1_799_999_700 }), /Revisa los filtros/);
+  assert.deepEqual(seen, [
+    { view: 'resolved_markets', limit: '20', category: 'politics' },
+    { view: 'resolved_markets', limit: '20', category: 'politics', cursor: nextCursor },
+  ]);
+});
+
 test('catalog supports server-side search, weather filters and opaque paginated continuation with public requests', async () => {
   const calls = [];
   const cursor = 'opaque.Token+/=?&';
@@ -196,6 +217,21 @@ test('batched card books retain stale observation timestamps and a shared retry 
   await assert.rejects(client.cardBooks({ marketIds: [marketId, marketId] }), /Selecciona mercados/);
   const unrelated = createWormPreviewClient({ fetchImpl: async () => response({ books }) });
   await assert.rejects(unrelated.cardBooks({ marketIds: [secondId] }), /no corresponden/);
+});
+
+test('optional cached card volumes preserve zero without invalidating quotes', async () => {
+  const observedAt = '2026-12-04T20:01:00Z';
+  const books = [{ marketId, observedAt, bestAsk: '0.40' }];
+  const valid = { id: marketId, totalVolume: 0, observedAt, stale: true };
+  let volumes = [valid];
+  const client = createWormPreviewClient({ fetchImpl: async () => response({ books, volumes }) });
+  assert.deepEqual(await client.cardBooks({ marketIds: [marketId] }), { books, retryAfterMs: null, volumes });
+  for (const invalid of [-1, null, '0', Infinity]) {
+    volumes = [{ ...valid, totalVolume: invalid }];
+    const quotes = await client.cardBooks({ marketIds: [marketId] });
+    assert.deepEqual(quotes.books, books);
+    assert.equal(quotes.volumes, undefined);
+  }
 });
 
 test('request cancellation reaches the outstanding fetch', async () => {

@@ -24,6 +24,11 @@
   white-space: normal;
 }
 
+.worm-soccer-row-market {
+  flex: 1;
+  min-width: 0;
+}
+
 .worm-soccer-match-row .points-card-odds {
   min-width: 0;
   padding-inline: clamp(4px, 1vw, 8px);

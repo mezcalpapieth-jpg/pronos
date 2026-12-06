@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createWormPreviewHandler } from '../worm-preview.js';
 import { WORM_EVENT_VOLUME_BATCH_SIZE } from './worm-event-volumes.js';
+import { createWormSharedStore } from './worm-shared-store.js';
 
 const EVENT_ID = '5N5PfUTFJJGT1YXJ6p5meUrcXFkRQaBdP1MoT7k36wx6';
 const OTHER_ID = '7'.repeat(43);
@@ -137,4 +138,71 @@ test('shared event validation and volume cache are reused, while the cards budge
   assert.equal(stale.body.data.retryAfterMs, retryAfterMs);
   assert.deepEqual(stale.body.data.markets, first.body.data.markets.map(row => ({ ...row, stale: true })));
   assert.equal(stale.headers['Cache-Control'], 'no-store');
+});
+
+test('card books read one batch of existing volume records without requesting Worm stats', async () => {
+  const [zeroId, staleId, unknownId, expiredId] = [0, 1, 2, 3].map(childId);
+  const cacheReads = [];
+  const wormCalls = [];
+  const observedAt = new Date(NOW - 360_000).toISOString();
+  const known = (id, totalVolume) => ({ id, totalVolume, observedAt, stale: false });
+  const records = new Map([
+    [`market-volume:v1:${zeroId}`, { data: known(zeroId, 0), freshUntil: NOW + 100, staleUntil: NOW + 1000 }],
+    [`market-volume:v1:${staleId}`, { data: known(staleId, 125.25), freshUntil: NOW - 1, staleUntil: NOW + 1000 }],
+    [`market-volume:v1:${expiredId}`, { data: known(expiredId, 20), freshUntil: NOW - 100, staleUntil: NOW - 1 }],
+  ]);
+  let volumeCacheUnavailable = false;
+  const store = {
+    async read(key) { return records.get(key); },
+    async readMany(keys) {
+      cacheReads.push(keys);
+      if (volumeCacheUnavailable) throw new Error('test Redis read failure');
+      return keys.map(key => records.get(key) ?? null);
+    },
+    async acquire() { return true; },
+    async release() { return true; },
+    async publish(key, _owner, record) { records.set(key, record); return true; },
+    async reserve() { return { ok: true }; },
+  };
+  const handler = createWormPreviewHandler({ env: { WORM_PREVIEW_ENABLED: 'true' }, now: () => NOW,
+    sharedStore: store, book: async ({ marketId }) => {
+      wormCalls.push(marketId);
+      return { bestBid: '0.41', bestAsk: '0.45', observedAt };
+    },
+    fetchImpl: async (target) => { throw new Error(`Unexpected Worm request: ${target}`); },
+  });
+  const ids = [zeroId, staleId, unknownId, expiredId];
+  const query = `view=card_books&marketIds=${ids.join(',')}`;
+  const result = await request(handler, query);
+  assert.equal(result.code, 200);
+  assert.deepEqual(result.body.data.volumes, [known(zeroId, 0), { ...known(staleId, 125.25), stale: true }]);
+  assert.deepEqual(result.body.data.books.map(row => row.bestAsk), ids.map(() => '0.45'));
+  assert.deepEqual(cacheReads, [ids.map(id => `market-volume:v1:${id}`)]);
+  assert.deepEqual(wormCalls, ids);
+
+  volumeCacheUnavailable = true;
+  const fallback = await request(handler, query);
+  assert.equal(fallback.code, 200);
+  assert.equal(fallback.body.data.volumes, undefined);
+  assert.deepEqual(fallback.body.data.books, result.body.data.books);
+  assert.deepEqual(wormCalls, ids);
+});
+
+test('the Redis reader uses one MGET for cache keys in their requested order', async () => {
+  const commands = [];
+  const record = { data: { totalVolume: 0 } };
+  const store = createWormSharedStore({ env: { WORM_REDIS_REST_URL: 'https://test.upstash.io', WORM_REDIS_REST_TOKEN: 'test' },
+    fetchImpl: async (_url, { body }) => {
+      commands.push(JSON.parse(body));
+      return Response.json({ result: [JSON.stringify(record), null, 'invalid JSON'] });
+    },
+  });
+  assert.deepEqual(await store.readMany(['stats:1', 'stats:2', 'stats:3']), [record, null, null]);
+  assert.equal(commands.length, 1);
+  const [method, script, count, ...keys] = commands[0];
+  assert.equal(method, 'EVAL');
+  assert.match(script, /MGET/);
+  assert.equal(count, 3);
+  assert.equal(new Set(keys).size, 3);
+  assert.ok(keys.every(key => /^worm:\{pronos-worm\}:cache:[a-f0-9]{64}$/.test(key)));
 });

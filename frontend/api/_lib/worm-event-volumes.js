@@ -6,7 +6,26 @@ const CONCURRENCY = 4;
 const RETRY_MS = 30_000;
 const CACHE_POLICY = { freshMs: 5 * 60_000, retentionMs: 24 * 60 * 60_000 };
 const MARKET_ID = /^[1-9A-HJ-NP-Za-km-z]{32,64}$/;
+const volumeCacheKey = id => `market-volume:v1:${id}`;
 const missingVolume = id => ({ id, totalVolume: null, observedAt: null, stale: false });
+
+export async function readCachedWormMarketVolumes(ids, { store, now }) {
+  if (!store?.readMany) return undefined;
+  let records;
+  try {
+    records = await store.readMany(ids.map(volumeCacheKey));
+  } catch {
+    return undefined;
+  }
+  const timestamp = now();
+  return records.flatMap((record, index) => {
+    const data = record?.data;
+    if (!(record?.staleUntil > timestamp) || data?.id !== ids[index]
+      || !Number.isFinite(data.totalVolume) || data.totalVolume < 0
+      || !Number.isFinite(Date.parse(data.observedAt))) return [];
+    return [{ id: data.id, totalVolume: data.totalVolume, observedAt: data.observedAt, stale: !(record.freshUntil > timestamp) }];
+  });
+}
 
 async function readVolume(id, { fetchImpl, now }) {
   const data = await publicJson(async (url, options) => {
@@ -36,7 +55,7 @@ export function createWormEventVolumes({ event, fetchImpl, now, readShared }) {
     };
     try {
       if (!readShared) return { data: await refresh() };
-      return await readShared(`market-volume:v1:${id}`, refresh, CACHE_POLICY);
+      return await readShared(volumeCacheKey(id), refresh, CACHE_POLICY);
     } catch (error) {
       return { data: missingVolume(id), retryAfterMs: error?.retryAfterMs ?? RETRY_MS };
     }

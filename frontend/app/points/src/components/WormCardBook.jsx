@@ -5,10 +5,11 @@ import { wormOutcomeOptions, wormOutcomePath, wormTeamMatch, wormTeamScope } fro
 import { findWormTeamProfile } from '../lib/wormSoccerMatch.js';
 import { WormTeamCrestLink, useWormTeamDirectory } from './WormSoccerRows.jsx';
 import WormCardQuote from './WormCardQuote.jsx';
+import WormCardVolume from './WormCardVolume.jsx';
 import './WormCardBook.css';
 
 export default function WormCardBook({ marketId, cardRef, lang, label, market, returnState, linkOutcomes = false, live = true }) {
-  const book = useWormCardBook(live ? marketId : null, cardRef);
+  const { book, volume } = useWormCardBook(live ? marketId : null, cardRef);
   const en = lang === 'en';
   const percent = new Intl.NumberFormat(en ? 'en-US' : 'es-MX', { style: 'percent', maximumFractionDigits: 2 });
   const rows = wormOutcomeOptions(market, lang);
@@ -28,7 +29,8 @@ export default function WormCardBook({ marketId, cardRef, lang, label, market, r
         aria-label={en ? 'Market outcomes' : 'Resultados del mercado'}>
         {rows.map((row, index) => {
           const team = teams[index];
-          const price = <WormCardQuote book={book} outcome={row.side} lang={lang} format={percent.format} />;
+          const price = <WormCardQuote book={book} outcome={row.side} lang={lang} format={percent.format}
+            lastTradePrice={market?.lastTradePrice ?? market?.last_trade_price} />;
           const className = yesNo ? `points-card-odds points-ui-number worm-book-preview-binary is-${row.side}`
             : 'points-card-outcome worm-book-preview-row';
           const contents = yesNo ? <><span>{row.label}</span>{price}</> : <>
@@ -47,6 +49,7 @@ export default function WormCardBook({ marketId, cardRef, lang, label, market, r
           );
         })}
       </ul>
+      <WormCardVolume volume={volume} lang={lang} />
     </div>
   );
 }

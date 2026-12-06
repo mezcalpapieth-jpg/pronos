@@ -149,6 +149,21 @@ export function createWormSharedStore({ env = process.env, fetchImpl = globalThi
       }
     },
 
+    async readMany(keys) {
+      if (!keys.length) return [];
+      const cache = keys.map(key => cacheKeys(prefix, key)[1]);
+      const result = await run("return redis.call('MGET', unpack(KEYS))", cache);
+      if (!Array.isArray(result) || result.length !== cache.length) throw unavailable();
+      return result.map(value => {
+        if (typeof value !== 'string') return null;
+        try {
+          return JSON.parse(value);
+        } catch {
+          return null;
+        }
+      });
+    },
+
     async acquire(key, owner, ttlMs) {
       const [leaseKey] = cacheKeys(prefix, key);
       const result = await command(['SET', leaseKey, leaseOwner(owner), 'NX', 'PX', ttl(ttlMs)]);

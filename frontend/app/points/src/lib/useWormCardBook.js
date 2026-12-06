@@ -28,12 +28,14 @@ async function flushBookRequests() {
   if (!marketIds.length) return;
 
   draining = true;
+  let volumes;
   try {
     if (!hidden) {
       const result = await client.cardBooks({ marketIds });
       wormQuoteCache.record(result.books.map(book => ({
         marketId: book.marketId, outcomes: book.outcomes ?? { yes: book }, stale: book.stale,
       })));
+      volumes = result.volumes;
       if (result.retryAfterMs != null) retryAt = Date.now() + result.retryAfterMs;
     }
   } catch (error) {
@@ -42,7 +44,8 @@ async function flushBookRequests() {
     for (const id of marketIds) {
       const listeners = queue.get(id);
       queue.delete(id);
-      listeners?.forEach(listener => listener());
+      const volume = volumes?.find(row => row.id === id) ?? null;
+      listeners?.forEach(listener => listener(volume));
     }
     draining = false;
     scheduleBookRequests();
@@ -52,9 +55,9 @@ async function flushBookRequests() {
 function requestCardBook(marketId, signal) {
   return new Promise(resolve => {
     const listeners = queue.get(marketId) ?? new Set();
-    const finish = () => {
+    const finish = volume => {
       signal.removeEventListener('abort', abort);
-      resolve();
+      resolve(volume);
     };
     const abort = () => {
       listeners.delete(finish);
@@ -68,7 +71,7 @@ function requestCardBook(marketId, signal) {
   });
 }
 
-export function useWormCardBookRequests(marketIds, cardRef) {
+export function useWormCardBookRequests(marketIds, cardRef, onVolumes) {
   const [visible, setVisible] = useState(false);
   const enabled = marketIds.length > 0;
 
@@ -90,7 +93,8 @@ export function useWormCardBookRequests(marketIds, cardRef) {
     async function refresh() {
       if (loading || controller.signal.aborted || document.visibilityState === 'hidden') return;
       loading = true;
-      await Promise.all(marketIds.map(marketId => requestCardBook(marketId, controller.signal)));
+      const volumes = await Promise.all(marketIds.map(marketId => requestCardBook(marketId, controller.signal)));
+      if (!controller.signal.aborted) onVolumes?.(volumes);
       loading = false;
     }
     refresh();
@@ -101,11 +105,12 @@ export function useWormCardBookRequests(marketIds, cardRef) {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [marketIds, visible]);
+  }, [marketIds, visible, onVolumes]);
 }
 
 export function useWormCardBook(marketId, cardRef) {
+  const [volumes, setVolumes] = useState([]);
   const marketIds = useMemo(() => marketId ? [marketId] : [], [marketId]);
-  useWormCardBookRequests(marketIds, cardRef);
-  return useWormQuoteView(marketId);
+  useWormCardBookRequests(marketIds, cardRef, setVolumes);
+  return { book: useWormQuoteView(marketId), volume: volumes[0]?.id === marketId ? volumes[0] : null };
 }
