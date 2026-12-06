@@ -24,6 +24,9 @@ const ERRORS = {
   invalid_email:          'Ingresa un correo válido.',
   rate_limited:           'Demasiados intentos. Espera un minuto e intenta de nuevo.',
   turnkey_unavailable:    'Servicio de autenticación no disponible. Intenta más tarde.',
+  tournament_login_unavailable: 'El acceso a la prueba del torneo no está configurado.',
+  tournament_email_not_allowed: 'Este correo no tiene acceso a la prueba del torneo.',
+  tournament_otp_challenge_invalid: 'Solicita un código nuevo en este navegador.',
   invalid_code:           'Código incorrecto o expirado. Revisa tu correo.',
   session_failed:         'No se pudo establecer la sesión. Intenta de nuevo.',
   session_config_missing: 'Falta configurar el servidor. Avisa al equipo de Pronos.',
@@ -65,8 +68,7 @@ export default function PointsLoginModal({
   const [email, setEmail]   = useState('');
   const [code, setCode]     = useState('');
   const [uname, setUname]   = useState('');
-  const [otpId, setOtpId]   = useState(null);
-  const [suborgId, setSuborgId] = useState(null);
+  const [otpChallenge, setOtpChallenge] = useState(null);
   const [pending, setPending] = useState(false);
   const [err, setErr] = useState('');
   const firstFieldRef = useRef(null);
@@ -78,8 +80,7 @@ export default function PointsLoginModal({
       setEmail('');
       setCode('');
       setUname('');
-      setOtpId(null);
-      setSuborgId(null);
+      setOtpChallenge(null);
       setPending(false);
       setErr('');
     } else {
@@ -104,9 +105,8 @@ export default function PointsLoginModal({
     setErr('');
     setPending(true);
     try {
-      const { otpId: id, suborgId: sub } = await initOtp(email.trim().toLowerCase());
-      setOtpId(id);
-      setSuborgId(sub);
+      const { otpId, suborgId, otpEncryptionTargetBundle } = await initOtp(email.trim().toLowerCase());
+      setOtpChallenge({ otpId, suborgId, otpEncryptionTargetBundle });
       setStep('code');
       setTimeout(() => firstFieldRef.current?.focus(), 50);
     } catch (e) {
@@ -121,7 +121,7 @@ export default function PointsLoginModal({
     setErr('');
     setPending(true);
     try {
-      const r = await verifyOtp({ otpId, suborgId, code: code.trim(), email: email.trim().toLowerCase() });
+      const r = await verifyOtp({ ...otpChallenge, code: code.trim(), email: email.trim().toLowerCase() });
       await refresh();
       if (r.needsUsername) {
         setStep('username');
@@ -134,7 +134,14 @@ export default function PointsLoginModal({
         onClose?.();
       }
     } catch (e) {
-      setErr(humanError(e.code || e.message, e.detail));
+      const errorCode = e.code || e.message;
+      if (errorCode === 'tournament_otp_challenge_invalid') {
+        setOtpChallenge(null);
+        setCode('');
+        setStep('email');
+        setTimeout(() => firstFieldRef.current?.focus(), 50);
+      }
+      setErr(humanError(errorCode, e.detail));
     } finally {
       setPending(false);
     }
@@ -262,7 +269,7 @@ export default function PointsLoginModal({
             </button>
             <button
               type="button"
-              onClick={() => { setStep('email'); setErr(''); setCode(''); }}
+              onClick={() => { setStep('email'); setOtpChallenge(null); setErr(''); setCode(''); }}
               disabled={pending}
               style={btnGhostStyle}
             >

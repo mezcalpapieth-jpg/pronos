@@ -72,28 +72,11 @@ export async function initOtp(email) {
     err.hint = data?.hint || null;
     throw err;
   }
-  return data; // { otpId, suborgId }
+  return data; // { otpId, suborgId, otpEncryptionTargetBundle? }
 }
 
-export async function verifyOtp({ otpId, suborgId, code, email }) {
-  // Generate an ephemeral P-256 keypair in IndexedDB. The public half goes
-  // to the server, which passes it to Turnkey as the session key.
-  const idb = await getIdbClient();
-  // If a previous session left a keypair behind, reset it so the pub we
-  // send matches the newly-bound Turnkey session.
-  await idb.resetKeyPair();
-  const publicKey = await idb.getPublicKey();
-  if (!publicKey) {
-    throw new Error('Could not derive client keypair');
-  }
-
-  const { ok, data, status } = await postJson('/api/points/auth/verify-otp', {
-    otpId,
-    suborgId,
-    code,
-    publicKey,
-    email,
-  });
+async function submitOtpVerification(request) {
+  const { ok, data, status } = await postJson('/api/points/auth/verify-otp', request);
   if (!ok) {
     const err = new Error(data?.error || `HTTP ${status}`);
     err.code = data?.error;
@@ -101,6 +84,26 @@ export async function verifyOtp({ otpId, suborgId, code, email }) {
     err.hint = data?.hint || null;
     throw err;
   }
+  return data;
+}
+
+export async function verifyOtp({ otpId, suborgId, code, email, otpEncryptionTargetBundle }) {
+  const idb = await getIdbClient();
+  if (otpEncryptionTargetBundle !== undefined) {
+    if (typeof otpEncryptionTargetBundle !== 'string' || !otpEncryptionTargetBundle) {
+      throw new Error('session_failed');
+    }
+    const { completeEncryptedPointsOtp } = await import('./pointsEncryptedOtp.js');
+    return completeEncryptedPointsOtp(
+      { otpId, suborgId, code, email, otpEncryptionTargetBundle },
+      { idb, submit: submitOtpVerification },
+    );
+  }
+  // Replace any prior IndexedDB session key so it matches the legacy OTP login.
+  await idb.resetKeyPair();
+  const publicKey = await idb.getPublicKey();
+  if (!publicKey) throw new Error('Could not derive client keypair');
+  const data = await submitOtpVerification({ otpId, suborgId, code, publicKey, email });
   await idb.loginWithSession(data.session);
   return data; // { ok, needsUsername, suborgId, walletAddress, username, session }
 }

@@ -7,8 +7,8 @@
  *   2. Send a 6-digit code to the email.
  *   3. Return { otpId, suborgId } so the client can pass both back on verify.
  *
- * This endpoint is unauthenticated — anyone can request a code for any
- * email. We rate-limit by IP to make mass-email harvesting expensive.
+ * The tournament preview accepts only its configured test addresses. Other
+ * deployments use the existing public login with limits on OTP requests.
  *
  * Error codes (short strings, never raw DB / Turnkey payloads):
  *   invalid_email      — email doesn't parse
@@ -19,6 +19,9 @@
 import { applyCors } from '../../_lib/cors.js';
 import { getOrCreateSuborg, sendOtp } from '../../_lib/turnkey.js';
 import { rateLimit, clientIp } from '../../_lib/rate-limit.js';
+import { bindWormTournamentOtp, isWormTournamentTurnkeyPilot, resolveWormTournamentAccount } from '../../_lib/worm-tournament-turnkey-auth.js';
+
+import { initTournamentOtp } from '../../_lib/worm-tournament-turnkey-otp.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -49,12 +52,33 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'invalid_email' });
     }
 
+    const tournamentPilot = isWormTournamentTurnkeyPilot();
+    let tournamentAccount;
+    if (tournamentPilot) {
+      res.setHeader('Cache-Control', 'no-store');
+      const { account, status, error } = resolveWormTournamentAccount(normalizedEmail);
+      if (!account) return res.status(status).json({ error });
+      tournamentAccount = account;
+    }
+
     const emailLimited = rateLimit(req, res, {
       key: `init-otp-email:${normalizedEmail}`,
       limit: 8,
       windowMs: 15 * 60_000,
     });
     if (emailLimited) return;
+
+    if (tournamentAccount) {
+      try {
+        const { otpId, otpEncryptionTargetBundle } = await initTournamentOtp(tournamentAccount);
+        const { email, suborgId } = tournamentAccount;
+        bindWormTournamentOtp(res, { email, suborgId, otpId });
+        return res.status(200).json({ otpId, suborgId, otpEncryptionTargetBundle });
+      } catch (error) {
+        console.error('[auth/init-otp] tournament Turnkey request failed', { status: error.status });
+        return res.status(502).json({ error: 'turnkey_unavailable' });
+      }
+    }
 
     try {
       const { suborgId } = await getOrCreateSuborg(normalizedEmail);

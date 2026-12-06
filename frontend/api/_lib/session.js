@@ -22,6 +22,7 @@
 
 import { createHmac, timingSafeEqual, webcrypto } from 'crypto';
 import { appendResponseCookie } from './response-cookies.js';
+import { isWormTournamentSessionAllowed } from './worm-tournament-turnkey-auth.js';
 
 const COOKIE_NAME = 'pronos_points_session';
 const MAX_AGE_SEC = 60 * 60 * 24 * 30;        // 30 days
@@ -90,7 +91,7 @@ export function verifySessionToken(token) {
     return null;
   }
   const now = Math.floor(Date.now() / 1000);
-  if (!claims.exp || claims.exp < now) return null;
+  if (!claims?.exp || claims.exp < now || !isWormTournamentSessionAllowed(claims)) return null;
   return claims;
 }
 

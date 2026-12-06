@@ -17,6 +17,8 @@
     "@safe-global/protocol-kit": "^7.1.0",
     "@sentry/react": "^10.47.0",
     "@solana/web3.js": "1.98.4",
+    "@turnkey/core": "2.14.1",
+    "@turnkey/crypto": "2.14.0",
     "@turnkey/sdk-browser": "^5.16.1",
     "bs58": "4.0.1",
     "buffer": "6.0.3",

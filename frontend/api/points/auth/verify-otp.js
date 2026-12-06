@@ -10,6 +10,9 @@
  *   4. Issue our own signed session cookie so subsequent /api/points/*
  *      calls don't need a Turnkey round-trip.
  *
+ * The tournament accepts an encrypted code bundle, then a second request
+ * with the Turnkey verification token and the browser's proof of possession.
+ *
  * Returns:
  *   { ok: true, needsUsername: boolean, session, suborgId, walletAddress? }
  *
@@ -28,11 +31,19 @@
 
 import { neon } from '@neondatabase/serverless';
 import { applyCors } from '../../_lib/cors.js';
-import { verifyOtp, otpLogin, getSuborgWalletAddress, getSuborgRootUserEmail } from '../../_lib/turnkey.js';
+import {
+  verifyOtp, otpLogin, getSuborgWalletAddress, getSuborgRootUserEmail,
+} from '../../_lib/turnkey.js';
 import { ensurePointsSchema } from '../../_lib/points-schema.js';
 import { createSessionToken, setSessionCookie } from '../../_lib/session.js';
 import { rateLimit, clientIp } from '../../_lib/rate-limit.js';
 import { capturePointsRiskEvent } from '../../_lib/points-risk.js';
+import {
+  bindWormTournamentOtp, clearWormTournamentOtp, isWormTournamentTurnkeyPilot,
+  resolveWormTournamentAccount, verifyWormTournamentOtpBinding,
+} from '../../_lib/worm-tournament-turnkey-auth.js';
+
+import { logInTournamentOtp, validTournamentClientSignature, verifyTournamentOtp } from '../../_lib/worm-tournament-turnkey-otp.js';
 
 const sql = neon(process.env.DATABASE_URL);
 
@@ -59,18 +70,42 @@ export default async function handler(req, res) {
     });
     if (limited) return;
 
-    const { otpId, suborgId, code, publicKey, email } = req.body || {};
+    const body = req.body || {};
+    const { otpId, suborgId, code, publicKey, email, encryptedOtpBundle, verificationToken, clientSignature } = body;
     const bodyEmailNorm = typeof email === 'string' && email.length > 0
       ? email.toLowerCase().trim()
       : null;
+    const tournamentPilot = isWormTournamentTurnkeyPilot();
     if (
-      typeof otpId !== 'string' || !otpId ||
+      typeof otpId !== 'string' || !otpId || otpId.length > 128 ||
       typeof suborgId !== 'string' || !UUID_RE.test(suborgId) ||
-      typeof code !== 'string' || !OTP_RE.test(code) ||
+      (!tournamentPilot && (typeof code !== 'string' || !OTP_RE.test(code))) ||
       typeof publicKey !== 'string' || !PUBKEY_RE.test(publicKey) ||
       (email != null && typeof email !== 'string')
     ) {
       return res.status(400).json({ error: 'invalid_input' });
+    }
+
+    let tournamentAccount;
+    let challenge;
+    const completingLogin = verificationToken !== undefined || clientSignature !== undefined;
+    if (tournamentPilot) {
+      res.setHeader('Cache-Control', 'no-store');
+      const { account, status, error } = resolveWormTournamentAccount(bodyEmailNorm);
+      if (!account) return res.status(status).json({ error });
+      if (code !== undefined || !/^0[23][a-f0-9]{64}$/.test(publicKey)
+        || (completingLogin
+          ? encryptedOtpBundle !== undefined || !validTournamentClientSignature(body)
+          : typeof encryptedOtpBundle !== 'string' || !encryptedOtpBundle || encryptedOtpBundle.length > 8192)) {
+        return res.status(400).json({ error: 'invalid_input' });
+      }
+
+      challenge = { email: account.email, otpId, suborgId };
+      const binding = completingLogin ? { ...challenge, publicKey, verificationToken } : challenge;
+      if (suborgId !== account.suborgId || !verifyWormTournamentOtpBinding(req, binding)) {
+        return res.status(403).json({ error: 'tournament_otp_challenge_invalid' });
+      }
+      tournamentAccount = account;
     }
 
     const otpLimited = rateLimit(req, res, {
@@ -96,57 +131,65 @@ export default async function handler(req, res) {
       if (emailLimited) return;
     }
 
-    let verificationToken;
-    try {
-      const r = await verifyOtp(otpId, code);
-      verificationToken = r.verificationToken;
-    } catch (e) {
-      const msg = (e?.message || '').toLowerCase();
-      // Turnkey returns 4xx for bad codes with a recognizable message.
-      if (msg.includes('invalid') || msg.includes('not_found') || msg.includes('expired')) {
-        return res.status(400).json({ error: 'invalid_code' });
-      }
-      console.error('[auth/verify-otp] verifyOtp error', { message: e?.message, code: e?.code });
-      return res.status(502).json({ error: 'turnkey_unavailable' });
-    }
-
     let session;
-    try {
-      const r = await otpLogin({ suborgId, verificationToken, publicKey });
-      session = r.session;
-    } catch (e) {
-      console.error('[auth/verify-otp] otpLogin error', { message: e?.message, code: e?.code });
-      return res.status(502).json({ error: 'session_failed' });
-    }
+    let verifiedEmail;
+    if (tournamentAccount) {
+      if (!completingLogin) {
+        try {
+          const issuedToken = await verifyTournamentOtp(tournamentAccount, { otpId, encryptedOtpBundle, publicKey });
+          bindWormTournamentOtp(res, { ...challenge, publicKey, verificationToken: issuedToken });
+          return res.status(200).json({ verificationToken: issuedToken });
+        } catch (error) {
+          if (error.status === 400 || error.status === 404) return res.status(400).json({ error: 'invalid_code' });
+          console.error('[auth/verify-otp] tournament verify failed', { status: error.status });
+          return res.status(502).json({ error: 'turnkey_unavailable' });
+        }
+      }
+      try {
+        session = await logInTournamentOtp(tournamentAccount, { verificationToken, publicKey, clientSignature });
+        verifiedEmail = tournamentAccount.email;
+      } catch (error) {
+        console.error('[auth/verify-otp] tournament login failed', { status: error.status });
+        return res.status(502).json({ error: 'session_failed' });
+      }
+    } else {
+      let legacyToken;
+      try {
+        const result = await verifyOtp(otpId, code);
+        legacyToken = result.verificationToken;
+      } catch (e) {
+        const msg = (e?.message || '').toLowerCase();
+        if (msg.includes('invalid') || msg.includes('not_found') || msg.includes('expired')) {
+          return res.status(400).json({ error: 'invalid_code' });
+        }
+        console.error('[auth/verify-otp] verifyOtp error', { message: e?.message, code: e?.code });
+        return res.status(502).json({ error: 'turnkey_unavailable' });
+      }
 
-    // At this point the OTP is verified and the user "owns" the sub-org.
-    // Resolve the *verified* email for this sub-org from Turnkey rather
-    // than trusting the body — the body is attacker-controlled, and a
-    // mismatch would let a successful logger-in pin a different email
-    // (e.g. a victim's address) onto their points_users row + session.
-    //
-    // If the body submitted an email, cross-check it. If they disagree
-    // (after normalize + lowercase), reject with email_mismatch so a
-    // tampered client surfaces clearly. If Turnkey's lookup fails, we
-    // proceed without persisting an email — never fall back to the body
-    // value.
-    const verifiedEmail = await getSuborgRootUserEmail(suborgId);
-    if (bodyEmailNorm && verifiedEmail && bodyEmailNorm !== verifiedEmail) {
-      console.warn('[auth/verify-otp] body email does not match Turnkey-verified email', {
-        suborgId,
-        // Don't log the addresses themselves — they're PII.
-      });
-      return res.status(400).json({ error: 'email_mismatch' });
+      try {
+        const result = await otpLogin({ suborgId, verificationToken: legacyToken, publicKey });
+        session = result.session;
+      } catch (e) {
+        console.error('[auth/verify-otp] otpLogin error', { message: e?.message, code: e?.code });
+        return res.status(502).json({ error: 'session_failed' });
+      }
+
+      // Persist only the verified email, even if the request supplies another value.
+      verifiedEmail = await getSuborgRootUserEmail(suborgId);
+      if (bodyEmailNorm && verifiedEmail && bodyEmailNorm !== verifiedEmail) {
+        console.warn('[auth/verify-otp] body email does not match Turnkey-verified email', { suborgId });
+        return res.status(400).json({ error: 'email_mismatch' });
+      }
     }
-    const persistEmail = verifiedEmail; // null-safe; never the body value
+    const persistEmail = verifiedEmail;
 
     let username = null;
-    let walletAddress = null;
+    let walletAddress = tournamentAccount?.walletAddress ?? null;
     try {
       await ensurePointsSchema(sql);
 
       // Pull the wallet address best-effort; don't block the login on it.
-      walletAddress = await getSuborgWalletAddress(suborgId);
+      walletAddress ??= await getSuborgWalletAddress(suborgId);
 
       const rows = await sql`
         INSERT INTO points_users (turnkey_sub_org_id, wallet_address, email)
@@ -156,8 +199,13 @@ export default async function handler(req, res) {
             email          = COALESCE(points_users.email, EXCLUDED.email)
         RETURNING username, wallet_address
       `;
-      username = rows[0]?.username || null;
-      walletAddress = rows[0]?.wallet_address || walletAddress;
+      const profile = rows[0];
+      if (tournamentAccount && profile?.wallet_address?.toLowerCase() !== tournamentAccount.walletAddress) {
+        console.error('[auth/verify-otp] tournament wallet profile does not match enrolled wallet');
+        return res.status(409).json({ error: 'session_failed' });
+      }
+      username = profile?.username || null;
+      walletAddress = profile?.wallet_address || walletAddress;
     } catch (e) {
       console.error('[auth/verify-otp] db error', { message: e?.message, code: e?.code });
       return res.status(500).json({ error: 'db_unavailable', detail: e?.message?.slice(0, 240) || null });
@@ -171,6 +219,7 @@ export default async function handler(req, res) {
         username,
       });
       setSessionCookie(res, token);
+      if (tournamentPilot) clearWormTournamentOtp(res);
     } catch (e) {
       // createSessionToken throws when POINTS_SESSION_SECRET is missing or
       // too short. Surface a distinct error so the client can flag it as a
