@@ -1,0 +1,5602 @@
+{
+ "generatedAt": "2026-12-07T01:09:34.906Z",
+ "excluded": [
+  {
+   "wormChildId": "8jqKnMxxkLmtrb5nDSC3r3DpMheHPWYEkz4tCEs81REB",
+   "reason": "no_polymarket_venue",
+   "title": "Above 83"
+  },
+  {
+   "wormChildId": "Hwc9zcjsaRFPpy63x9m1gPkSxUgmkdQuXW6c3GytC1Tv",
+   "reason": "no_polymarket_venue",
+   "title": "Above 46,250"
+  },
+  {
+   "wormChildId": "HkGPTw3MHaFCYFYyg8Eiz4R6r45p6iZz4cZvjzG3mtpD",
+   "reason": "no_polymarket_venue",
+   "title": "$0.0000125 or above"
+  },
+  {
+   "wormChildId": "8safdLRqZ8dZvkEwZPfnfY4HWs3LrU9YeqP1nLuY1EnN",
+   "reason": "no_polymarket_venue",
+   "title": "$92 or above"
+  },
+  {
+   "wormChildId": "DU88smRhi1T5gFEPPaZsUVKKQUPq6kuR78XhCmNqEAT7",
+   "reason": "no_polymarket_venue",
+   "title": "$0.000012 or above"
+  },
+  {
+   "wormChildId": "DuXDunfH4fAByEaqRCAYRbxRE1nJ9niwgMx2N5iMM9Y9",
+   "reason": "no_polymarket_venue",
+   "title": "$0.000011 or above"
+  },
+  {
+   "wormChildId": "8nsDzyEttg8kjYJFT3utXVH5RquhfgGftESYSNAo5oev",
+   "reason": "no_polymarket_venue",
+   "title": "$0.0000115 or above"
+  },
+  {
+   "wormChildId": "HcysJxDE4hQ2gDQgW59WPKeWsDCj2ZCFPyVq7zrjxAXU",
+   "reason": "no_polymarket_venue",
+   "title": "$0.0000105 or above"
+  },
+  {
+   "wormChildId": "DJ6s65C3GgbsMwMkxA7WNHQfosc7AaaydgBapnbmVLHH",
+   "reason": "no_polymarket_venue",
+   "title": "$0.000009 or above"
+  },
+  {
+   "wormChildId": "A8oCAc8nyx8VmFdLgMnYQ4HeRY9W28E4j1F3ujFntaEd",
+   "reason": "no_polymarket_venue",
+   "title": "$0.0000095 or above"
+  },
+  {
+   "wormChildId": "j25HNNpKKN7WA6P3VhiRJro195poatSSYCBDRubXgUR",
+   "reason": "no_polymarket_venue",
+   "title": "$0.0000085 or above"
+  },
+  {
+   "wormChildId": "4FA3TT7qF5S4Cjk42T1tJ5AkFNhyJKFQcVdsUp7Traxr",
+   "reason": "no_polymarket_venue",
+   "title": "$0.00001 or above"
+  },
+  {
+   "wormChildId": "7gq7HBJnfqqeKHQ42oJZHVS6G2HBd1hKE63MYV1zDv3b",
+   "reason": "no_polymarket_venue",
+   "title": "$0.000008 or above"
+  },
+  {
+   "wormChildId": "CBXHJJhVZtrYr8shr4Gufqk3SpysPfD8U8pd5cVCzjDG",
+   "reason": "no_polymarket_venue",
+   "title": "$0.0000075 or above"
+  },
+  {
+   "wormChildId": "FgoPyN46VoovubbiiLFbfDvN7BgfS7z2rdwrsWcHNAaX",
+   "reason": "no_polymarket_venue",
+   "title": "$0.000007 or above"
+  },
+  {
+   "wormChildId": "7qoHGAZ91HvMhjP9uxt8jLSFBPSapeCDBhPjq54S3sFj",
+   "reason": "no_polymarket_venue",
+   "title": "$0.0000065 or above"
+  },
+  {
+   "wormChildId": "CWu9k9UWkp5ienjsKGu1Nx5MrGyAbW83gHyggGHhJwjQ",
+   "reason": "no_polymarket_venue",
+   "title": "$0.000006 or above"
+  },
+  {
+   "wormChildId": "BUq1VtecP6ExKxPsTWiioAxpVr4YCo65o5tjXbS1GVs1",
+   "reason": "no_polymarket_venue",
+   "title": "$0.0000055 or above"
+  },
+  {
+   "wormChildId": "9pWiGefz9uG8iFdtDEq5U3rMJ7RE9Yn8vYdqZfrRnKPL",
+   "reason": "no_polymarket_venue",
+   "title": "$0.0000045 or above"
+  },
+  {
+   "wormChildId": "AHak4z7tbJbMWiYxyd6GZ4Sy8rGSpbn6dS6tDAqVhuNR",
+   "reason": "no_polymarket_venue",
+   "title": "$0.000005 or above"
+  },
+  {
+   "wormChildId": "AE5HPYz8UWYDrH7zN3KiYAg75Hk9UjW5ruoJPZCkLKn3",
+   "reason": "no_polymarket_venue",
+   "title": "$0.000004 or above"
+  },
+  {
+   "wormChildId": "Zx8ShYYzVsZJGUxVN8vmQX3NmTdazHSBrEmdXJSaBCL",
+   "reason": "no_polymarket_venue",
+   "title": "$0.0000035 or above"
+  },
+  {
+   "wormChildId": "3vY4KPA8CrqYK53BqanvCDnwg2AVLa6oUmB9dpVU8uYf",
+   "reason": "no_polymarket_venue",
+   "title": "$0.000003 or above"
+  },
+  {
+   "wormChildId": "GwiNR6mLLp1CSvwTpStRoGpwwRSytW3gDaoAEysQ3oer",
+   "reason": "no_polymarket_venue",
+   "title": "$0.0000025 or above"
+  },
+  {
+   "wormChildId": "Hc4UGC1LBupXphEWGVV4VJExn5VXbYjkbe5ujH4cnauw",
+   "reason": "no_polymarket_venue",
+   "title": "$0.000002 or above"
+  },
+  {
+   "wormChildId": "8ihy97BYSTxE9kzqPaYKh8275ZKuk8EBjbvyvc7Sp7Rz",
+   "reason": "no_polymarket_venue",
+   "title": "$0.0000015 or above"
+  },
+  {
+   "wormChildId": "3BfJbvZQ4giAbeAUytnsySNyqQRYzGBH4bk5nGsjZ2CE",
+   "reason": "no_polymarket_venue",
+   "title": "$0.000001 or above"
+  },
+  {
+   "wormChildId": "ASUx4yGTUDCEVPQCAmiHJjiT2ywrmfMT35rXEYKyFHRP",
+   "reason": "no_polymarket_venue",
+   "title": "$0.0000005 or above"
+  },
+  {
+   "wormChildId": "SpVKcuQiBcThjDQ7ubmJBUSAMkEcXC6ah2bNnYrEVrF",
+   "reason": "no_polymarket_venue",
+   "title": "$0.00001 to 0.000010499"
+  },
+  {
+   "wormChildId": "Etr8m7ieQ6zdwHWS3QAQhQrQRWXwH526TTUjKPZWD57Q",
+   "reason": "no_polymarket_venue",
+   "title": "$0.000012 to 0.000012499"
+  },
+  {
+   "wormChildId": "HSYBDzzKGEyzrAicKwz7q6U4tYTKHmbBA2ssNBbTfCSx",
+   "reason": "no_polymarket_venue",
+   "title": "$0.000009 to 0.000009499"
+  },
+  {
+   "wormChildId": "EwcgPRvKhSWxULEKmhMey3Fh8KTq64met8y4RFYZxPEg",
+   "reason": "no_polymarket_venue",
+   "title": "$0.0000095 to 0.000009999"
+  },
+  {
+   "wormChildId": "9NaSNSNXWU54yDkhp3J3diavi6QyKkiYmE8aAJpx5VUA",
+   "reason": "no_polymarket_venue",
+   "title": "$0.0000085 to 0.000008999"
+  },
+  {
+   "wormChildId": "A7mxTzrVkXmig8uz1AmZotB4XC9LdyZopeTVAP5YsYjj",
+   "reason": "no_polymarket_venue",
+   "title": "$0.000008 to 0.000008499"
+  },
+  {
+   "wormChildId": "8qS8evqUJTuMCdNCnjZf5Yqci6MfEHvxw8YXrNHk9KDn",
+   "reason": "no_polymarket_venue",
+   "title": "$0.0000075 to 0.000007999"
+  },
+  {
+   "wormChildId": "2XVb8TvC3ECyN5PB39Rxtx6Zhmp4VVhTuCKsxdESdvGo",
+   "reason": "no_polymarket_venue",
+   "title": "$0.0000009 or below"
+  },
+  {
+   "wormChildId": "EA3Cm77K5jBDqXf15zpuRftWqvSbjQHkjrqsAT6PMJjF",
+   "reason": "no_polymarket_venue",
+   "title": "$80 or above"
+  },
+  {
+   "wormChildId": "DyFiStm7TgCT2AaQDrjnQAcGdLyzyfsGbX2cv4CS7Dzn",
+   "reason": "no_polymarket_venue",
+   "title": "$79 or above"
+  },
+  {
+   "wormChildId": "HpWU8eRT1KRCoycCLeZF6TqnoFg2aCkMAm9UuU7Vqdz",
+   "reason": "no_polymarket_venue",
+   "title": "$78 or above"
+  },
+  {
+   "wormChildId": "FnFH36Du74gSk5L5cuZ6xCj8xht3iwd99oBSQ1ZW6BbL",
+   "reason": "no_polymarket_venue",
+   "title": "$77 or above"
+  },
+  {
+   "wormChildId": "7GAPc8RMUWue4Crm6xnxG5dvhXJKVQ4iPNEH6oLtBVhN",
+   "reason": "no_polymarket_venue",
+   "title": "$76 or above"
+  },
+  {
+   "wormChildId": "EXe5fgCbAYcGGzoZniKhyNiknNCyE9Spr14gpWTkt8Eb",
+   "reason": "no_polymarket_venue",
+   "title": "$75 or above"
+  },
+  {
+   "wormChildId": "38BDjpGVhnqtVUQ9JZF2nfycWfLqt5LkPQfmUcDG9rgC",
+   "reason": "no_polymarket_venue",
+   "title": "$74 or above"
+  },
+  {
+   "wormChildId": "6zmDP93oZYGerYHwnrKMovDptLWyzXovTSooSPeTzXmR",
+   "reason": "no_polymarket_venue",
+   "title": "$73 or above"
+  },
+  {
+   "wormChildId": "GWUET7npropjzwUM3njKYWZhcVuUpmngGk6UCULBPDYz",
+   "reason": "no_polymarket_venue",
+   "title": "$71 or above"
+  },
+  {
+   "wormChildId": "AejewAPNrfNqmtNG8GYVT93Jmx1ujDxUHupgv24S3zCQ",
+   "reason": "no_polymarket_venue",
+   "title": "$72 or above"
+  },
+  {
+   "wormChildId": "HpvUCbS1wZ5LHmZNopNQpBjrP2FiRyPLgbV6jzV8uGgM",
+   "reason": "no_polymarket_venue",
+   "title": "$70 or above"
+  },
+  {
+   "wormChildId": "CyzWFEdhkxpczgvSQhEWvzYm1LujPs8waaGLiAMVvm8q",
+   "reason": "no_polymarket_venue",
+   "title": "$69 or above"
+  },
+  {
+   "wormChildId": "J4eLqpmuUrh49Jy5tqGqyRSySYzdcXDyG8fPfSHQshq2",
+   "reason": "no_polymarket_venue",
+   "title": "$41.9999 or below"
+  },
+  {
+   "wormChildId": "2iXiy2sNZBGyYurF9e1EMMHhyiNEi9uW5zaysaTnnZXN",
+   "reason": "no_polymarket_venue",
+   "title": "$51 to 51.9999"
+  },
+  {
+   "wormChildId": "9oRGuWkUfBph4pyb1ggWPHTxPR27gJDLosL4izNe4utr",
+   "reason": "no_polymarket_venue",
+   "title": "$48 to 48.9999"
+  },
+  {
+   "wormChildId": "HDqFPDYm3msLCQySnRLFTQNmZ4cdf6xneZvMSrcpp2e5",
+   "reason": "no_polymarket_venue",
+   "title": "$50 to 50.9999"
+  },
+  {
+   "wormChildId": "4SHT9zbaiiJ5JcwGEv5dZr1xSw3vFgfyQZeCcAhmHhoL",
+   "reason": "no_polymarket_venue",
+   "title": "$49 to 49.9999"
+  },
+  {
+   "wormChildId": "31nYZpy8oNwsHYc3PLdCSZMrVsdEA8qS2zY6SCFjyFjC",
+   "reason": "no_polymarket_venue",
+   "title": "$47 to 47.9999"
+  },
+  {
+   "wormChildId": "2jTDEJ4Y1D79K7Y4MAAYBNjPwJRRt3Lsxiwdh8abhayT",
+   "reason": "no_polymarket_venue",
+   "title": "$46 to 46.9999"
+  },
+  {
+   "wormChildId": "A9Fq45Et883oLf6edo8d4MWRjKddVKvW8YL1tGCfdLPW",
+   "reason": "no_polymarket_venue",
+   "title": "$44 to 44.9999"
+  },
+  {
+   "wormChildId": "875mMDC7n4cDBjt1LGqBWX31USZu2SkZTJWJX4diTHkW",
+   "reason": "no_polymarket_venue",
+   "title": "$45 to 45.9999"
+  },
+  {
+   "wormChildId": "23XDQuTCM2BAarYkv1X72Q8aaBSMCc8TdoXVTaU8jpco",
+   "reason": "no_polymarket_venue",
+   "title": "$43 to 43.9999"
+  },
+  {
+   "wormChildId": "DS5UJbi7sNCs4RfXWaLZaxgFyvCLb7NcFb62pMdPYv5W",
+   "reason": "no_polymarket_venue",
+   "title": "$54 to 54.9999"
+  },
+  {
+   "wormChildId": "5ecmug8tqZzWvSqPZGoMsicJ645x6k8Ep1tNCDuEvqJh",
+   "reason": "no_polymarket_venue",
+   "title": "$56 to 56.9999"
+  },
+  {
+   "wormChildId": "3hYaTn9mv8Py2bUNJibT9hKucbWiDwp4Vy31RGDtHKLT",
+   "reason": "no_polymarket_venue",
+   "title": "$52 to 52.9999"
+  },
+  {
+   "wormChildId": "CQcp1m776o9cNihmbZAjvVEzboTVmbFFPJcp1MXJqj94",
+   "reason": "no_polymarket_venue",
+   "title": "$53 to 53.9999"
+  },
+  {
+   "wormChildId": "AJwJjsaLhsuCP8ZDtpqfaZpjnWjKuaCzMzfhLEL3Fgav",
+   "reason": "no_polymarket_venue",
+   "title": "$55 to 55.9999"
+  },
+  {
+   "wormChildId": "9owL64jZaQ9gxzo6s7vz1JBSYhC4USaUpkMMJCRzkrEa",
+   "reason": "no_polymarket_venue",
+   "title": "$57 to 57.9999"
+  },
+  {
+   "wormChildId": "9CBsUXXNUcgcWbLff3eHnmDPqCMPe4RdReUokzCcRKFH",
+   "reason": "no_polymarket_venue",
+   "title": "$58 to 58.9999"
+  },
+  {
+   "wormChildId": "7MfCjTyzRDgQuNkJgwszRbT9VMXNQ9hGZtW8HMSYLjRR",
+   "reason": "no_polymarket_venue",
+   "title": "$60 to 60.9999"
+  },
+  {
+   "wormChildId": "BVs81siFVjbCN8WebJSYATfNusyhArRMUUcdPjiy2Vjb",
+   "reason": "no_polymarket_venue",
+   "title": "$61 to 61.9999"
+  },
+  {
+   "wormChildId": "DP2DRsAp2Tyj63WyiMuMiddyR944cowxQVnKBgiVCAEb",
+   "reason": "no_polymarket_venue",
+   "title": "$2,000 or above"
+  },
+  {
+   "wormChildId": "AoWg6mp8Rw5QXd4671W9TkjakRNznpQP72JFawz25Cc3",
+   "reason": "no_polymarket_venue",
+   "title": "$42 to 42.9999"
+  },
+  {
+   "wormChildId": "EX9EUWP5hry8fTmSL5JKs5wizcafS65W8S7aatni9gRH",
+   "reason": "no_polymarket_venue",
+   "title": "$1,880 or above"
+  },
+  {
+   "wormChildId": "3gTVn4nP1E1Wmk8N2aiU2B4hrpaeYvpS2StkMiUKAU7H",
+   "reason": "no_polymarket_venue",
+   "title": "$1,800 or above"
+  },
+  {
+   "wormChildId": "9so5iqwCJiiTmuJ2C6uUGDt44TcTBJKx6TRxf6YcGdfE",
+   "reason": "no_polymarket_venue",
+   "title": "$1,840 or above"
+  },
+  {
+   "wormChildId": "4aDZB9ZW4CBrXRtXCKjn3qpvBBooJsYkqnRS4ASdM6b3",
+   "reason": "no_polymarket_venue",
+   "title": "$1,760 or above"
+  },
+  {
+   "wormChildId": "Dn22zK1rWuxtDueyEmwiC3RdagQKmSs4pf5HE3nCXXy9",
+   "reason": "no_polymarket_venue",
+   "title": "$1,640 or above"
+  },
+  {
+   "wormChildId": "BaUbAXZEofnsBU2Gdv9vXyTZDUAKoqr8HhbBvA9rAPi5",
+   "reason": "no_polymarket_venue",
+   "title": "$1,560 or above"
+  },
+  {
+   "wormChildId": "3a1gLQEaXsHYE5y27KQ8kY1v23qNjAuPAYz8embgzbat",
+   "reason": "no_polymarket_venue",
+   "title": "$1,520 or above"
+  },
+  {
+   "wormChildId": "4VNCcWzuxysMB6soaMrZW2W4XM7gpCbEEwP3haF7R1Gy",
+   "reason": "no_polymarket_venue",
+   "title": "$1,440 or above"
+  },
+  {
+   "wormChildId": "J76VZPxyJempo1f8d7ShhibzCKyoFYSs3aiCfp6mUStE",
+   "reason": "no_polymarket_venue",
+   "title": "$1,600 or above"
+  },
+  {
+   "wormChildId": "9QHTAsLKQneTZEomzJ9WoWfdYw81LVLkLEN2iEMooZpn",
+   "reason": "no_polymarket_venue",
+   "title": "$1,480 or above"
+  },
+  {
+   "wormChildId": "36BQWGgUzk4FWyhHkyLfWBjtDG5kwu64GzCk7UsW9RHo",
+   "reason": "no_polymarket_venue",
+   "title": "$1,400 or above"
+  },
+  {
+   "wormChildId": "798sSRbwxaAPa8FPgiv4EuYDAQrxPtpSoby5rL1HRd57",
+   "reason": "no_polymarket_venue",
+   "title": "$1,360 or above"
+  },
+  {
+   "wormChildId": "DHykEGJQ6ewR9bdipXta9ZrtBE6p3K9L5SAAmhek6SgL",
+   "reason": "no_polymarket_venue",
+   "title": "$1,320 or above"
+  },
+  {
+   "wormChildId": "EP9gMRDVnmsEhNaijH9rkxjVB3qv1mVSLHt4MX2nUJqP",
+   "reason": "no_polymarket_venue",
+   "title": "$1,280 or above"
+  },
+  {
+   "wormChildId": "4bi3w2hhmbuqns5iPdAZMSwU6M99mG5Wk6kJDRhBsdqm",
+   "reason": "no_polymarket_venue",
+   "title": "$1,200 or above"
+  },
+  {
+   "wormChildId": "HSDAomga8exFUU24wDqb4ktRnvqWHpQUcLizoFTpYYpS",
+   "reason": "no_polymarket_venue",
+   "title": "$1,160 or above"
+  },
+  {
+   "wormChildId": "89wQuduWdohGca8iSYjzVaECCy1Tt5TQkCrRcqYKDoCG",
+   "reason": "no_polymarket_venue",
+   "title": "$1,120 or above"
+  },
+  {
+   "wormChildId": "5vUzug9pAbddatHbCWT6GrbcntZnWB8gGZE2Uo9rqACv",
+   "reason": "no_polymarket_venue",
+   "title": "$1,080 or above"
+  },
+  {
+   "wormChildId": "9gL94RvnVrUEVpVNDvU4Zy5GzZz7Etr643C6Jem4M9pt",
+   "reason": "no_polymarket_venue",
+   "title": "$1,040 or above"
+  },
+  {
+   "wormChildId": "8SmmFTCPjppnNx6UhuoExBRjSkn5AqFH4yDx59E3zvET",
+   "reason": "no_polymarket_venue",
+   "title": "$1,000 or above"
+  },
+  {
+   "wormChildId": "HoXyH5TgVMDvPD73oF5t97A3ptwyf8ESutWxCuYXrJrY",
+   "reason": "no_polymarket_venue",
+   "title": "$960 or above"
+  },
+  {
+   "wormChildId": "D8L7XBjtpA2K9SFhraLWLRyvCj7paMrK6Aa44UmRZYGE",
+   "reason": "no_polymarket_venue",
+   "title": "$2,160 or above"
+  },
+  {
+   "wormChildId": "82fsLrAg1dd8gpoRMxPTZaF5oajEUzQ64gPNwB1ZtxuU",
+   "reason": "no_polymarket_venue",
+   "title": "$2,120 to 2,159.99"
+  },
+  {
+   "wormChildId": "4sr9kshHP8BgXxJQQcNRFfzKdnn2TvXJ6CPXZc5WVrnY",
+   "reason": "no_polymarket_venue",
+   "title": "$2,080 to 2,119.99"
+  },
+  {
+   "wormChildId": "3tv76MsErnGRBtK8RshCs3NfJQt6nh25ieRZMyRF9qSG",
+   "reason": "no_polymarket_venue",
+   "title": "$2,040 to 2,079.99"
+  },
+  {
+   "wormChildId": "Duec5GMWZFu5taJat687kBZCbfB1KuyQmHFy3hFTawGz",
+   "reason": "no_polymarket_venue",
+   "title": "$2,000 to 2,039.99"
+  },
+  {
+   "wormChildId": "2RHQ3FUnN2YRwaGFvZETJ7vEgYLm9ZCKootLTxEGwYAY",
+   "reason": "no_polymarket_venue",
+   "title": "$1,960 to 1,999.99"
+  },
+  {
+   "wormChildId": "8Koaq2WWPUuNMh5PPBFPua1PfY1Qd59seWogNAUSWyPd",
+   "reason": "no_polymarket_venue",
+   "title": "$1,560 to 1,599.99"
+  },
+  {
+   "wormChildId": "8ycvq3d24rvFytbSNH1ye38KNndfAEseABGREDo7dT5L",
+   "reason": "no_polymarket_venue",
+   "title": "$1,040 to 1,079.99"
+  },
+  {
+   "wormChildId": "78FEyWri94MxxTFSWeNH1kqSvrNKfRG5kxSkhWxAbJM1",
+   "reason": "no_polymarket_venue",
+   "title": "$1,920 to 1,959.99"
+  },
+  {
+   "wormChildId": "A21DTVXU41oFypod1rdiCcPc3dTnWyAq3prYkB7sN8Pw",
+   "reason": "no_polymarket_venue",
+   "title": "$1,880 to 1,919.99"
+  },
+  {
+   "wormChildId": "EGj59FtwVh98KNaQ2xtFyntHxMK55N799bkbru5hFbhC",
+   "reason": "no_polymarket_venue",
+   "title": "$1,800 to 1,839.99"
+  },
+  {
+   "wormChildId": "HYx9DADmwxocD1487gXs538a3ZrBZz7VzFbK5zs3CMPF",
+   "reason": "no_polymarket_venue",
+   "title": "$1,840 to 1,879.99"
+  },
+  {
+   "wormChildId": "9mFSqh4UMjgWbba9x4Mnhn89B4Khqhkn9r5VudvEEt4P",
+   "reason": "no_polymarket_venue",
+   "title": "$1,760 to 1,799.99"
+  },
+  {
+   "wormChildId": "D2kKRHbj13Q6xT8QbRBRBnQ54cLKuLTmUtGxd7uZhfCd",
+   "reason": "no_polymarket_venue",
+   "title": "$1,720 to 1,759.99"
+  },
+  {
+   "wormChildId": "GQFKiyg6UJHgAhjuCcVddQ1B5tRXvni51BY3JpgspkJg",
+   "reason": "no_polymarket_venue",
+   "title": "$1,680 to 1,719.99"
+  },
+  {
+   "wormChildId": "ADCkYQQDNUGdaKieEP7DcqY6gQquJCw9L1LDMgTmHKyg",
+   "reason": "no_polymarket_venue",
+   "title": "$1,080 to 1,119.99"
+  },
+  {
+   "wormChildId": "DB4PELRLKXBxBTVYgNiV3DKgf8uzT8Cj1BwxL9NUPRzc",
+   "reason": "no_polymarket_venue",
+   "title": "$960 to 999.99"
+  },
+  {
+   "wormChildId": "5e52bJM2a5WKexkEyFMdevnPe5TMiHrKoadK2pESgyPX",
+   "reason": "no_polymarket_venue",
+   "title": "$1,000 to 1,039.99"
+  },
+  {
+   "wormChildId": "9Mbe2F4rD7HkJrRdYWbmLCf3JLRjmEFRoW2uFj2LVCUX",
+   "reason": "no_polymarket_venue",
+   "title": "$1,640 to 1,679.99"
+  },
+  {
+   "wormChildId": "5ZpzmHhnJ8Nsd36S1TCCjZNUAaSahbR64EnQNL3rM7fn",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "9U1R1LHbw7hN2wnsCPzPb1jkZE9dBRU9LU7NsiYJq9y4",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "7C9qKERMWkzEGx4ozaqdKt7hWnL5kfUFY6dPb1DaXTzM",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "GMj4HAoGgojdxmzdFvwBTafnEm3hUGEUav2gLjZDhEzv",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "DMrjfZpCLKnfvoN1C3dN8kNLUfAgVkANxuKDM4PUsfWs",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "46GL4bhZvNY5nTdNFRzST89qB5929gjr6Scv1zf5E2Mv",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "PPvzeKGBRj4MgMcMapsqAsHngtR57ryQs3NiRUFhUbr",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "47HmmGpmwEkqAUEA6W9jKT1PFruaVW6KDv1UT7cqJjy4",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "GNeKPuKcVyRtBEkzAr8TAsUR5maPn9qxLRW9nikQvRtm",
+   "reason": "no_polymarket_venue",
+   "title": "$1,480 to 1,519.99"
+  },
+  {
+   "wormChildId": "FgWCbmDYV9T1zrEkuKbr4qrnuYVcUnLYPQBv8t7YYHCH",
+   "reason": "no_polymarket_venue",
+   "title": "$1,400 to 1,439.99"
+  },
+  {
+   "wormChildId": "CUsfF9f8YaSJx12GRUXVYgiwSzK4zAe6Ejih9ZbKYEUL",
+   "reason": "no_polymarket_venue",
+   "title": "$1,440 to 1,479.99"
+  },
+  {
+   "wormChildId": "J8uiL2CfVj6t2pANdjuebk7h2dv1zajE5WD7wp4CNeRM",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "FWfMSbVApYvuczFpJ94muXYXHzMqhJbuQcgS8VwDbdv1",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "4FaDXqv4sBik14ruDfnVG1B7nKpEGcrnftCTtLPEEEGH",
+   "reason": "no_polymarket_venue",
+   "title": "$0.11 or above"
+  },
+  {
+   "wormChildId": "FDK8DT6Wmp2v3pRYKfPCa7aZBRRRYXS6WeU2EivgbwoY",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "AC79Fz7F6i9J8xnauFLNkEjrkdXrUmoADFy9uAnHmPfw",
+   "reason": "no_polymarket_venue",
+   "title": "$0.09 or above"
+  },
+  {
+   "wormChildId": "7ZBMpsHuMKTowrLK33uJtYkSKYYGP34uJ6huNdjimZKD",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "J31dd5RhUkkHuW1zVWiwjh2SjEL18h4N5U952rvP7eRG",
+   "reason": "no_polymarket_venue",
+   "title": "$0.055 or above"
+  },
+  {
+   "wormChildId": "HDoan7sKfsQb2KY4q5wdzHTGVCzSaZ5rdg9ecgbopDSE",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "9TjaDhcDURTJHyWXYcN6aUXemFZuZWqkomZRdexscpn1",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "2HWQNGEPAPrEzDPdTwShEyqNJz7n3xqrWugJ8PHbRpX7",
+   "reason": "no_polymarket_venue",
+   "title": "$0.085 or above"
+  },
+  {
+   "wormChildId": "Fg3AUG8toyGwfwuc8dGQmTHALJ9YRt5uYrVyCMpAxZyQ",
+   "reason": "no_polymarket_venue",
+   "title": "$0.065 or above"
+  },
+  {
+   "wormChildId": "EmEcJpTxCejJCmmE3123NNmLbPSGCJnhjLjEbaToAKVc",
+   "reason": "no_polymarket_venue",
+   "title": "$0.045 or above"
+  },
+  {
+   "wormChildId": "HpJgbs677pFyQqzJSfoF6unQJtuBjLcoG5YNwU7rgKiZ",
+   "reason": "no_polymarket_venue",
+   "title": "$0.075 or above"
+  },
+  {
+   "wormChildId": "Hpbn7h87hYKCaDvCRJdUebEja6Hzb8BTgQgfLFBey4jv",
+   "reason": "no_polymarket_venue",
+   "title": "$0.035 or above"
+  },
+  {
+   "wormChildId": "Gty9vcFufb7e8mThPJtQ9AHDDdbqpbFUVQn6hGVGQyrq",
+   "reason": "no_polymarket_venue",
+   "title": "$0.05 or above"
+  },
+  {
+   "wormChildId": "9EEBJa5TCStjr7FKNz38RuVWre6aeY8SSJbpeyLHtweq",
+   "reason": "no_polymarket_venue",
+   "title": "$0.03 or above"
+  },
+  {
+   "wormChildId": "4TNGEjwBNsmwr4mcWtxnddjvNkRzGWnD5Nh8QrnQjca3",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "6coG9KdsW6MkWG6gLR3y8cqKygWazCuf1ryNZYcNmEtp",
+   "reason": "no_polymarket_venue",
+   "title": "$0.025 or above"
+  },
+  {
+   "wormChildId": "2thJuigTFdjFXXSyt4BNBCjsNyrcZzWKsDgFLgmkMWai",
+   "reason": "no_polymarket_venue",
+   "title": "$0.015 or above"
+  },
+  {
+   "wormChildId": "B9X9J1avVA63u79j1jCRyxBABxRQvHjyQrcXeWEpvmeu",
+   "reason": "no_polymarket_venue",
+   "title": "$0.005 or above"
+  },
+  {
+   "wormChildId": "HYRtQMLdAcyP7WcJ5MmRVRV5ZPkx5PrNYybdUQkpY4eD",
+   "reason": "no_polymarket_venue",
+   "title": "$0.01 or above"
+  },
+  {
+   "wormChildId": "JBRNMePRQVpH4Kb5skzAeAAFmXwxJZamiqEoxPaRDiJy",
+   "reason": "no_polymarket_venue",
+   "title": "$0.02 or above"
+  },
+  {
+   "wormChildId": "HBMkENtvUxfPW9TTXrLMk2vt138u1HuLYj8PjrgK6Ft6",
+   "reason": "no_polymarket_venue",
+   "title": "$0.04 or above"
+  },
+  {
+   "wormChildId": "EFA7PJQQ95An3nr68ktPoQ2uXx2Cj3E64CKGqCsxRBfU",
+   "reason": "no_polymarket_venue",
+   "title": "$0.125 to 0.1299999"
+  },
+  {
+   "wormChildId": "CKJsp6zKPywH2vB9j5wYGPvBr3MkQ7WSWTu47qfzfpcG",
+   "reason": "no_polymarket_venue",
+   "title": "$0.12 to 0.1249999"
+  },
+  {
+   "wormChildId": "2Ksp5sQQEKe2xLVMyXGgvT5qFM6Ds1uww2YmbR6Pnzb8",
+   "reason": "no_polymarket_venue",
+   "title": "$0.135 or above"
+  },
+  {
+   "wormChildId": "HVMkijTYSFxuW43jNFF4rK3PSpxLAEwa2WiTZHPZZUKg",
+   "reason": "no_polymarket_venue",
+   "title": "$0.115 to 0.1199999"
+  },
+  {
+   "wormChildId": "CRz6eyo5JVKSrGqCw8fY3BYXRrDwyp6My3vkSpaUkqNK",
+   "reason": "no_polymarket_venue",
+   "title": "$0.11 to 0.1149999"
+  },
+  {
+   "wormChildId": "Eosj5JCuCZgbNrpmTPmaD2k3Q6Kh7U27XTdHB5fQsTjx",
+   "reason": "no_polymarket_venue",
+   "title": "$0.095 to 0.0999999"
+  },
+  {
+   "wormChildId": "HMpWRaNUNexLEnoUfGgF5KGUSB2VJ9Sv2mQ5ZgF9aDfr",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "D1XcHWReCAdZLkAaYR7QVZnNHyCbxC1VRTN591TDz13u",
+   "reason": "no_polymarket_venue",
+   "title": "$0.105 to 0.1099999"
+  },
+  {
+   "wormChildId": "9ZLXmVTzcdxRjWBXhySns45bh7BacVA6wFmtad58jutg",
+   "reason": "no_polymarket_venue",
+   "title": "$0.08 to 0.0849999"
+  },
+  {
+   "wormChildId": "G9haJg4nLi1NvbQxmvSTRosxMwPzY9JFxWHg4oUQierE",
+   "reason": "no_polymarket_venue",
+   "title": "$0.075 to 0.0799999"
+  },
+  {
+   "wormChildId": "8stCGcax5TnqiTA2wrX8qcFCYbnavqWsreR4P7nsySa8",
+   "reason": "no_polymarket_venue",
+   "title": "$0.085 to 0.0899999"
+  },
+  {
+   "wormChildId": "gb6YfHV2Azj3eWzmRq2F8stHqogdxFyjXK323HJhWNr",
+   "reason": "no_polymarket_venue",
+   "title": "$0.07 to 0.0749999"
+  },
+  {
+   "wormChildId": "FoSN4tkRPq9MQgnnFxR8yu3HWNR2aWS55rcawab1oyaK",
+   "reason": "no_polymarket_venue",
+   "title": "$0.1 to 0.1049999"
+  },
+  {
+   "wormChildId": "FxkjSxyemcxEipsZoAFu5G82kXKr675i33Ac5BHxzswY",
+   "reason": "no_polymarket_venue",
+   "title": "$0.06 to 0.0649999"
+  },
+  {
+   "wormChildId": "EYgdr2vkNGZQBRyFZM4ny24NjWfpKByA2472iyfxUuRC",
+   "reason": "no_polymarket_venue",
+   "title": "$0.035 to 0.0399999"
+  },
+  {
+   "wormChildId": "4L4NiCNd5nUMhS9YgNfeaEpQ5cMcCaQfgGeoctbkQvgG",
+   "reason": "no_polymarket_venue",
+   "title": "$0.055 to 0.0599999"
+  },
+  {
+   "wormChildId": "CYzcvZj7bYGnWeo7wvqwmtwCNbbZsAfqK2xWAxFmWTQJ",
+   "reason": "no_polymarket_venue",
+   "title": "$0.09 to 0.0949999"
+  },
+  {
+   "wormChildId": "Ef3stKMS1KiBSrWWRpLQzP4PHrxNsL28coDrmFqyeTSj",
+   "reason": "no_polymarket_venue",
+   "title": "$0.02 to 0.0249999"
+  },
+  {
+   "wormChildId": "Cys15EAAJWrDfajTwbsTYJ7wyohNPXAs2wPw3PhbLsiG",
+   "reason": "no_polymarket_venue",
+   "title": "$0.025 to 0.0299999"
+  },
+  {
+   "wormChildId": "8VqcBMQU34LvLV1CZn3iucfqkohS123k2qA2biZeL82j",
+   "reason": "no_polymarket_venue",
+   "title": "$0.015 to 0.0199999"
+  },
+  {
+   "wormChildId": "FYD6A8Jf55JHy39Lyq858kLK9TMfU3pp55z5ULBjGu7M",
+   "reason": "no_polymarket_venue",
+   "title": "$0.01 to 0.0149999"
+  },
+  {
+   "wormChildId": "HCAsfbwqK98hEyxHvxummodXC3U1BKfqD4iMtR6F3tWu",
+   "reason": "no_polymarket_venue",
+   "title": "$0.03 to 0.0349999"
+  },
+  {
+   "wormChildId": "5fC2KQh2Bhb7v68N8rwzYQEJh2zZFyLfq4Wx1wcR4Ys3",
+   "reason": "no_polymarket_venue",
+   "title": "$0.0099999 or below"
+  },
+  {
+   "wormChildId": "HPyotAuQKtcTuL8vnHnWihhfRbfAEW8FFGGAioYu9DA1",
+   "reason": "no_polymarket_venue",
+   "title": "$0.04 to 0.0449999"
+  },
+  {
+   "wormChildId": "ZkA3hFYmb8Q74ucemEmoqyXmugwNkMGDtPmnfMVCbcp",
+   "reason": "no_polymarket_venue",
+   "title": "$0.05 to 0.0549999"
+  },
+  {
+   "wormChildId": "2EwXCyGvS8Nbiey1ndTHUF7pTHgUSJWtL9hNni7spR7g",
+   "reason": "no_polymarket_venue",
+   "title": "$0.045 to 0.0499999"
+  },
+  {
+   "wormChildId": "Fcm1x4XRCNdbJj444uYXDF7hmQjw8S3dCL9eP1BYTaCA",
+   "reason": "no_polymarket_venue",
+   "title": "$54,250 or above"
+  },
+  {
+   "wormChildId": "ELuiECi9UEDW4sGpXdkFDNneryURrLWotLYNp1mWTk5J",
+   "reason": "no_polymarket_venue",
+   "title": "$0.065 to 0.0699999"
+  },
+  {
+   "wormChildId": "DoAuNyNjrPPieCw5pvafLXzNhxEJHch7gch63KXswT8w",
+   "reason": "no_polymarket_venue",
+   "title": "$54,000 or above"
+  },
+  {
+   "wormChildId": "H8q4B7HkijAXqwBsMvo6dFgTjcj2Xbi1sfmG1qiG7dMf",
+   "reason": "no_polymarket_venue",
+   "title": "$53,750 or above"
+  },
+  {
+   "wormChildId": "H2vN1YLTS1eJLHyxwSHJmBMUGgyTVET7MUcCrfe4TYGa",
+   "reason": "no_polymarket_venue",
+   "title": "$53,250 or above"
+  },
+  {
+   "wormChildId": "FsCXTgZqPFvdsmvKyE37wGiF8eL66u5e3FErW2mMC6NX",
+   "reason": "no_polymarket_venue",
+   "title": "$53,500 or above"
+  },
+  {
+   "wormChildId": "DhwyB8Gn85Dph2hkzpb1x2sy9gQBko4zdgarXJAX1GGi",
+   "reason": "no_polymarket_venue",
+   "title": "$52,250 or above"
+  },
+  {
+   "wormChildId": "C56QuZbnoVyr1rRiG9CJFtf4dP8TcBchRH9WtjMpvLmj",
+   "reason": "no_polymarket_venue",
+   "title": "$53,000 or above"
+  },
+  {
+   "wormChildId": "FytedYpstbZKPbcbd59RU37pLuiH1tQXXBdNvbW6RUhQ",
+   "reason": "no_polymarket_venue",
+   "title": "$52,750 or above"
+  },
+  {
+   "wormChildId": "B6JYFEGh7KEbpA1PD1N3B7kniX9WHdFZ7Pcgx8RJvhff",
+   "reason": "no_polymarket_venue",
+   "title": "$52,500 or above"
+  },
+  {
+   "wormChildId": "5xEqQLra3x55deUUAepePefa26MKiDtHsh7SvfqydTYB",
+   "reason": "no_polymarket_venue",
+   "title": "$52,000 or above"
+  },
+  {
+   "wormChildId": "HNkgDzQh5bXBK3PWVZ4kUNPNNu4oJjeNsjonfMFUhq5f",
+   "reason": "no_polymarket_venue",
+   "title": "$51,750 or above"
+  },
+  {
+   "wormChildId": "CSDNhvp63JgBrspia1PcSKwGwiTdr2Lqe81vJt68nyf6",
+   "reason": "no_polymarket_venue",
+   "title": "$51,500 or above"
+  },
+  {
+   "wormChildId": "H8KitvmA4MSVPkcfgkLrKahajFGYpZR68HGG9Wk3xybK",
+   "reason": "no_polymarket_venue",
+   "title": "$51,000 or above"
+  },
+  {
+   "wormChildId": "DD3A628KGm33hRhdg1T9fkkqYY1uLtiXe7ZizwVpmx7H",
+   "reason": "no_polymarket_venue",
+   "title": "$50,750 or above"
+  },
+  {
+   "wormChildId": "9SMNpYcesQDkSeq7FbhhVcnh1ATv9gDGoNb3VK3GQTKP",
+   "reason": "no_polymarket_venue",
+   "title": "$50,500 or above"
+  },
+  {
+   "wormChildId": "5Dfh1j5mioqBf1uddTh2cAgZ2zTUQ3FbQNXTnVfQRaSU",
+   "reason": "no_polymarket_venue",
+   "title": "$51,250 or above"
+  },
+  {
+   "wormChildId": "FHfRohTVhXrsCfGDDMwmcz2EErNvVv7bLXSeitubDUUs",
+   "reason": "no_polymarket_venue",
+   "title": "$50,250 or above"
+  },
+  {
+   "wormChildId": "EwRtZFnP5oEwKZKvNSrJmXoRZypZujtwk8SHAGw7XZYd",
+   "reason": "no_polymarket_venue",
+   "title": "$50,000 or above"
+  },
+  {
+   "wormChildId": "AibUprJeq1R44mp9rF2myK7VNe4bHQvEPECHJie643Ag",
+   "reason": "no_polymarket_venue",
+   "title": "$49,500 or above"
+  },
+  {
+   "wormChildId": "9xkHU9dtAvguoWWhRctcfVHfMmskkNodTorsjjKzhVRP",
+   "reason": "no_polymarket_venue",
+   "title": "$49,750 or above"
+  },
+  {
+   "wormChildId": "3YqEZXqALJdWyPLEPvTiT7fuPrnHez76uGEKKHDU7NL6",
+   "reason": "no_polymarket_venue",
+   "title": "$49,250 or above"
+  },
+  {
+   "wormChildId": "8BNMj8VMoTvxfJeExQ4DFyqCpLuNcXNKKxj2vi7DyKWa",
+   "reason": "no_polymarket_venue",
+   "title": "$49,000 or above"
+  },
+  {
+   "wormChildId": "3qBdyvQYFnZVPR4bTwTAPCeWWwcJfw3wC6xqmTHDw8gL",
+   "reason": "no_polymarket_venue",
+   "title": "$48,750 or above"
+  },
+  {
+   "wormChildId": "9TuUUdXcoPt6cBSayD2Vj9aNbSRwUWqGtzCvYkvr6LHv",
+   "reason": "no_polymarket_venue",
+   "title": "$48,250 or above"
+  },
+  {
+   "wormChildId": "9t6zjnBhBLrUyqRKUKgajxL5pumhosHeQqW4QUesNYHr",
+   "reason": "no_polymarket_venue",
+   "title": "$48,500 or above"
+  },
+  {
+   "wormChildId": "H7vjSyLhduX22DCx4nGd6RrrMi2AyN8xsrjgkGHna5Lj",
+   "reason": "no_polymarket_venue",
+   "title": "$48,000 or above"
+  },
+  {
+   "wormChildId": "E3gZpfqspHjzUZTHEAkEenKink1UQDPj525NxyXNhGBK",
+   "reason": "no_polymarket_venue",
+   "title": "$47,500 or above"
+  },
+  {
+   "wormChildId": "3pxhFhwuMb6LMiAvmqUNvyA9B9eVujGJLZBx22qz1z9e",
+   "reason": "no_polymarket_venue",
+   "title": "$47,750 or above"
+  },
+  {
+   "wormChildId": "GNahtjySNgFHyCVkLgU1URp4f21Yqv7EMpzMJt1D8yac",
+   "reason": "no_polymarket_venue",
+   "title": "$47,250 or above"
+  },
+  {
+   "wormChildId": "6YoqV2RuTTDem4YbnP15jz3xkPjGuBurtm8fh2XUQdky",
+   "reason": "no_polymarket_venue",
+   "title": "$47,000 or above"
+  },
+  {
+   "wormChildId": "DpabkK8q28JWWU4aS5mCLxAMFG3BbZ1X7foP6pcv5w1n",
+   "reason": "no_polymarket_venue",
+   "title": "$46,500 or above"
+  },
+  {
+   "wormChildId": "Lz9BNT3BYWY9Pvf2dVkFbqFuLUo7JzwdQBh36BBNYim",
+   "reason": "no_polymarket_venue",
+   "title": "$46,750 or above"
+  },
+  {
+   "wormChildId": "8ien3jAMgDRFvwUK2ejm1Jrjdan3SgyZiZqiCshPzeM",
+   "reason": "no_polymarket_venue",
+   "title": "$46,250 or above"
+  },
+  {
+   "wormChildId": "GAFnUiYUn9yJCGpGDBMtqQhyGksCzot5xvtC3XDYQHWN",
+   "reason": "no_polymarket_venue",
+   "title": "$45,500 or above"
+  },
+  {
+   "wormChildId": "Eq99nP3GEsfyQSPVGHxHKGScmvRoRncSmcBwUPqxvUUi",
+   "reason": "no_polymarket_venue",
+   "title": "$46,000 or above"
+  },
+  {
+   "wormChildId": "4Hc3z2TugCA2VEAARXYeQDdeUxTt5kKQSJ5p9e4T39u4",
+   "reason": "no_polymarket_venue",
+   "title": "$45,750 or above"
+  },
+  {
+   "wormChildId": "5qD5C4pJTpEggLsLk5Rx2YzxszPDQwBRcZgWdReFicJ8",
+   "reason": "no_polymarket_venue",
+   "title": "$45,250 or above"
+  },
+  {
+   "wormChildId": "CzBssKmWJNZmgPCG319V6WsHFANQcAdLFV1GfbxYcZGy",
+   "reason": "no_polymarket_venue",
+   "title": "$45,000 or above"
+  },
+  {
+   "wormChildId": "2M2YDq1G6bnnxBaBv1jz4JktaQQwr6U6q2HMUMF6krWW",
+   "reason": "no_polymarket_venue",
+   "title": "$44,750 or above"
+  },
+  {
+   "wormChildId": "7iFEuTPLbJXfDhiA8XoiPearfC3umWV1xA34poYThAkK",
+   "reason": "no_polymarket_venue",
+   "title": "$44,000 or above"
+  },
+  {
+   "wormChildId": "5rSJ4FGfYT2VHnKnU6L1XhwG4YtxC8HyZmrbkH7hgAj4",
+   "reason": "no_polymarket_venue",
+   "title": "$44,250 or above"
+  },
+  {
+   "wormChildId": "3qpHry8MHt5cg7yQXRn1EV6sfhfnYb3iTVSbCeaGVZFq",
+   "reason": "no_polymarket_venue",
+   "title": "$44,500 or above"
+  },
+  {
+   "wormChildId": "8t4UWQjcDE761Pc3daZUWMtLD6Jc5r85Yy6euJXoeoxt",
+   "reason": "no_polymarket_venue",
+   "title": "$43,750 or above"
+  },
+  {
+   "wormChildId": "E5mqo9JpxevxodrhYT56t4pUr9HqcPAEFVJCwQKuSrMq",
+   "reason": "no_polymarket_venue",
+   "title": "$43,250 or above"
+  },
+  {
+   "wormChildId": "wkKPGWac5Gf3FQJJAZVtmTAstkfMwMNSirZKMeMNKct",
+   "reason": "no_polymarket_venue",
+   "title": "$43,500 or above"
+  },
+  {
+   "wormChildId": "FzK7bLkCXHR6JfFUfmmia7BkK3tQNHrBHKXmmvsXKfvP",
+   "reason": "no_polymarket_venue",
+   "title": "$43,000 or above"
+  },
+  {
+   "wormChildId": "HFfTxjpLdz5YV11iDVxHiMnYjS3Eio8d6XQja4dbkPqc",
+   "reason": "no_polymarket_venue",
+   "title": "$42,250 or above"
+  },
+  {
+   "wormChildId": "FrjQAavCKbqfMeYdu6ycbcqDxtCmzBsmppUUFEJinR5y",
+   "reason": "no_polymarket_venue",
+   "title": "$42,000 or above"
+  },
+  {
+   "wormChildId": "7agvHZ9KbuEEaCjNMYgHSMwo4kaSbTnn5FUmW74dcNYv",
+   "reason": "no_polymarket_venue",
+   "title": "$42,750 or above"
+  },
+  {
+   "wormChildId": "HhGsWMqPLDPZSX4PovVwBDygtToy8NkLYnCuUSeKWyNV",
+   "reason": "no_polymarket_venue",
+   "title": "$42,500 or above"
+  },
+  {
+   "wormChildId": "4Y6nTCFfmWv8PApcWNS2iXEp4XpcRzSjY4dC64rrzmyd",
+   "reason": "no_polymarket_venue",
+   "title": "$41,750 or above"
+  },
+  {
+   "wormChildId": "7JT6Lqcj15j6NGXkCAZR4AMhLnBowRfYuHAMSXmf295W",
+   "reason": "no_polymarket_venue",
+   "title": "$41,500 or above"
+  },
+  {
+   "wormChildId": "9BkNABA36ou7n7BM2qMRdNdUdpdx21CBVYvLgwg27odN",
+   "reason": "no_polymarket_venue",
+   "title": "$41,000 or above"
+  },
+  {
+   "wormChildId": "39Snm81YHFkFDumwaxHofDxbbfxc8FjvhsdNEjFLcna3",
+   "reason": "no_polymarket_venue",
+   "title": "$41,250 or above"
+  },
+  {
+   "wormChildId": "HBWByoKR6eZ3AWWN4nxjB5opzz1gBqSbi8SvFjnGYdpu",
+   "reason": "no_polymarket_venue",
+   "title": "$40,250 or above"
+  },
+  {
+   "wormChildId": "6WtffW27gVBJVnLPXaU2cFEnCaGrX8FeYxqhVytV5oZ3",
+   "reason": "no_polymarket_venue",
+   "title": "$40,750 or above"
+  },
+  {
+   "wormChildId": "47okboHAjqCDspt22RsZkKcvGjQNVij7xzqmSSkG61yZ",
+   "reason": "no_polymarket_venue",
+   "title": "$40,500 or above"
+  },
+  {
+   "wormChildId": "H3CRieuEtk4MwbrvSdo4PDaudvD3YBBQWAbbG3znsVrd",
+   "reason": "no_polymarket_venue",
+   "title": "$40,000 or above"
+  },
+  {
+   "wormChildId": "EjyuwqNWo5TUgtEenwxxCjEGQtniB2QTdb1PGp8zjxZy",
+   "reason": "no_polymarket_venue",
+   "title": "$39,750 or above"
+  },
+  {
+   "wormChildId": "38zwkQiiJxZAF2zzhtEmpHVk4saE4g6P4KVQC9bsLeWa",
+   "reason": "no_polymarket_venue",
+   "title": "$39,500 or above"
+  },
+  {
+   "wormChildId": "4djDZuwmv5k2FFjCJwYabiLHuUa3B7m1Nyk2HLryzik3",
+   "reason": "no_polymarket_venue",
+   "title": "$39,000 or above"
+  },
+  {
+   "wormChildId": "CkX5JkYXkTHCLdLdTfHRtyBBgamjVYgfHHQPQXUzTrKX",
+   "reason": "no_polymarket_venue",
+   "title": "$38,750 or above"
+  },
+  {
+   "wormChildId": "2TLcHS7DcFbGT42f2Rt9Pf8pgB8uxvWnS2MoUisYbkvF",
+   "reason": "no_polymarket_venue",
+   "title": "$39,250 or above"
+  },
+  {
+   "wormChildId": "EAJtBTbvorZ7UyCTfFCjNEMCmsnPmF56sYoS9Trw1hVX",
+   "reason": "no_polymarket_venue",
+   "title": "$38,500 or above"
+  },
+  {
+   "wormChildId": "875HkNuPfmd8uzK3HAyS6SWFAR8MVFu6ZWsxtKvTXk5c",
+   "reason": "no_polymarket_venue",
+   "title": "$38,000 or above"
+  },
+  {
+   "wormChildId": "JDN5XKTwavkxoPXswGDydJGAowfM1TChkR2X5o1e75WM",
+   "reason": "no_polymarket_venue",
+   "title": "$38,250 or above"
+  },
+  {
+   "wormChildId": "CvRbADXmwZUGqS1LDLByuzAuwptC2hH9jmvAQeyePoFp",
+   "reason": "no_polymarket_venue",
+   "title": "$37,750 or above"
+  },
+  {
+   "wormChildId": "AGe4TxdYzoc6JK2XhbuwGdNfTc3Zz8WX2BJwLxdwmVg3",
+   "reason": "no_polymarket_venue",
+   "title": "$37,000 or above"
+  },
+  {
+   "wormChildId": "7hzvyFQyp6F4h7RFGuBGLvuEu4PAYnA4GBSXNcEmwRNY",
+   "reason": "no_polymarket_venue",
+   "title": "$37,500 or above"
+  },
+  {
+   "wormChildId": "km4KmyRSzA8XJzJAeEa4PGWy9ZCLztFm8N4phzSQu4i",
+   "reason": "no_polymarket_venue",
+   "title": "$36,750 or above"
+  },
+  {
+   "wormChildId": "4rn3RNQvd1R997cvqGHgd67Fa9rfrocb6PzrMUmQSZ39",
+   "reason": "no_polymarket_venue",
+   "title": "$36,500 or above"
+  },
+  {
+   "wormChildId": "D6RjbHmT5cgzr6ntwi7rtEQCpV7PMC5r55PMusj32L32",
+   "reason": "no_polymarket_venue",
+   "title": "$36,250 or above"
+  },
+  {
+   "wormChildId": "7XvR8hWgy1N4byAtk2desqWpc1GXjkccYQQ3ts2YpWyx",
+   "reason": "no_polymarket_venue",
+   "title": "$36,000 or above"
+  },
+  {
+   "wormChildId": "2rukoC1L7YiTmyRjxc7vkxA731XEjrGQZh5f153P81RP",
+   "reason": "no_polymarket_venue",
+   "title": "$35,750 or above"
+  },
+  {
+   "wormChildId": "Dtzqnw5FUwnyM8KcL2YW46uPSDrpReCktpabMzxMP2hk",
+   "reason": "no_polymarket_venue",
+   "title": "$35,500 or above"
+  },
+  {
+   "wormChildId": "GxjNQ812bLpDrKTSyKLWuBzAoxTzF5gajLmXAwNAcQKR",
+   "reason": "no_polymarket_venue",
+   "title": "$35,250 or above"
+  },
+  {
+   "wormChildId": "4NepenDsAVbkt4gdfZfc6Es8645GsehUL4U3JfEadzp5",
+   "reason": "no_polymarket_venue",
+   "title": "$37,250 or above"
+  },
+  {
+   "wormChildId": "AitbxovAAuuvsXbfPaqxfGhFiptjS8jrqWYoPCGZUFEg",
+   "reason": "no_polymarket_venue",
+   "title": "$34,500 or above"
+  },
+  {
+   "wormChildId": "7SqwiEE6dz7gy5t4w9nmuW6mxN1hfBwSt33gQZ7JNnrS",
+   "reason": "no_polymarket_venue",
+   "title": "$35,000 or above"
+  },
+  {
+   "wormChildId": "5aGebVAf6vsd5H4Xv7EAtQTn8DNuRhb3LX3msRKWsywH",
+   "reason": "no_polymarket_venue",
+   "title": "$34,750 or above"
+  },
+  {
+   "wormChildId": "69fz9JDygJ1cP2o1P6r1gMXdCD6zGVhBscLFDA1ny3sr",
+   "reason": "no_polymarket_venue",
+   "title": "Above 43M"
+  },
+  {
+   "wormChildId": "B2FuZUJhzNsxdjTTKkyhvovivrPSwsQKKEKvoHZH1XB9",
+   "reason": "no_polymarket_venue",
+   "title": "Above 42M"
+  },
+  {
+   "wormChildId": "DNrHBAXybZTDsVywvA3vUX3UCGrGBGqpK59q6ugYAJmq",
+   "reason": "no_polymarket_venue",
+   "title": "Above 41M"
+  },
+  {
+   "wormChildId": "GveQ5TuC3oJnqUouvSXwLj6PT5277YLLtQrmqXtjQhtt",
+   "reason": "no_polymarket_venue",
+   "title": "$43,000 to 43,249.99"
+  },
+  {
+   "wormChildId": "EMgPJSzSgX49M32ou3TSYa6CFUXiuMVJc9WxeyWMcUmr",
+   "reason": "no_polymarket_venue",
+   "title": "$34,749.99 or below"
+  },
+  {
+   "wormChildId": "G6zSVnnXTpZiVBXaEo8o9JHUq9LSCnbD9eppPcVxQ2bh",
+   "reason": "no_polymarket_venue",
+   "title": "Above 165M"
+  },
+  {
+   "wormChildId": "6iQxqi8BSfBbG9SvrZf3BPrzRXPgwrMh7PHMDMj5KcH4",
+   "reason": "no_polymarket_venue",
+   "title": "$54,250 or above"
+  },
+  {
+   "wormChildId": "8WvTJWQHv1apppR8mzeJKHAaHFvbnJVkAPkK6BRAXxUs",
+   "reason": "no_polymarket_venue",
+   "title": "$53,500 to 53,749.99"
+  },
+  {
+   "wormChildId": "7C3oD5gAZvsJRFE4Qw85iuUnHB4kRkgXCD38tEyDdux2",
+   "reason": "no_polymarket_venue",
+   "title": "$53,250 to 53,499.99"
+  },
+  {
+   "wormChildId": "rH6r5ezeo714WDnFyXzGhReeSr77qqXKNSMMC2YpeBE",
+   "reason": "no_polymarket_venue",
+   "title": "$54,000 to 54,249.99"
+  },
+  {
+   "wormChildId": "4FxvFWAeFZB8gCSKC4amUkQDeo9rfYQtqP1EEzhYAk98",
+   "reason": "no_polymarket_venue",
+   "title": "$53,750 to 53,999.99"
+  },
+  {
+   "wormChildId": "64ZNJTZwxCmJA691V9ZhgmitKtqoCxc9kkxbumvgXYnH",
+   "reason": "no_polymarket_venue",
+   "title": "$53,000 to 53,249.99"
+  },
+  {
+   "wormChildId": "2Ng7zZEUkSdGuq3wLSpqQzH6JN7qgqA9o3XVXidxfpfp",
+   "reason": "no_polymarket_venue",
+   "title": "$52,250 to 52,499.99"
+  },
+  {
+   "wormChildId": "2Y4AkFeMpBBMT74jkuv7R7YWUr8d6wMR6Uu3bCDRTrNw",
+   "reason": "no_polymarket_venue",
+   "title": "$52,750 to 52,999.99"
+  },
+  {
+   "wormChildId": "9Qa6n3QnzC24hWzGpCh1JXrwWHMDonSJ6AmcUobXKqcB",
+   "reason": "no_polymarket_venue",
+   "title": "$52,500 to 52,749.99"
+  },
+  {
+   "wormChildId": "A48M4hjSzZemFa2AJyhSZHseezsDS2uTSRVMU7PFdCeC",
+   "reason": "no_polymarket_venue",
+   "title": "$52,000 to 52,249.99"
+  },
+  {
+   "wormChildId": "G4gnxFwasteZZRarJrj1H2UJzo3GxndDLoKa6uU47Md4",
+   "reason": "no_polymarket_venue",
+   "title": "$51,500 to 51,749.99"
+  },
+  {
+   "wormChildId": "EpZGXEfQ7pSLonuxus8nNZRa6L1E9jiKMK7Y92DbFzr9",
+   "reason": "no_polymarket_venue",
+   "title": "$51,750 to 51,999.99"
+  },
+  {
+   "wormChildId": "ERGPwMur87k7ixdBnVLrtPwyGryBxQbHPBSgEx3vacGK",
+   "reason": "no_polymarket_venue",
+   "title": "$51,250 to 51,499.99"
+  },
+  {
+   "wormChildId": "FXm72vYgLcU2qoKg2uv7YfpWKLyn3h1hQ4LSDZAgZPLk",
+   "reason": "no_polymarket_venue",
+   "title": "$51,000 to 51,249.99"
+  },
+  {
+   "wormChildId": "FrjaTDouZ7uiSZFzhZXrKA5zyBPrNo7dfBHMioUcPye1",
+   "reason": "no_polymarket_venue",
+   "title": "$50,750 to 50,999.99"
+  },
+  {
+   "wormChildId": "CqUf7EpkYdxb2KbXjfrZ7rEZEMyGwFZruh2PWCqfN6nU",
+   "reason": "no_polymarket_venue",
+   "title": "$50,500 to 50,749.99"
+  },
+  {
+   "wormChildId": "J3szwwppqY3UQ5hbx63CtrwUmifWgCvi2JfJ4KCKfiZU",
+   "reason": "no_polymarket_venue",
+   "title": "$50,250 to 50,499.99"
+  },
+  {
+   "wormChildId": "HFV5c29wmmwZMrkz4o9zfST3iMNf51AFnkG6Z9mVRxDt",
+   "reason": "no_polymarket_venue",
+   "title": "$50,000 to 50,249.99"
+  },
+  {
+   "wormChildId": "FKW4fgYwU2HortozCFefzLxfxPnH9Vyrgp9h1Vn7SSw2",
+   "reason": "no_polymarket_venue",
+   "title": "$49,750 to 49,999.99"
+  },
+  {
+   "wormChildId": "EX7qWjGYK9qeEX59rKxcDGU8aRn4H2EY2XAECvVR9c3V",
+   "reason": "no_polymarket_venue",
+   "title": "$49,500 to 49,749.99"
+  },
+  {
+   "wormChildId": "CxvukWAvKN45B7EZ8dHyAyikSadyincWrm6xdtNtCBL2",
+   "reason": "no_polymarket_venue",
+   "title": "$49,250 to 49,499.99"
+  },
+  {
+   "wormChildId": "3Dt48bXN9psVk4hKYtrqYwu9LJepkp84yy5NzKGXQG5y",
+   "reason": "no_polymarket_venue",
+   "title": "$48,500 to 48,749.99"
+  },
+  {
+   "wormChildId": "4QB2HsoiaLz8J1CwaFWnjyigapjq8dM5ELRhM6A6RaSc",
+   "reason": "no_polymarket_venue",
+   "title": "$47,500 to 47,749.99"
+  },
+  {
+   "wormChildId": "A6McXTEgWtz56GNSuFs2SXMU6y58DGcL8s3KVVq4iUrJ",
+   "reason": "no_polymarket_venue",
+   "title": "$43,500 to 43,749.99"
+  },
+  {
+   "wormChildId": "2nCD9ChcAj3D7rt8shNLnfT6UtwusGFdMLZsofjKvYdk",
+   "reason": "no_polymarket_venue",
+   "title": "$42,500 to 42,749.99"
+  },
+  {
+   "wormChildId": "22n4uzTuxcLMrVXcuPuumbiSmKGr3huj6zYo1QgCPq4b",
+   "reason": "no_polymarket_venue",
+   "title": "$42,750 to 42,999.99"
+  },
+  {
+   "wormChildId": "JAKY2J476EenzKbXPZbu55sJWR3yeF3vgoJPaGvusP5X",
+   "reason": "no_polymarket_venue",
+   "title": "$42,250 to 42,499.99"
+  },
+  {
+   "wormChildId": "Fnr5ntvBvNT31Tr5iWxBpSToCZPDKzbQn4WnUqiAhU4e",
+   "reason": "no_polymarket_venue",
+   "title": "$44,000 to 44,249.99"
+  },
+  {
+   "wormChildId": "HUtc6tdE1e7TBzaeQ2LFc921qgTsMV7LtTKU28wTKxgv",
+   "reason": "no_polymarket_venue",
+   "title": "$42,000 to 42,249.99"
+  },
+  {
+   "wormChildId": "Gxh5t5HytAqZD716fNsxLD9JtMsbL7y9Bsvn5kyE3r8k",
+   "reason": "no_polymarket_venue",
+   "title": "$41,750 to 41,999.99"
+  },
+  {
+   "wormChildId": "7RTrYVZjeKX2Qqo7Kp7qG7ZuRJCa9Cj8wAxxRgqyiQa3",
+   "reason": "no_polymarket_venue",
+   "title": "$41,250 to 41,499.99"
+  },
+  {
+   "wormChildId": "7mmt7fSQYFUZ9mqzqSEsWCzxEUuSPpBX2JjuDkDLcSwB",
+   "reason": "no_polymarket_venue",
+   "title": "$41,500 to 41,749.99"
+  },
+  {
+   "wormChildId": "EK6hmjFbutgE9AqWghW4UBtFKSoYGQi2v9L8XJRYENLo",
+   "reason": "no_polymarket_venue",
+   "title": "$41,000 to 41,249.99"
+  },
+  {
+   "wormChildId": "9jsSysCW7uw4wWFBUo6zHyRFhmr86rBMSf1BMP5rFTi3",
+   "reason": "no_polymarket_venue",
+   "title": "$40,750 to 40,999.99"
+  },
+  {
+   "wormChildId": "5p6V6KWPCjE7JfGkjHiFQ2D2rH7euEVUUY5siTtvf5XA",
+   "reason": "no_polymarket_venue",
+   "title": "$40,500 to 40,749.99"
+  },
+  {
+   "wormChildId": "GMaGXnobAmYfxuwETzz4UAq2JB65fnbi6owKwE9mh2oL",
+   "reason": "no_polymarket_venue",
+   "title": "$40,000 to 40,249.99"
+  },
+  {
+   "wormChildId": "F2dmGaNbez5JLeD5M1gxJj9UbazrA2fBT9VuSb64ejGT",
+   "reason": "no_polymarket_venue",
+   "title": "$40,250 to 40,499.99"
+  },
+  {
+   "wormChildId": "9QfyjgQtNznzXKPghGmNCMSJerUU6JtVMTKC6mftjDgK",
+   "reason": "no_polymarket_venue",
+   "title": "$39,750 to 39,999.99"
+  },
+  {
+   "wormChildId": "DCPc3wVKxJXqK6GtAPxqTCusM9XJRVsWAnrAnrPBWnUC",
+   "reason": "no_polymarket_venue",
+   "title": "$39,500 to 39,749.99"
+  },
+  {
+   "wormChildId": "5wo82Z8NKNyjgg4JdVzxsUvZwk68per3vvEPG4Ak1BTH",
+   "reason": "no_polymarket_venue",
+   "title": "$39,250 to 39,499.99"
+  },
+  {
+   "wormChildId": "7DZs8TK6TwvH9SpxXZEo2MLNJBBGHKgDnKhDAsLPVyYQ",
+   "reason": "no_polymarket_venue",
+   "title": "$39,000 to 39,249.99"
+  },
+  {
+   "wormChildId": "9rKFAJWCRNueU5Mh92juCAsewitMQVEuWaFFZNuDEGyR",
+   "reason": "no_polymarket_venue",
+   "title": "$38,750 to 38,999.99"
+  },
+  {
+   "wormChildId": "7uCiSsb8o3dga4ih3zcvQ5CYkxAfqhVXx1smaP1iiUFD",
+   "reason": "no_polymarket_venue",
+   "title": "$38,500 to 38,749.99"
+  },
+  {
+   "wormChildId": "F297v4yEvSdGGM2Ykkv2E4VLeYryzBJ8kMG4js9uQPpe",
+   "reason": "no_polymarket_venue",
+   "title": "$38,000 to 38,249.99"
+  },
+  {
+   "wormChildId": "9TqRnLKqjQVpSTJ2fnPRqZRRFAw4f2mwd2GFz2oBATbU",
+   "reason": "no_polymarket_venue",
+   "title": "$37,500 to 37,749.99"
+  },
+  {
+   "wormChildId": "3MKHmkakHc1wuHUBPhmL77XHSX8a5SmgDcqFtQUXKdo1",
+   "reason": "no_polymarket_venue",
+   "title": "$37,000 to 37,249.99"
+  },
+  {
+   "wormChildId": "H28QXgkZAkyRXcruK2CgQoTuxS84bjVLs16qViXgCcbz",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "AuVRGXAdrV1W4MPaCvKwyH53hDDnvvxuF6yzoxZbWwZG",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "2DN21E1bymhriiX3tq8NJWPKeFfCEtVa1YHey4Gnt5V2",
+   "reason": "no_polymarket_venue",
+   "title": "$37,250 to 37,499.99"
+  },
+  {
+   "wormChildId": "2hcdXRVZTjVrry3f8L6iq4ncMB1DvSNN9VJVbtrDD5ew",
+   "reason": "no_polymarket_venue",
+   "title": "$36,750 to 36,999.99"
+  },
+  {
+   "wormChildId": "B4iob2MJzACduVzeSkwRW12Gv8jwZzrJerXGfz2hdwVK",
+   "reason": "no_polymarket_venue",
+   "title": "$36,000 to 36,249.99"
+  },
+  {
+   "wormChildId": "8fR45Up2WQJptFmLpnzFPvJCcyWNJdai9rpinGJViBSa",
+   "reason": "no_polymarket_venue",
+   "title": "$36,250 to 36,499.99"
+  },
+  {
+   "wormChildId": "H8U6JE7kWHDtegcvtJVW4voDRMoExDws1szMaAJJa183",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "5TDtzfU4Dgti4DCqnSgMM4WdK8AGxyyiipfE3rUcc8GV",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "8h1RowwZBiqi8iJcTKiMu7YsTXKNXqHXSvDZawYZDQ6C",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "HTQTJByX1HP3LxfmwcSKXH64B9LYxkUeNjRkPMWWGgcM",
+   "reason": "no_polymarket_venue",
+   "title": "$35,000 to 35,249.99"
+  },
+  {
+   "wormChildId": "BJrC4pgohszHKhCeSBfqRXzfL9wmDdJk79dgP8DXttEr",
+   "reason": "no_polymarket_venue",
+   "title": "$34,750 to 34,999.99"
+  },
+  {
+   "wormChildId": "FMkmarw1k8TQe42J4EKhyp4UmCCWf4jAmJ2JVzSmkcwd",
+   "reason": "no_polymarket_venue",
+   "title": "$48,250 to 48,499.99"
+  },
+  {
+   "wormChildId": "6f4nXpN1AuGAiGNGGbjAZ9BFhzypPZRQZaAnvkkfYEu5",
+   "reason": "no_polymarket_venue",
+   "title": "$48,000 to 48,249.99"
+  },
+  {
+   "wormChildId": "CPisL37jPKxLhTM6QaJmZDHdhYUe5J7Y1XxMNnzNnNLA",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "9ZVDBGS4XimE1d2fytr2gVnF1Tp12YVyqngCGLvdutg6",
+   "reason": "no_polymarket_venue",
+   "title": "$47,750 to 47,999.99"
+  },
+  {
+   "wormChildId": "GUPqbb9jxMwALwquX1Ua91nfmbiWmBmwnf4GgGCgb6Xd",
+   "reason": "no_polymarket_venue",
+   "title": "$44,250 to 44,499.99"
+  },
+  {
+   "wormChildId": "2oxM7Pyc3tr4qSVwe57BH4KHLhXCRHATesF3if5KrRsL",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "D4RWTF3osqTYhmJHGi6GRFwRgZsrjxK9kFmjr6NRruGs",
+   "reason": "no_polymarket_venue",
+   "title": "$48,750 to 48,999.99"
+  },
+  {
+   "wormChildId": "iVTbLvsU63kVsmWZiRJsPTU5ZjCduAbC9Hgmqavb63h",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "6VgJ7iabZqaZoVGprrSw6YGF5TybXmXu1uuxGKh9jNXe",
+   "reason": "no_polymarket_venue",
+   "title": "$47,000 to 47,249.99"
+  },
+  {
+   "wormChildId": "GHN4EiDxSJRSP6ea9TsHNjmDHegtj7Dwb7mKANy4a6cH",
+   "reason": "no_polymarket_venue",
+   "title": "$46,750 to 46,999.99"
+  },
+  {
+   "wormChildId": "HuyFrKmk2C2tnJNet2sMqWEDYsME28Z4WU2F4yTtoQ4x",
+   "reason": "no_polymarket_venue",
+   "title": "$45,250 to 45,499.99"
+  },
+  {
+   "wormChildId": "9wCVUqozochDHfvcXCJJbPCgHEFgUogkv693rd7LjBff",
+   "reason": "no_polymarket_venue",
+   "title": "$46,500 to 46,749.99"
+  },
+  {
+   "wormChildId": "AearYp83X4Sv5ZwEZ13UboJKnjmFrEkxQLuupfC7rJnk",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "8Egxxn9LGuDPKY9iU2pYQ51NanKNaKE3i26cZEk85Zq6",
+   "reason": "no_polymarket_venue",
+   "title": "$46,250 to 46,499.99"
+  },
+  {
+   "wormChildId": "4TaXpygdiMinBHsYCt5W8y8HiKjiAJcD7AhC79QwWkUB",
+   "reason": "no_polymarket_venue",
+   "title": "$45,750 to 45,999.99"
+  },
+  {
+   "wormChildId": "5DbdmM5PAMpDQK6Chwt8jn8yaDMpRgX2wj8w2JUhiH7j",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "E66VVa5dXFyptihNQ8M8B4nuZLiXJXBX1mEr5RKvNYvT",
+   "reason": "no_polymarket_venue",
+   "title": "$45,500 to 45,749.99"
+  },
+  {
+   "wormChildId": "FaqoLP1i5QE67KJXfWYhHX7HEq4aVkbAgN4vm4c19VS5",
+   "reason": "no_polymarket_venue",
+   "title": "$44,750 to 44,999.99"
+  },
+  {
+   "wormChildId": "HDkvXgYwhPWPhf1suH6AF9xsK91CLSuzWAPbr87ZpXcE",
+   "reason": "no_polymarket_venue",
+   "title": "$43,250 to 43,499.99"
+  },
+  {
+   "wormChildId": "4K5kwyD3FBkjHLYDyXM9VGHgDxWe2ebmmPMZyGazxwMp",
+   "reason": "no_polymarket_venue",
+   "title": "Above 46,300"
+  },
+  {
+   "wormChildId": "5XdrCtLEm8XvM4dparpJsdu4NkjVZy8tbp4pFTSEYKow",
+   "reason": "no_polymarket_venue",
+   "title": "$46,000 to 46,249.99"
+  },
+  {
+   "wormChildId": "8CghUNq16N9ULNo1jWSTt5HYJiD7dkwWocQ9pyVsEyCA",
+   "reason": "no_polymarket_venue",
+   "title": "$535 or above"
+  },
+  {
+   "wormChildId": "3yrdGYRE9UYiY55AGEgfQBQqb6Bc77ohxe46bioNrAtf",
+   "reason": "no_polymarket_venue",
+   "title": "$525 or above"
+  },
+  {
+   "wormChildId": "7XA4hsLHXzwba2Y5iLxeAJM5LBdBSMQXmK1BGrgAVA1E",
+   "reason": "no_polymarket_venue",
+   "title": "$530 or above"
+  },
+  {
+   "wormChildId": "4i2dwn6e9J89vQ1PGx4huCv2vf5tgK2VixUs4BXGzfLG",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "2emr1oRbHZPNz5bFHtuSS59ZcHV6iyVWHqnh3Tev41wq",
+   "reason": "no_polymarket_venue",
+   "title": "$515 or above"
+  },
+  {
+   "wormChildId": "43rjpJcjT1mL5bu9xjtJX5oEPLmPH7cV8D1kTvtSJFdY",
+   "reason": "no_polymarket_venue",
+   "title": "$505 or above"
+  },
+  {
+   "wormChildId": "BnzQe1bWgzht1u8dwQZRVnzjMxvLhJKc5XaqzyyS8oF7",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "4CUQLs9AR3CrFEKj9QaSaKaj1inQiR2BZmRmhGVEowLN",
+   "reason": "no_polymarket_venue",
+   "title": "$510 or above"
+  },
+  {
+   "wormChildId": "E1K3G8huzK72WBBRzh8wbBrKwpgdBKFHMw23RSxdnLZM",
+   "reason": "no_polymarket_venue",
+   "title": "$520 or above"
+  },
+  {
+   "wormChildId": "ECpq1NkMYLxDHMqKHnQcDL3MTZnLLGtvspaWiN7G4p5c",
+   "reason": "no_polymarket_venue",
+   "title": "$490 or above"
+  },
+  {
+   "wormChildId": "CPM8xCeEjgsD2KiPhMeVDHto3hhNN7yGQ8kQFcqbK87m",
+   "reason": "no_polymarket_venue",
+   "title": "$480 or above"
+  },
+  {
+   "wormChildId": "5Hq8hUZt3U1PPwjiZvNx6fcR9HayKFMyJQAEdTnVAofc",
+   "reason": "no_polymarket_venue",
+   "title": "$485 or above"
+  },
+  {
+   "wormChildId": "4w6TdVdtq3edTXGVt34Xv1TWzWBnt2ohyATYPxdcu8WB",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "GXX9r8U7i3GNWmY7uDRhNdszwxCbEDjyhWAfszNzoc4E",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "EJKmJ2aD2rqcYXtL3wFmbe8F8cN76TJhFbky2SScQC7u",
+   "reason": "no_polymarket_venue",
+   "title": "$475 or above"
+  },
+  {
+   "wormChildId": "oLASrV324hn7sEJxcJtt6MSGPogSgswZQhua8a4DL9t",
+   "reason": "no_polymarket_venue",
+   "title": "$470 or above"
+  },
+  {
+   "wormChildId": "D98GQG9na8q4gxEHPaQLAe4fwVW8Nxbaj9Kwgf5XmWcD",
+   "reason": "no_polymarket_venue",
+   "title": "$460 or above"
+  },
+  {
+   "wormChildId": "EMYKtAdoMQ9ak1ReQxhsZCh4Jm2b6cfFZbNXV1VoYjhj",
+   "reason": "no_polymarket_venue",
+   "title": "$465 or above"
+  },
+  {
+   "wormChildId": "74vEVzVafmZMEvEvhdhNDDSc6xkdsvCu2TvsV82wCELS",
+   "reason": "no_polymarket_venue",
+   "title": "$455 or above"
+  },
+  {
+   "wormChildId": "3hS8ALd1fXUdjuUuaYDzCUsAbz3aaEuMUBPe4N5ThHPe",
+   "reason": "no_polymarket_venue",
+   "title": "$450 or above"
+  },
+  {
+   "wormChildId": "3TAvy3uYPETWwSs9vELrQDsUkVyQEj5PKAkpjFGTe8ZL",
+   "reason": "no_polymarket_venue",
+   "title": "$440 or above"
+  },
+  {
+   "wormChildId": "3VAa3bG2uKvEvNYwXHNLxgPw43YFLn4TTQT74fQPQ6jf",
+   "reason": "no_polymarket_venue",
+   "title": "$435 or above"
+  },
+  {
+   "wormChildId": "4GEGAxmCdjpbZ5FBUQEnxUPhWc6u5z1KBG8VuCufU6Ns",
+   "reason": "no_polymarket_venue",
+   "title": "$420 or above"
+  },
+  {
+   "wormChildId": "2FAH1659GyBbbzW4dT4cQjdYVxA2sSTPULBQtETetXvf",
+   "reason": "no_polymarket_venue",
+   "title": "$415 or above"
+  },
+  {
+   "wormChildId": "5ZvVEAhqYprdPtA22pNisGMDLMajPZQ1cR9HHa9j2j3X",
+   "reason": "no_polymarket_venue",
+   "title": "$410 or above"
+  },
+  {
+   "wormChildId": "6PDoP6vL1pV3FBaciyRuhjzjTeemSHcuF8NcoTaWNgzL",
+   "reason": "no_polymarket_venue",
+   "title": "$445 or above"
+  },
+  {
+   "wormChildId": "C95GqLmvZzRbBB4FLzYpDv9FKnSfXwFasNz2MnQ8V3DU",
+   "reason": "no_polymarket_venue",
+   "title": "$430 or above"
+  },
+  {
+   "wormChildId": "69U2ASEB3eRGiJtNYBEsRFhBxFayc7jdHSJ1wwTJTACN",
+   "reason": "no_polymarket_venue",
+   "title": "$405 or above"
+  },
+  {
+   "wormChildId": "63n1PkmbKFri2FRvruty8pppHrm5qF756aMRWLzEHVno",
+   "reason": "no_polymarket_venue",
+   "title": "$425 or above"
+  },
+  {
+   "wormChildId": "H4VrA4hA2xg3cbU3DYD1hJZvuWH1K2wvwoKfDyShgCxy",
+   "reason": "no_polymarket_venue",
+   "title": "$400 or above"
+  },
+  {
+   "wormChildId": "4sBZzDH5ARb3MPcWyrWzziNH1GHjk7Tf9CFimv2jTkFb",
+   "reason": "no_polymarket_venue",
+   "title": "$395 or above"
+  },
+  {
+   "wormChildId": "2QJN2ybnxm97pq7EokT5kJbLQWiGvG4oTgzk6MFKSsob",
+   "reason": "no_polymarket_venue",
+   "title": "$390 or above"
+  },
+  {
+   "wormChildId": "8fV9zTCAGvvkSYspdBvDuWgjFzLtx3c2ftQTkmvpg7Bf",
+   "reason": "no_polymarket_venue",
+   "title": "$380 or above"
+  },
+  {
+   "wormChildId": "GwkuJ7w8AWoza4keUjziJoxQn4mBMboLK7Tz9cu7iDzr",
+   "reason": "no_polymarket_venue",
+   "title": "$385 or above"
+  },
+  {
+   "wormChildId": "7TCJkXizFXMSi2r1me1NT9CpyPr8V6NsoJBPWaZY9HjV",
+   "reason": "no_polymarket_venue",
+   "title": "$375 or above"
+  },
+  {
+   "wormChildId": "5wRriknXPz5MpvhNpzu3kcTeWbjFKAgniudB6PavnxrX",
+   "reason": "no_polymarket_venue",
+   "title": "$370 or above"
+  },
+  {
+   "wormChildId": "7Cw3TAEUhBSCV37U39RNLHnGQwzSppbxLY55oKX59cM9",
+   "reason": "no_polymarket_venue",
+   "title": "$365 or above"
+  },
+  {
+   "wormChildId": "BLi6aFhnAk9SvrFZG6ANNzS7iuezrZYf7VeW21FvHQPP",
+   "reason": "no_polymarket_venue",
+   "title": "$360 or above"
+  },
+  {
+   "wormChildId": "8oTTFd6T1yKnti7cq7YKBKke3FDhtemBcSihZ9TATFWP",
+   "reason": "no_polymarket_venue",
+   "title": "$355 or above"
+  },
+  {
+   "wormChildId": "7eDqZCFuuwiRHGM8hw76P67ztFvvjQVJ3fbuj1QBfmzd",
+   "reason": "no_polymarket_venue",
+   "title": "$350 or above"
+  },
+  {
+   "wormChildId": "7RRwoAADBqGVuFXxmrnKEVqnx8eNQ59CG4kviwXaAMRj",
+   "reason": "no_polymarket_venue",
+   "title": "$345 or above"
+  },
+  {
+   "wormChildId": "5T45BMgt4NKsYs11wMwRJkRBReb9hcwH773zsyjzR4n6",
+   "reason": "no_polymarket_venue",
+   "title": "$340 or above"
+  },
+  {
+   "wormChildId": "8YrHUD6a4s7ccC7nDyPSTJrtgb5iziZw28rQBPYUaDCX",
+   "reason": "no_polymarket_venue",
+   "title": "$535 or above"
+  },
+  {
+   "wormChildId": "8FzdQA1VeXsmDJWhiCP8tGHtW2M3ToyHMhMqQoV7RWms",
+   "reason": "no_polymarket_venue",
+   "title": "$530 to 534.99"
+  },
+  {
+   "wormChildId": "37YUQVLPvoyoTmRzugh4LLfAeoXT3LWFsJoUw1QiZfmH",
+   "reason": "no_polymarket_venue",
+   "title": "$520 to 524.99"
+  },
+  {
+   "wormChildId": "GNE95kFTHgDyAnNKYyfPFr37AFmh21o78S37PTp1iTVR",
+   "reason": "no_polymarket_venue",
+   "title": "$525 to 529.99"
+  },
+  {
+   "wormChildId": "3YpsA22pibscdDeVowVXKvT2ckZwjXygaDWKsACQjQv1",
+   "reason": "no_polymarket_venue",
+   "title": "$515 to 519.99"
+  },
+  {
+   "wormChildId": "CEuB7y6ivYW794YXLDTu6sy8EX5jDUrwGJBa2axMSy7c",
+   "reason": "no_polymarket_venue",
+   "title": "$510 to 514.99"
+  },
+  {
+   "wormChildId": "HRnRXJPGZNC8d5qNYHXwLbYQU4xiUTbibf5MjmipMgKT",
+   "reason": "no_polymarket_venue",
+   "title": "$505 to 509.99"
+  },
+  {
+   "wormChildId": "5W48rroKwXncpDu5F5HaBLVXxcAk1PG7zWVwXUn4DhEq",
+   "reason": "no_polymarket_venue",
+   "title": "$500 to 504.99"
+  },
+  {
+   "wormChildId": "8m5Xburgap3MLimka7HSCxJ65SpRKfJaECS6Ryye2C6B",
+   "reason": "no_polymarket_venue",
+   "title": "$405 to 409.99"
+  },
+  {
+   "wormChildId": "8LLrs1XK1EeRFoeYArSwafdgeikLqEE6ZoArYEv5phv1",
+   "reason": "no_polymarket_venue",
+   "title": "$400 to 404.99"
+  },
+  {
+   "wormChildId": "AKA779CNp8NQMGKkQ77dRxupESxiGc7WnzpTWs8QgnGo",
+   "reason": "no_polymarket_venue",
+   "title": "$395 to 399.99"
+  },
+  {
+   "wormChildId": "8Bb388wktVN7B8numyQ64tSxBaemFsqxvz6tebE7utvA",
+   "reason": "no_polymarket_venue",
+   "title": "$390 to 394.99"
+  },
+  {
+   "wormChildId": "HAjctTg9idunKDxBkTfRWjJnfSvbCwnZxU21sg2moPhK",
+   "reason": "no_polymarket_venue",
+   "title": "$385 to 389.99"
+  },
+  {
+   "wormChildId": "6GztKhHshiS9pRDuF7p8d3A48N587sqHyfw9ds6PuCdt",
+   "reason": "no_polymarket_venue",
+   "title": "$380 to 384.99"
+  },
+  {
+   "wormChildId": "GW3dPXEwhsNJFmV6bbQR9YgQdmNrQnen6gzp1zTsPZEZ",
+   "reason": "no_polymarket_venue",
+   "title": "$344.99 or below"
+  },
+  {
+   "wormChildId": "3b8UQq3qiUeFj1Dbb59VWX1CHxNm7vT2WqTt8BTJgEPS",
+   "reason": "no_polymarket_venue",
+   "title": "$425 to 429.99"
+  },
+  {
+   "wormChildId": "DZ69c3JLrD4ztVD4keUnAJK8DGPBXhSBNzZxpQLtSQfL",
+   "reason": "no_polymarket_venue",
+   "title": "$415 to 419.99"
+  },
+  {
+   "wormChildId": "5LvWuLtAjrG4SqEy9xpH3UwhtRZCsdvttpE5xp3pV4kq",
+   "reason": "no_polymarket_venue",
+   "title": "$410 to 414.99"
+  },
+  {
+   "wormChildId": "87o957BkfRgDxYnqKrCNKkxaNygUVyxbXDg25ktjyBwa",
+   "reason": "no_polymarket_venue",
+   "title": "$485 to 489.99"
+  },
+  {
+   "wormChildId": "6PRg4QfQSCkssWWBULMKspcTp6JZBmu3RgR7etb2Q8Si",
+   "reason": "no_polymarket_venue",
+   "title": "$420 to 424.99"
+  },
+  {
+   "wormChildId": "Ap5pr1qUNNv3wVnNN6tp5FgsM4RkMS7DfWqbqW7jcX5e",
+   "reason": "no_polymarket_venue",
+   "title": "$495 to 499.99"
+  },
+  {
+   "wormChildId": "3FNZeRAA5VomMVwWJzbrwAjDW27djTpohG2BxJnaCkhM",
+   "reason": "no_polymarket_venue",
+   "title": "$480 to 484.99"
+  },
+  {
+   "wormChildId": "38AnETRaTB9WhPAmzhU2rSpqXd6CStK8z9D1nWSTanET",
+   "reason": "no_polymarket_venue",
+   "title": "$490 to 494.99"
+  },
+  {
+   "wormChildId": "3fXY2LhCqm67eXsjc3YrJPcepDoMExS8rYR7tU9JBsUr",
+   "reason": "no_polymarket_venue",
+   "title": "$430 to 434.99"
+  },
+  {
+   "wormChildId": "EBoGTDEVT5NzqttwqeyWK6d4NnhNStzABGPR5JoP7KoV",
+   "reason": "no_polymarket_venue",
+   "title": "$435 to 439.99"
+  },
+  {
+   "wormChildId": "2mMeDMjE7j9jNYjERo7Ca4M8h2s8yVRepGJmUrQDkVgm",
+   "reason": "no_polymarket_venue",
+   "title": "$440 to 444.99"
+  },
+  {
+   "wormChildId": "AifhK1U1zP6Y23vC8xTvoTZojEvvsrehwbg25T2HdWmr",
+   "reason": "no_polymarket_venue",
+   "title": "$360 to 364.99"
+  },
+  {
+   "wormChildId": "GvM2jq3ctCRVn39LbN4f9wWEpJeZd3ASzLZZivsWPZSU",
+   "reason": "no_polymarket_venue",
+   "title": "$375 to 379.99"
+  },
+  {
+   "wormChildId": "9N5LW7FzDdSTewwQcXJtQnHWtR1r79ivuSm12qhhJoDq",
+   "reason": "no_polymarket_venue",
+   "title": "$355 to 359.99"
+  },
+  {
+   "wormChildId": "8Ayn9aXxg7eD1vwNLtxJNBDeiJTKHmLunWWCVmwW4iD7",
+   "reason": "no_polymarket_venue",
+   "title": "$350 to 354.99"
+  },
+  {
+   "wormChildId": "5sEsxgyEKWoL7MmoyVw8rSdTcYNTqJxR2sWag9XQCJrR",
+   "reason": "no_polymarket_venue",
+   "title": "$345 to 349.99"
+  },
+  {
+   "wormChildId": "EuTnM7eP2FZQtuZ4oEev2K9Nb2UWKQ6Jd7rGnBnfXEZG",
+   "reason": "no_polymarket_venue",
+   "title": "$365 to 369.99"
+  },
+  {
+   "wormChildId": "BgCKzsyRFMp2V7zAR346XshJeeaxKEjDpwCUdX15Aa9o",
+   "reason": "no_polymarket_venue",
+   "title": "$370 to 374.99"
+  },
+  {
+   "wormChildId": "yF1i86oej1xeUoWBSSZVMCiZYpwQYJYGE6YV7B7pE2u",
+   "reason": "no_polymarket_venue",
+   "title": "$470 to 474.99"
+  },
+  {
+   "wormChildId": "X8RNSfDo8PquQojG6QvsmJjsaYtjU4yCsCexMBSAYuM",
+   "reason": "no_polymarket_venue",
+   "title": "$450 to 454.99"
+  },
+  {
+   "wormChildId": "2gNQrm6RXfbnvk4h2NxkE9cCkdQKoTvL5JpfHENjfY8Y",
+   "reason": "no_polymarket_venue",
+   "title": "$445 to 449.99"
+  },
+  {
+   "wormChildId": "B7n11McbNqPhLKMpyYU3spyM31sELrd23EowkCsTDJGB",
+   "reason": "no_polymarket_venue",
+   "title": "$465 to 469.99"
+  },
+  {
+   "wormChildId": "Bjni4eytDUXb8cDqpDF4E5Y7SU11YH3e8Z1q34eC84pM",
+   "reason": "no_polymarket_venue",
+   "title": "$460 to 464.99"
+  },
+  {
+   "wormChildId": "2FaYpdgQvheehwYdpwp2hcnnvjrSYEpzBAeb94CpCqnd",
+   "reason": "no_polymarket_venue",
+   "title": "$455 to 459.99"
+  },
+  {
+   "wormChildId": "43tQqV7RAHxjoBETpMFrCQDYs7NEtKzZ6nbi3jTm355w",
+   "reason": "no_polymarket_venue",
+   "title": "Above 151 million"
+  },
+  {
+   "wormChildId": "BDzgVuWRP1ndRWx3H11joszujcG59K2mKVaUXT1CRSqr",
+   "reason": "no_polymarket_venue",
+   "title": "Above $5.80"
+  },
+  {
+   "wormChildId": "AqqbY8YxfEWiJwZkBPFdqSSqS5vnt2ukuErRscU57yEx",
+   "reason": "closes_too_soon",
+   "title": "Julian Strawther: Points O/U 24.5"
+  },
+  {
+   "wormChildId": "ATRbs4dk9brmxE2m6PP7HsH3f4GWbwBFwufPd86W13AZ",
+   "reason": "closes_too_soon",
+   "title": "Jamal Murray: Steals O/U 4.5"
+  },
+  {
+   "wormChildId": "HCViyVbLyv9ponihVU3T3gWHmpgFaYTkAx3pTxzTgUEU",
+   "reason": "closes_too_soon",
+   "title": "Jamal Murray: Steals O/U 3.5"
+  },
+  {
+   "wormChildId": "TTT6yyvNoJEWaBD5yFqUBybVwSNQ1TFydzYKQ3M4mYD",
+   "reason": "closes_too_soon",
+   "title": "Kings 1H O/U 54.5"
+  },
+  {
+   "wormChildId": "7ZohrDH2VFBXAfVtSzJAmr6ZNAZWKEUtn8yQBindnFYj",
+   "reason": "closes_too_soon",
+   "title": "1Q O/U 59.5"
+  },
+  {
+   "wormChildId": "46GNQyEhmXUBFbYmV8Bjjb8NkMEj9ZHKFesbxVTKEzkf",
+   "reason": "closes_too_soon",
+   "title": "Kings 2H O/U 54.5"
+  },
+  {
+   "wormChildId": "CdiQNH9zxbqQrcjPSGCRCM1b9eRcQeeaAaLJR8XdNk7L",
+   "reason": "closes_too_soon",
+   "title": "Kings O/U 108.5"
+  },
+  {
+   "wormChildId": "7PiNjNib97uzbaTmjwuWajCr4i3tztxHhBbjmFSyKbQH",
+   "reason": "no_polymarket_venue",
+   "title": "$475 to 479.99"
+  },
+  {
+   "wormChildId": "3aEdo8QP2nrpdcPGzGpYVEk9mW9eQmkpYxYfWTYTivAj",
+   "reason": "closes_too_soon",
+   "title": "4Q O/U 55.5"
+  },
+  {
+   "wormChildId": "AfHGfWpdwcWDp2PhF3aBCcywg4DhV4Dj2mMHqE2WvvgR",
+   "reason": "closes_too_soon",
+   "title": "3Q O/U 57.5"
+  },
+  {
+   "wormChildId": "DaV6PprzJyrhGAzTzZCZ2U3DL3SyYuAAyyMPcUJb6skR",
+   "reason": "closes_too_soon",
+   "title": "3Q Spread -3.5"
+  },
+  {
+   "wormChildId": "6JJ97gwyJaUXSpQjpdHjZzBAD95e1v46Zz4ccheUemZn",
+   "reason": "closes_too_soon",
+   "title": "Travis Homer: Anytime Touchdown"
+  },
+  {
+   "wormChildId": "QXE6caDiNR5XkEJ3UJbAGVCcJMngz6UPoWqyNHemV9x",
+   "reason": "closes_too_soon",
+   "title": "Robert Tonyan: Anytime Touchdown"
+  },
+  {
+   "wormChildId": "CKhp67N4jDg1ojJKa2XuqRkgxJsNmnccuF6NU4DH6xyB",
+   "reason": "closes_too_soon",
+   "title": "Josh Kelly: Anytime Touchdown"
+  },
+  {
+   "wormChildId": "FCi54dWo8qn6tMheKcwHuUHx2hV2CQJKANZYMyDX9fB4",
+   "reason": "closes_too_soon",
+   "title": "Emari Demercado: Anytime Touchdown"
+  },
+  {
+   "wormChildId": "54m4MZGZoNEMjQotniwNzYKCgeCzXNyULYomoRUSpt15",
+   "reason": "closes_too_soon",
+   "title": "Nuggets O/U 123.5"
+  },
+  {
+   "wormChildId": "GuSXUZJUNDuLP4DDL6naaHS4RrXZGNE7apBLSVGhoRx7",
+   "reason": "closes_too_soon",
+   "title": "Brevin Jordan: Anytime Touchdown"
+  },
+  {
+   "wormChildId": "BUEHfp4zwtPi9Mh6Ro2Mcrx5r7XD2h8WHk7ajJRrc63v",
+   "reason": "closes_too_soon",
+   "title": "Lew Nichols: Anytime Touchdown"
+  },
+  {
+   "wormChildId": "C8jEw1vsToY9vjH6FTJ7uGrw5yZVdqEQoZ7y2wB3aJCn",
+   "reason": "no_polymarket_venue",
+   "title": "Draw"
+  },
+  {
+   "wormChildId": "G2w9ds3FyhfgVEBWtAKPn2F5zDKChJhZXqsq3eA9Dszm",
+   "reason": "no_polymarket_venue",
+   "title": "Atletico Nacional Medellin"
+  },
+  {
+   "wormChildId": "BvVMpdxXkD7kQJX6133JQDp2kn1zBJXsekpD2KNM8ezC",
+   "reason": "no_polymarket_venue",
+   "title": "CD Once Caldas"
+  },
+  {
+   "wormChildId": "2R38TEL5ghoDA55WjyUhjkKmYmcLAwJAGvGCxnQremg2",
+   "reason": "closes_too_soon",
+   "title": "Marvin Harrison Jr.: Receiving Yards O/U 24.5"
+  },
+  {
+   "wormChildId": "AgSLWcJXsMfqryBewnR3QzTeexMs28knSJ8DeFDALVFR",
+   "reason": "no_polymarket_venue",
+   "title": "$1.07991 or above"
+  },
+  {
+   "wormChildId": "3bGugDFYbHEv1zbzyZQ2LZ3vean4iT9tDyWuzpXfdCS1",
+   "reason": "no_polymarket_venue",
+   "title": "Independiente Medellin"
+  },
+  {
+   "wormChildId": "2wTqPhABZyFzNPvrEbaY9cnjqdMpR95CjPdgWZYXgV7F",
+   "reason": "no_polymarket_venue",
+   "title": "Draw"
+  },
+  {
+   "wormChildId": "D1jYgzkj6jhazfU68CrKiGkSH4tsnjG6R3YeZxK3WQnW",
+   "reason": "no_polymarket_venue",
+   "title": "Independiente Santa Fe"
+  },
+  {
+   "wormChildId": "4bhMs2DFrDUTik61Wu3UEszyeXwJFNwhbomDf2v49sL4",
+   "reason": "no_polymarket_venue",
+   "title": "$1.05991 or above"
+  },
+  {
+   "wormChildId": "FVg4sLtNsQxjoxggnxCmZ2EagSyPXARVBN8QJipM9vug",
+   "reason": "no_polymarket_venue",
+   "title": "$0.99991 or above"
+  },
+  {
+   "wormChildId": "8a8g7hAYpZ7667KLqoS2iNr1sgLXtKgijdqMxfEodHPZ",
+   "reason": "no_polymarket_venue",
+   "title": "$0.95991 or above"
+  },
+  {
+   "wormChildId": "3tBeTcqsp5Yr85V6sskY55MLN2HQa5USjY6LZHFxbVvn",
+   "reason": "no_polymarket_venue",
+   "title": "$0.93991 or above"
+  },
+  {
+   "wormChildId": "GVPbkT7KpzmX1fnRrGaaR2jokEJXxtHecMx4yq8XmEwf",
+   "reason": "no_polymarket_venue",
+   "title": "$1.03991 or above"
+  },
+  {
+   "wormChildId": "A3nXQE3W88THieGewpchAZdEadu82MDabbzg5c6FFY65",
+   "reason": "no_polymarket_venue",
+   "title": "$1.01991 or above"
+  },
+  {
+   "wormChildId": "GPrsHjcf8YMz4uzhMoAxjm29CNbEyzeC7tr6qNsPSHYs",
+   "reason": "no_polymarket_venue",
+   "title": "$0.91991 or above"
+  },
+  {
+   "wormChildId": "51AUgsvMkieyhL4Mk4MFvZ3GQ2DNKedAYLNA391teL5y",
+   "reason": "no_polymarket_venue",
+   "title": "$0.97991 or above"
+  },
+  {
+   "wormChildId": "27CatfbTMEnh7R23nnFhbP61Eg93Dcetbj6wWAgDzapW",
+   "reason": "no_polymarket_venue",
+   "title": "$0.85991 or above"
+  },
+  {
+   "wormChildId": "EjqaHZxRamaHdZi6XsCAx2hs7d9XVs2Fubiotaq3NqX3",
+   "reason": "no_polymarket_venue",
+   "title": "$0.87991 or above"
+  },
+  {
+   "wormChildId": "Cc5Ay6ScysGHRFa57eS4ssRuyWTW5UoqdTFvLK7LwuBh",
+   "reason": "no_polymarket_venue",
+   "title": "$0.89991 or above"
+  },
+  {
+   "wormChildId": "FBNQxdJmb8cva5WNeP2dMxqpZE3RfsRWFKi4uiiCyiWF",
+   "reason": "no_polymarket_venue",
+   "title": "$0.83991 or above"
+  },
+  {
+   "wormChildId": "DRFXnn7YKjHWfazymoGWJ2eum9cDVjShBgVBNjUY5ctH",
+   "reason": "no_polymarket_venue",
+   "title": "$0.81991 or above"
+  },
+  {
+   "wormChildId": "EwtZMo9KzFPfdt9g1Xp3UabvX8KCesxXWQKg5Dp6xny5",
+   "reason": "no_polymarket_venue",
+   "title": "$0.75991 or above"
+  },
+  {
+   "wormChildId": "ALDU2zFSdP7RVsCbhK5gxkkxfUpBj9WrEjEu59d9PoWY",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "9C4snBjkufHdNp6V3CEZHZY5Z59WzdNdb7xprP3xCHgc",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "76prEU1hMF7yHS9NusGWg83bK23We7eS3nkUwaooAcqx",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "H7SaAtzKJeFiVxhRpvXVDnwatprnYx7FZM8QEPQzuEqr",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "HuZTiZkKGV4QGQ9L7cTDkfTsdabFirv4Cm7oeYL6jSfr",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "NDxaP3v5kw2a4zWrbh3DmxjiV79nucDeRPwxgVtuXni",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "HdvSGyoQFz3SnYbByQKjqeFthmrcB3sjj4BuPpGLYKsF",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "53U1ZJPJn7w5dV9hEnt4sbhSjVDQLurxtgkwfQ2ZQsP1",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "917DgeTd7b9vwCAt8FargYGu2D3SUdi4VnCJUjijkZfX",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "9MqxPLBXt81GQGaQv3xoJGdM9NzYY4uqoSbgZGEfakvq",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "F8SaaAEYGMYnxNo8jSzcRLqMkfNuGDK8ZyETx38DSN9h",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "Dn9vxMqSu1ponJ71Mp4gboF5vE26gUHRGfFh4MZxmqgN",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "6J8eiJG45H2gs1cZpJBAtU9fDeDgMaYNKDnR6Td337ov",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "5pfnbG7kAFErGJ5z3f5P85h1Qk7rw9sPZsCaM2TYQ6JD",
+   "reason": "no_polymarket_venue",
+   "title": "$0.53991 or above"
+  },
+  {
+   "wormChildId": "79KuUWXEjdNuLbhEp5igVjcVRNekuRuU6XdGiZAEuhsn",
+   "reason": "no_polymarket_venue",
+   "title": "$0.49991 or above"
+  },
+  {
+   "wormChildId": "Bi2ZdKYDzsb3XWsQTjBAp6Cwd2EpKMshLZkVZzV9rXu9",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "DvyNkWQnrk2H2xT3iSQbypBAorgtZU8Yd6v9vuaJpRcv",
+   "reason": "no_polymarket_venue",
+   "title": "$0.41991 or above"
+  },
+  {
+   "wormChildId": "Dc9qdJBgEzpmtJFbhP1UUSdeVLwaUHSRtxPyj7kMT2AR",
+   "reason": "no_polymarket_venue",
+   "title": "$0.37991 or above"
+  },
+  {
+   "wormChildId": "7nYAJAdZVybmmoTgywyY8bWfTJ8hzvFSyv3pNquJmSgp",
+   "reason": "no_polymarket_venue",
+   "title": "$0.35991 or above"
+  },
+  {
+   "wormChildId": "5mH95CfWwDbyXEfoX1qrJ7XEkCtwgEXLhVPZYev9z9G9",
+   "reason": "no_polymarket_venue",
+   "title": "$0.33991 or above"
+  },
+  {
+   "wormChildId": "5MnWkjt8Aecp5kKF1h5VHCqooGY1BTNu1XXKSYfUsT6A",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "DqX2dqFB2uBbiRryqvfCWGUHGUKFhjpU7d8Tk6FsEgCE",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "6HkavmYnZNhew2QscLxJEQddS6uG3fwN7bHSoi1SvZsM",
+   "reason": "no_polymarket_venue",
+   "title": "$0.31991 or above"
+  },
+  {
+   "wormChildId": "BvRqSQWidMKtJzxv9cQeGmCm1jQJbrMjuJL7ry25Ba27",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "6ppY8WwGMgxvFWgTCt2FTycZXEUWUzvxZEHqX7fASd5j",
+   "reason": "no_polymarket_venue",
+   "title": "$0.29991 or above"
+  },
+  {
+   "wormChildId": "HxHfjpnWBiW6rswe3jSP2UpURWH6Zk6tutqZ7Rsz1SQ9",
+   "reason": "no_polymarket_venue",
+   "title": "$0.32 to 0.3399"
+  },
+  {
+   "wormChildId": "9PMxScWH8BS7A8oebuAH8SUjVvR6mwKQ64rdo21e3LfP",
+   "reason": "no_polymarket_venue",
+   "title": "$0.3199999 or below"
+  },
+  {
+   "wormChildId": "3WuaH8ymeuCVoYGmoTbtTV9zF1dzX1wakajvWBmyLyoD",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "2BjZ6jvdzwfADYokRNxPXxpXMRhAXMAxa4bcPa3TspxF",
+   "reason": "no_polymarket_venue",
+   "title": "$1.04 to 1.0599"
+  },
+  {
+   "wormChildId": "DumybTowJBb9BUVgbFywCLQ1zTAUVwber9GwY8hCLLBK",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "7DQ2XVNNZnHmD7wtpJMfRWD5bgaHcMacFAgZ2WEZX65L",
+   "reason": "no_polymarket_venue",
+   "title": "$1.02 to 1.0399"
+  },
+  {
+   "wormChildId": "9MTXUoRkf4rThUaKDtcWp27sZ7C3Y6bQisK7bnHXZLvJ",
+   "reason": "no_polymarket_venue",
+   "title": "$1.06 to 1.0799"
+  },
+  {
+   "wormChildId": "GkiPN7AiJqn44kx7rNjKCTXrAR744MoL76xRVJ9X9ubY",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "4r2PyP4yWR7GkfLkar8qmoPaccmyZw6GiooovYiJ3ea1",
+   "reason": "no_polymarket_venue",
+   "title": "$0.94 to 0.9599"
+  },
+  {
+   "wormChildId": "84YmXtLoyDizAMzDbDSfkPJhivcuSEPWiA4fnmhkpGSp",
+   "reason": "no_polymarket_venue",
+   "title": "$0.92 to 0.9399"
+  },
+  {
+   "wormChildId": "H26va5W5jVrKxQ7RsHwJHvQCvSrdtREbT6LiquxPfJ3y",
+   "reason": "no_polymarket_venue",
+   "title": "$0.96 to 0.9799"
+  },
+  {
+   "wormChildId": "B1MxwK3gbVgVCahDpAsUCsgy7pPwyaeV1LNNAJpiHTwh",
+   "reason": "no_polymarket_venue",
+   "title": "$0.6 to 0.6199"
+  },
+  {
+   "wormChildId": "CHLs5GxHtyftdJiLZ9GZ8AW2yavX6sxpvyXJH8wBjbLp",
+   "reason": "no_polymarket_venue",
+   "title": "$0.58 to 0.5999"
+  },
+  {
+   "wormChildId": "8nHBLKSbmNrfwVU8MhBHBufrVPRfBUaTGSmE8oGT3Cc5",
+   "reason": "no_polymarket_venue",
+   "title": "$0.56 to 0.5799"
+  },
+  {
+   "wormChildId": "FZtXuUYruva5X5TKfDyC81SQsG4voW4aH9QN56RNc3HT",
+   "reason": "no_polymarket_venue",
+   "title": "$0.54 to 0.5599"
+  },
+  {
+   "wormChildId": "3cNbfw557vcY1ZseVa7Kh7zDkh5THqKYkC1s7DAHmdxn",
+   "reason": "no_polymarket_venue",
+   "title": "$1 to 1.0199"
+  },
+  {
+   "wormChildId": "2wtSTHVUhSFctSkrn7DB8JokgexNCTbWC5GWfDdyndKP",
+   "reason": "no_polymarket_venue",
+   "title": "$0.52 to 0.5399"
+  },
+  {
+   "wormChildId": "AENbufXvKVJuZFfp5ujvHis7CjPPgSx2axaJ2GAKQqWi",
+   "reason": "no_polymarket_venue",
+   "title": "$0.5 to 0.5199"
+  },
+  {
+   "wormChildId": "J9G6KC6ov4LzEB7WBonVe7hyDVxkqGFJry2UJdn6jXg7",
+   "reason": "no_polymarket_venue",
+   "title": "$0.46 to 0.4799"
+  },
+  {
+   "wormChildId": "26sg9fag6kwAkGKCkMZonpGU6ZLXRaw9vniTXGhWjFcN",
+   "reason": "no_polymarket_venue",
+   "title": "$0.44 to 0.4599"
+  },
+  {
+   "wormChildId": "5JuhFzgR7pSqse4sutA6hDpFdvBx63bETvfWUZiBrNrH",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "5EjrSXMarEr9FCviMCfrGKWs6WPjoJu2jpwff6v5bTTS",
+   "reason": "no_polymarket_venue",
+   "title": "$0.42 to 0.4399"
+  },
+  {
+   "wormChildId": "3DRTgQtr6LySA4J4rQ3ZQMm5zxdSw9rB11tW67zcfPjr",
+   "reason": "no_polymarket_venue",
+   "title": "$0.4 to 0.4199"
+  },
+  {
+   "wormChildId": "BiY7r7iZxX8FvZbYVDcePYktBoWjV8zcSVERhi8aCwkj",
+   "reason": "no_polymarket_venue",
+   "title": "$0.38 to 0.3999"
+  },
+  {
+   "wormChildId": "2Qxp2mfHuTSchngvwtKtCRuaRCWu7u9Kxqe2BkE4tBkN",
+   "reason": "no_polymarket_venue",
+   "title": "$0.9 to 0.9199"
+  },
+  {
+   "wormChildId": "42jFn4opqgUjJGnmQJSvmrZy2KHDcVqXM9v7Q31KNNA4",
+   "reason": "no_polymarket_venue",
+   "title": "$0.88 to 0.8999"
+  },
+  {
+   "wormChildId": "qAKKq2V8SZA84yyuE3eL5soyRiBkrQfVwbQLhcjXoqb",
+   "reason": "no_polymarket_venue",
+   "title": "$0.48 to 0.4999"
+  },
+  {
+   "wormChildId": "D41XV9t7RFvK8MCSVMXGsgFaeuSRP3ea6TLNeo15Xtpu",
+   "reason": "no_polymarket_venue",
+   "title": "$0.64 to 0.6599"
+  },
+  {
+   "wormChildId": "BvSUg6AW1WzDCrsKH5RcFdRXUxoEyTtRTHH2BJtcVaiH",
+   "reason": "no_polymarket_venue",
+   "title": "$0.62 to 0.6399"
+  },
+  {
+   "wormChildId": "4ntdkrqKZNQmKGiH7rJviYNpSjg7LnpC3vkfS4ZeLkPc",
+   "reason": "no_polymarket_venue",
+   "title": "$0.84 to 0.8599"
+  },
+  {
+   "wormChildId": "8bbMGAXz552YfMCg7Ha8sWNsafhXWTY97jnpcSgCLQod",
+   "reason": "no_polymarket_venue",
+   "title": "$0.86 to 0.8799"
+  },
+  {
+   "wormChildId": "AYyvkAjXSpm83MJMSjPikX2EcVYc6NcGyYtnXVB3ZQMM",
+   "reason": "no_polymarket_venue",
+   "title": "$0.66 to 0.6799"
+  },
+  {
+   "wormChildId": "EQZjhCjoVL29JhLveFe9XyjeyVdQPipN3vF8QFqkVPpw",
+   "reason": "no_polymarket_venue",
+   "title": "$0.68 to 0.6999"
+  },
+  {
+   "wormChildId": "AyyJQARmVhLZCYSon4HBHe2x1oToehQbr5wzkexGutF7",
+   "reason": "no_polymarket_venue",
+   "title": "$0.7 to 0.7199"
+  },
+  {
+   "wormChildId": "E6iGcs2hNDkDMhZN3ZbbpJTMbH1XBLmsZX8DiBvWCNQm",
+   "reason": "no_polymarket_venue",
+   "title": "$0.82 to 0.8399"
+  },
+  {
+   "wormChildId": "Dyd1Q35UysXXKxiFwTFETcvVAakVf4tPHxpB8tkRS6VL",
+   "reason": "no_polymarket_venue",
+   "title": "$0.8 to 0.8199"
+  },
+  {
+   "wormChildId": "3we4r2wPEh1rkZMJY63B7TKoV42SVh6pLv41wV2FBaQz",
+   "reason": "no_polymarket_venue",
+   "title": "$0.74 to 0.7599"
+  },
+  {
+   "wormChildId": "BMNgdoq9zosNHSb8hFeFj4t6rru3VYVF1QrZAk1RaKQs",
+   "reason": "no_polymarket_venue",
+   "title": "$0.78 to 0.7999"
+  },
+  {
+   "wormChildId": "FJT8TGzhEQF8jnRSUiN2uEfB3S5f86XoeidQvQ22YtND",
+   "reason": "no_polymarket_venue",
+   "title": "$0.76 to 0.7799"
+  },
+  {
+   "wormChildId": "FUtVuQi6geCoh6C8RxG3qQ1ADDxj9eJqbRvnfog96Y4v",
+   "reason": "no_polymarket_venue",
+   "title": "$92 or above"
+  },
+  {
+   "wormChildId": "AkgszNbNqfbesnUgVNhechcXjNWAh6E1usXa43SebpEL",
+   "reason": "no_polymarket_venue",
+   "title": "$91 to 91.9999"
+  },
+  {
+   "wormChildId": "2zC5adHmKKQHU1CXiTf2tGdHxo11RCvwRRhqYQ68RAuW",
+   "reason": "no_polymarket_venue",
+   "title": "$90 to 90.9999"
+  },
+  {
+   "wormChildId": "59WNupLZgjGBLVk7kJVLUhDvbtjRNGMWEffgDx5EnfBn",
+   "reason": "no_polymarket_venue",
+   "title": "$89 to 89.9999"
+  },
+  {
+   "wormChildId": "CbF2atrvip2uD4MMnouDEbh3V1eCFvQDHWhVHHcRD5ya",
+   "reason": "no_polymarket_venue",
+   "title": "$0.72 to 0.7399"
+  },
+  {
+   "wormChildId": "9Bz9oN43V25LS5YpbjyebHKirmUzdQppoZ7GcijXAzAd",
+   "reason": "no_polymarket_venue",
+   "title": "$88 to 88.9999"
+  },
+  {
+   "wormChildId": "DMUrfrHFLbC3EKyE19Qoi7ALPDXeegyWJPEcxUsUjd4k",
+   "reason": "no_polymarket_venue",
+   "title": "$87 to 87.9999"
+  },
+  {
+   "wormChildId": "HoGacTbDAWnJKKBqAXE3jYAH34LnX6AvLAVqxKCY7rBw",
+   "reason": "no_polymarket_venue",
+   "title": "$86 to 86.9999"
+  },
+  {
+   "wormChildId": "FdocusR25dA3sLBj8P34Wd7PdvbAchrimdRPtZtXnfv1",
+   "reason": "no_polymarket_venue",
+   "title": "$85 to 85.9999"
+  },
+  {
+   "wormChildId": "DoffE5KB584GerwY7tXnm8G6h133MpdV16TguSrnLhB3",
+   "reason": "no_polymarket_venue",
+   "title": "$84 to 84.9999"
+  },
+  {
+   "wormChildId": "3SdbZbcUB4uZ9jhzN4j1WfeLUcqFM7zFccM7sMwuVwnS",
+   "reason": "no_polymarket_venue",
+   "title": "$83 to 83.9999"
+  },
+  {
+   "wormChildId": "CgCYJAnVigeQ7NsQPJtECnxUsxYVJaNLjF5CmyesULUW",
+   "reason": "no_polymarket_venue",
+   "title": "$82 to 82.9999"
+  },
+  {
+   "wormChildId": "BCMdMMmC3RZCdGqW9dYxPWxjBPetgeW3pgfnL27J29yN",
+   "reason": "no_polymarket_venue",
+   "title": "$80 to 80.9999"
+  },
+  {
+   "wormChildId": "HJr94T8qufDmeg2pvXF8dEKxgyXuk7jrSCKBKsbW1MbA",
+   "reason": "no_polymarket_venue",
+   "title": "$79 to 79.9999"
+  },
+  {
+   "wormChildId": "259yRQT2hPcPWJvDS1c8e8g8XBwZ6g6PR6JVuaw8mTQ5",
+   "reason": "no_polymarket_venue",
+   "title": "$76 to 76.9999"
+  },
+  {
+   "wormChildId": "5N1WoSib5YvEHDDQponb2bNkd2L5sjiDEqMJmcofw65P",
+   "reason": "no_polymarket_venue",
+   "title": "$81 to 81.9999"
+  },
+  {
+   "wormChildId": "GLmdi6gmh9f7VRZkQyb8XTULkTFFmbywPWMHiNfdaMko",
+   "reason": "no_polymarket_venue",
+   "title": "$75 to 75.9999"
+  },
+  {
+   "wormChildId": "DXnbZ4Cj2izZgcicFgCANJx7YUqXucJYF78R5ASmFFUC",
+   "reason": "no_polymarket_venue",
+   "title": "$74 to 74.9999"
+  },
+  {
+   "wormChildId": "RD98coFYQF1RG3sTY4Yh2hZeKAZ57b1VWHsiQv9LaGQ",
+   "reason": "no_polymarket_venue",
+   "title": "$78 to 78.9999"
+  },
+  {
+   "wormChildId": "7fFfjLFHpww5Lm16vQdXA5GiBCyzBGhzq9QUBAqEXfsm",
+   "reason": "no_polymarket_venue",
+   "title": "$73 to 73.9999"
+  },
+  {
+   "wormChildId": "2XyjSk1cuKpLYrYTkECwoTTRqB7jQVUVQLosVhkBeNmf",
+   "reason": "no_polymarket_venue",
+   "title": "$77 to 77.9999"
+  },
+  {
+   "wormChildId": "8v5aNdwjrAPpPuCEN4yQwEejhQz46EUjnVRK9vmWg54R",
+   "reason": "no_polymarket_venue",
+   "title": "$72 to 72.9999"
+  },
+  {
+   "wormChildId": "ARVtUTUjoZ2gSnSeTJQBrqfn1YZxvx8hFjpbAcgrAz8v",
+   "reason": "no_polymarket_venue",
+   "title": "$71 to 71.9999"
+  },
+  {
+   "wormChildId": "Bh5dF7gtTgXQYSSyXZxRNCGw48ybwqDY344rSsBWEUhS",
+   "reason": "no_polymarket_venue",
+   "title": "$70 to 70.9999"
+  },
+  {
+   "wormChildId": "4PnwK3tRBWNbaUHRBsBbLZDA7NRXTsbfmCdcT5TVNMEK",
+   "reason": "no_polymarket_venue",
+   "title": "$69 to 69.9999"
+  },
+  {
+   "wormChildId": "3G8cDes4L57v4Ev6w8bwnGXgR1sjJBnob417SMfP95hr",
+   "reason": "no_polymarket_venue",
+   "title": "$68 to 68.9999"
+  },
+  {
+   "wormChildId": "3rk6RzqQ9sDNs1psyviieADnAYUYuyN17vrQemde1vWV",
+   "reason": "no_polymarket_venue",
+   "title": "$55 to 55.9999"
+  },
+  {
+   "wormChildId": "6aian62VyiRLeoGJJY3dcScuPM1F2gJRKo3juoiBdwf",
+   "reason": "no_polymarket_venue",
+   "title": "$53 to 53.9999"
+  },
+  {
+   "wormChildId": "4dyLMxk3XoyTyDXVKEKX7sxpeHGrkor9uTQt9koihjTW",
+   "reason": "no_polymarket_venue",
+   "title": "$52 to 52.9999"
+  },
+  {
+   "wormChildId": "AGcAtWVWXzqhbRJrisSfZq6gS7WYD5ngQf8UPcJ1doXo",
+   "reason": "no_polymarket_venue",
+   "title": "$51 to 51.9999"
+  },
+  {
+   "wormChildId": "BHSfmC7qECDsVYt2VFE8WyQmqjbKZDahqGRS9EKM1Xn1",
+   "reason": "no_polymarket_venue",
+   "title": "$49 to 49.9999"
+  },
+  {
+   "wormChildId": "Hc5yM1K4UaW6NjLmDUcVsbfUM1fLMErsYZfDjnDTGD8H",
+   "reason": "no_polymarket_venue",
+   "title": "$47 to 47.9999"
+  },
+  {
+   "wormChildId": "6D6ZZZkF8eLCXgUgWLY3iNjeoZucboFq4pVrDdpE6NaU",
+   "reason": "no_polymarket_venue",
+   "title": "$50 to 50.9999"
+  },
+  {
+   "wormChildId": "2hUFwq7xY82pP9UWNKpu8R7S6HkQdf7GiB2vpjt6uBL4",
+   "reason": "no_polymarket_venue",
+   "title": "$54 to 54.9999"
+  },
+  {
+   "wormChildId": "C65rgQsAkiJwfsSPbqEZ9sX8GBycidHpXYS1JXLBCJ7s",
+   "reason": "no_polymarket_venue",
+   "title": "$45 to 45.9999"
+  },
+  {
+   "wormChildId": "9YnF9qf2XPzSVAWBpt7W67yZKhCQNMH8su6Bckf2iLLN",
+   "reason": "no_polymarket_venue",
+   "title": "$46 to 46.9999"
+  },
+  {
+   "wormChildId": "EoakERBqoXZSyLCQgvGGyEURosVhir64avzW3xhHuMFd",
+   "reason": "no_polymarket_venue",
+   "title": "$43 to 43.9999"
+  },
+  {
+   "wormChildId": "2K5VxXnruB9bsPtT1iMoyH56SjEpQYTpg9djLZbkHgw3",
+   "reason": "no_polymarket_venue",
+   "title": "$44 to 44.9999"
+  },
+  {
+   "wormChildId": "AGDriq1CYoQVTXcuwEE36JeHrFLbNnCjMKhfzQz5GX5d",
+   "reason": "no_polymarket_venue",
+   "title": "$48 to 48.9999"
+  },
+  {
+   "wormChildId": "HqfkrPx4MpNFXfwKsm4LAgr6sC59Mgd7BfKpt1QMUY6C",
+   "reason": "no_polymarket_venue",
+   "title": "$42 to 42.9999"
+  },
+  {
+   "wormChildId": "CoUBSQxFz6mmR9AMyrSjTgRsXLyAsGrarWz8pF8WGWm7",
+   "reason": "no_polymarket_venue",
+   "title": "$41 to 41.9999"
+  },
+  {
+   "wormChildId": "3T9dkeu8BXKhPgxwPz74bDfG9NsvcDwCL5VDihHM3qiq",
+   "reason": "no_polymarket_venue",
+   "title": "$40 to 40.9999"
+  },
+  {
+   "wormChildId": "4vMT1yNNWnge75mqAZbyL76FMiFHFKcVw2HyuLpUo9Fx",
+   "reason": "no_polymarket_venue",
+   "title": "$39 to 39.9999"
+  },
+  {
+   "wormChildId": "F8e49yH7Kq9w3TgEixpHPGcqUbsTzqD7mKsqyFfSop6P",
+   "reason": "no_polymarket_venue",
+   "title": "$38 to 38.9999"
+  },
+  {
+   "wormChildId": "GJCPwZKbk3X8w7VaJbkRPt9MkAU3JGxuGKQk3DEVLn78",
+   "reason": "no_polymarket_venue",
+   "title": "$37 to 37.9999"
+  },
+  {
+   "wormChildId": "4EFybeBQqG4bdxcuqZC9yxjRDf6mZqsqhQuBEXXGwHY1",
+   "reason": "no_polymarket_venue",
+   "title": "$34 to 34.9999"
+  },
+  {
+   "wormChildId": "HrS6za8gEDiXWDNWtecDFkmgdQ84Crs4oYpopo3NWhfb",
+   "reason": "no_polymarket_venue",
+   "title": "$35 to 35.9999"
+  },
+  {
+   "wormChildId": "4fSmwBaAbH7BXkVr8BjtzsHgGEGJhaP2ya7ZqRGPBgFL",
+   "reason": "no_polymarket_venue",
+   "title": "$36 to 36.9999"
+  },
+  {
+   "wormChildId": "7ucGXTAoo8DgV9uiZvn3GYbfoHrm8q4ApMGMffqjc6Qz",
+   "reason": "no_polymarket_venue",
+   "title": "$33 to 33.9999"
+  },
+  {
+   "wormChildId": "4R4mwRaZmi8p69dnmmGp3zkJ3FHcw9dLDuR8B7jvDQ8D",
+   "reason": "no_polymarket_venue",
+   "title": "$31 to 31.9999"
+  },
+  {
+   "wormChildId": "BaqM9DvHT8w2X8F5ZMAoLwkr3F8weh92VzQWhDQ9ifxU",
+   "reason": "no_polymarket_venue",
+   "title": "$32 to 32.9999"
+  },
+  {
+   "wormChildId": "ACdgQoayHYnj2xYsUojny5MzBEJPt6k6FNuv29aGe1pq",
+   "reason": "no_polymarket_venue",
+   "title": "$30 to 30.9999"
+  },
+  {
+   "wormChildId": "63Unf9cmHmL9bN8t7tYQikvTJqLUYrcHZ3c78kcDXo8U",
+   "reason": "no_polymarket_venue",
+   "title": "$29 to 29.9999"
+  },
+  {
+   "wormChildId": "34KA9mcuxw7hn5Sc8f4YmEWgS6rqokdpeALg9Whh8qa3",
+   "reason": "no_polymarket_venue",
+   "title": "$27 to 27.9999"
+  },
+  {
+   "wormChildId": "GCC8TpYmRFtzh1g7a7kYaivXLmiYXWFzUcAkffjhtZ8m",
+   "reason": "no_polymarket_venue",
+   "title": "$28 to 28.9999"
+  },
+  {
+   "wormChildId": "CoD5PvM4JgbTdfxAe7BaM7hWRACk7Jbhtmd4iAxtqRFP",
+   "reason": "no_polymarket_venue",
+   "title": "$26 to 26.9999"
+  },
+  {
+   "wormChildId": "BWY4aQvQTPgJoVqrm85cFdH6GThg3JQzVcyXMaTtDpjv",
+   "reason": "no_polymarket_venue",
+   "title": "$23 to 23.9999"
+  },
+  {
+   "wormChildId": "HLUzwB79g5grKFjcXu3oys3geDXxJBD1VmXQKQZGY9Ay",
+   "reason": "no_polymarket_venue",
+   "title": "$24 to 24.9999"
+  },
+  {
+   "wormChildId": "2g1bh4rLpNPCMCKc3r7wsnSRqDEatno7Y7o7prS3zkmU",
+   "reason": "no_polymarket_venue",
+   "title": "$25 to 25.9999"
+  },
+  {
+   "wormChildId": "BcxKfJ6mspTriNWuGpcDVGEh44dfyvMJiDRgFKX79Q2A",
+   "reason": "no_polymarket_venue",
+   "title": "$22 to 22.9999"
+  },
+  {
+   "wormChildId": "GfXPPdHo75uPaV4SVWoEugMh8PGeuCFfdHj7NfwRvcvp",
+   "reason": "no_polymarket_venue",
+   "title": "$21 to 21.9999"
+  },
+  {
+   "wormChildId": "7vddW5xV14Bim4GuVDtYWJ7GRe68RZBMTChGA8MHhxpN",
+   "reason": "no_polymarket_venue",
+   "title": "$19 to 19.9999"
+  },
+  {
+   "wormChildId": "2fDsjFGELRgZuy5qp6Zc6pwS1qxwjwQXk7PpMfrZLoks",
+   "reason": "no_polymarket_venue",
+   "title": "$20 to 20.9999"
+  },
+  {
+   "wormChildId": "FEwphzRuhCZUTdNLTEPs2p1C2RNDBoBMm75Hkb7xNSEg",
+   "reason": "no_polymarket_venue",
+   "title": "$67 to 67.9999"
+  },
+  {
+   "wormChildId": "HgMCY2GXxK5eg9r5tPbvsL8uVgtwknsiftNLVw6H2qcq",
+   "reason": "no_polymarket_venue",
+   "title": "$66 to 66.9999"
+  },
+  {
+   "wormChildId": "HRPpmtpu7M4qWu4ervohDr5qZQ2iSaJGgpoTmaCcx4tk",
+   "reason": "no_polymarket_venue",
+   "title": "$65 to 65.9999"
+  },
+  {
+   "wormChildId": "5fHZRGDGmyqkmsRMPh4V9Gy31dRqKM5x3fSMViotDUgy",
+   "reason": "no_polymarket_venue",
+   "title": "$56 to 56.9999"
+  },
+  {
+   "wormChildId": "AH1TeojHBwp6KxsMLhao95jNYYn4LRxPKS6PEFLPNKb1",
+   "reason": "no_polymarket_venue",
+   "title": "$57 to 57.9999"
+  },
+  {
+   "wormChildId": "Bp62kvPqEL7LfbEk9V56Qq34HkHkVthoWAki47uL553P",
+   "reason": "no_polymarket_venue",
+   "title": "$64 to 64.9999"
+  },
+  {
+   "wormChildId": "CLsAdNLMzw23Vt466FTQHS6FPxFw9x6jqfkyASscx8M8",
+   "reason": "no_polymarket_venue",
+   "title": "$63 to 63.9999"
+  },
+  {
+   "wormChildId": "HFvLU6z19aSX4rXZqt7idqA7CfT6pzRx2z2XXABGdBvH",
+   "reason": "no_polymarket_venue",
+   "title": "$18.9999 or below"
+  },
+  {
+   "wormChildId": "DKkQsKVzAVaoE3DB6C3ELFJW7suXdMNeWfvmKiWqTjeb",
+   "reason": "no_polymarket_venue",
+   "title": "$59 to 59.9999"
+  },
+  {
+   "wormChildId": "jcAatTeeNTEaHTH9HSL5G1JUV5kpEnUZEDgYXf2vTyf",
+   "reason": "no_polymarket_venue",
+   "title": "$60 to 60.9999"
+  },
+  {
+   "wormChildId": "F6EGQSqv18pTRxVVomJ6ZmGZGxCNXZo2R71yugrtbNL",
+   "reason": "no_polymarket_venue",
+   "title": "$91 or above"
+  },
+  {
+   "wormChildId": "ESgYt13wAWBdYS7FWZa5BoiCWsLt5rxocLXviKw7VEvB",
+   "reason": "no_polymarket_venue",
+   "title": "$90 or above"
+  },
+  {
+   "wormChildId": "9Ps1CBgedteZpteSK7Pjm2dVcTdXVYW2RZ1wFtHiX92f",
+   "reason": "no_polymarket_venue",
+   "title": "$58 to 58.9999"
+  },
+  {
+   "wormChildId": "EyDcNKdrJecXpimRPMUq86hRejCyyueqe8Y8zCwMbNT1",
+   "reason": "no_polymarket_venue",
+   "title": "$62 to 62.9999"
+  },
+  {
+   "wormChildId": "8yUdf2ZYE9Wk5JgZ1eLpUTw92ZHGQQiMeQz6z89QuQgw",
+   "reason": "no_polymarket_venue",
+   "title": "$61 to 61.9999"
+  },
+  {
+   "wormChildId": "2SDXRm8DMqzQHSJeBeGGpCPLSdPK2KrtLi6EmHmEv48N",
+   "reason": "no_polymarket_venue",
+   "title": "$89 or above"
+  },
+  {
+   "wormChildId": "4Dgd5QNPAibNzVr6XZjSAx8dLsXkg7Q4thhwRvvqwjXs",
+   "reason": "no_polymarket_venue",
+   "title": "$88 or above"
+  },
+  {
+   "wormChildId": "7J9SbLvhxEpEGdrA6JttkadzDMK26vozrj4oXPgfDBQi",
+   "reason": "no_polymarket_venue",
+   "title": "$87 or above"
+  },
+  {
+   "wormChildId": "DgspQTZd4X9qttv94B3awfmDGU5MHtCzU39Najc9kXXW",
+   "reason": "no_polymarket_venue",
+   "title": "$86 or above"
+  },
+  {
+   "wormChildId": "2QtQfuh8UwtZVdNzBNYKYQUrgkxkzXide2qF95YMZ4jn",
+   "reason": "no_polymarket_venue",
+   "title": "$84 or above"
+  },
+  {
+   "wormChildId": "3ixgKEw7ovMDdFjnfvecDCTKwnyiVexggzUrv3apzaR5",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "7Aci83TmVsTotaeFVNriaTbzrHXhfTt5B1UTK3R5EwQa",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "Dov8bnJMDr7VrWv81bmQEckghfnCmVUW86ctGyXaQ7Cd",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "AL3oi39Nb4axHYLDtHRSnpDx6V4qVTJnnV27XxCZ3jiT",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "HfA9AEynzuoJj9mvsaRJhk3fW3J4ABak2CFnea6aRXfp",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "97WCfQUr3NuD5pD7so8979277Tyq8RoCirQSd6yCAgJY",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "EBxBVy3ES1kdmfe7b8ghrTpyW1x5y65HBzUQCSnpnQf9",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "AdPzSn5me9kvFn48QkaixaAs57RVUTf97UWn8XMmJfpR",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "F1quwnuB1HpzbnZGVtVAn7UyLE1SrwMmAadoYvrQ82kY",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "3GF2vHCZQZ2Emd34DGMsVCgnx5c8pAzJjEk1SSuep4kk",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "4Ztx1jvPgs4J2EvK7yZGhGKocEd6FMXVLxxU5BDc11PU",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "J3HvgFzAoiNTB7ixFFLhwfGM86D4ogSWHdBvGzNUMKeR",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "Jc93vfBGxcuUzAPJL1dMSJ3yktDmf5DrdwFKvCp57fL",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "3z5xh8QeRxNYiGG5ARwReU4H3ZsaKmHLKp49faoqJ2ww",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "4tDCGiHqkoq3urN6btVA4C6jAjue19Aq5KLMo1Bb5tt8",
+   "reason": "no_polymarket_venue",
+   "title": "$71 or above"
+  },
+  {
+   "wormChildId": "6tDPegoxTRquKjEEcAG56aq1BnJzK8cCgX6YvHAngFvv",
+   "reason": "no_polymarket_venue",
+   "title": "$68 or above"
+  },
+  {
+   "wormChildId": "GsFdev4kDqvrbV6UiSDHXKAxfEuNzFPj9tyi8AL4NBuT",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "BKMb6AKrBJKicJW1a2sHaQ3Lj7txBC1doC98EQqbH7x9",
+   "reason": "no_polymarket_venue",
+   "title": "$66 or above"
+  },
+  {
+   "wormChildId": "DL8ppDaxJtjpwDgMsGS4GzEzgfmbW4RXrcLZhpEqVJQ4",
+   "reason": "no_polymarket_venue",
+   "title": "$67 or above"
+  },
+  {
+   "wormChildId": "EtFQmBePT4Wz7Wbq1P4SNK1suVKenwXpAGqKzAUmar97",
+   "reason": "no_polymarket_venue",
+   "title": "$62 or above"
+  },
+  {
+   "wormChildId": "762k7dwPm34niGdNtZhjN3bPcGpcAeEfgULXtV7VjVkz",
+   "reason": "no_polymarket_venue",
+   "title": "$61 or above"
+  },
+  {
+   "wormChildId": "6UF98aK7gVMWJZvKqe8vG1A8MVFXmggStDFPZctU3frV",
+   "reason": "no_polymarket_venue",
+   "title": "$65 or above"
+  },
+  {
+   "wormChildId": "3hTZsmmwtRpQWKE5PkpbTmueKR6nCydVyJE3vwCcq78D",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "Ha6mc3sgP9bjZArdEk8TDn1UxZ9ktho6Jdu7VXZNLPC",
+   "reason": "no_polymarket_venue",
+   "title": "$60 or above"
+  },
+  {
+   "wormChildId": "DdFmTfqBzVFzsEWzSv1r24R5gG7Yg9CZXoTgwG84r3Pf",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "GZYsfNpi89V8z8zVuevcPKD7TYRbDekzaAY8uQ1RrPbz",
+   "reason": "no_polymarket_venue",
+   "title": "$58 or above"
+  },
+  {
+   "wormChildId": "DbLbu9eiRPdKSCs6d7pUE57vXBEEP7peZH7FJYYuyEgi",
+   "reason": "no_polymarket_venue",
+   "title": "$57 or above"
+  },
+  {
+   "wormChildId": "7sFxEoy96gGB6jMeQUjxNQvpK5H31mSEL4TLJ4JNA7zB",
+   "reason": "no_polymarket_venue",
+   "title": "$59 or above"
+  },
+  {
+   "wormChildId": "B9xwJ4qB71XDHhXsPWKKx6MHvubHmYRytFVPCAbgeMBW",
+   "reason": "no_polymarket_venue",
+   "title": "$56 or above"
+  },
+  {
+   "wormChildId": "5sHCgyxcNggqSDrXLwBo1q9wfoPYXgYiCuziaDf7KCad",
+   "reason": "no_polymarket_venue",
+   "title": "$54 or above"
+  },
+  {
+   "wormChildId": "BM1PL4zCHBFTmgpLVrcWcxjCL4Vbww9RqeKtMFD2itCj",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "99U7K9RRzkbpwthnmHGipZJrV3UcYm9RhBkZReCSDVEa",
+   "reason": "no_polymarket_venue",
+   "title": "$50 or above"
+  },
+  {
+   "wormChildId": "Ea15Be862UdUExHiZvx9WygycgSwqgBAefgkrMyNAaon",
+   "reason": "no_polymarket_venue",
+   "title": "$52 or above"
+  },
+  {
+   "wormChildId": "9eJe4QqvZWHg67gvA9bQnwCX4fm7NV9DynGQPa3ntvtb",
+   "reason": "no_polymarket_venue",
+   "title": "$48 or above"
+  },
+  {
+   "wormChildId": "681tcrFWAgky4ZUVcZEQWqHCpMvu1JVswwjKCgpG4p99",
+   "reason": "no_polymarket_venue",
+   "title": "$49 or above"
+  },
+  {
+   "wormChildId": "6grsiS1zhDss9d4UTRD6GoiSFLy8tYMRa2EycNdXJnDx",
+   "reason": "no_polymarket_venue",
+   "title": "$51 or above"
+  },
+  {
+   "wormChildId": "4tmEy29ZTNKiNFehA4DGLdyBHyJnE35cvprKuHG5SNws",
+   "reason": "no_polymarket_venue",
+   "title": "$53 or above"
+  },
+  {
+   "wormChildId": "HY7pQeSx7BnMDs8qBDLZuEvDQs4yC1NxcUkM4Q3JiNec",
+   "reason": "no_polymarket_venue",
+   "title": "$46 or above"
+  },
+  {
+   "wormChildId": "Htussf127anym9MUo3twsFb4txcAdXJz3XiTCWe1eBAG",
+   "reason": "no_polymarket_venue",
+   "title": "$45 or above"
+  },
+  {
+   "wormChildId": "8ScAh5j8uNNcswqvn9XamEmkGMwemkVQRLEA14HgsJrV",
+   "reason": "no_polymarket_venue",
+   "title": "$47 or above"
+  },
+  {
+   "wormChildId": "9G8stcHVcuYg5kwGMBMauQzCkJmrJEAUJhpZpGWgxF6D",
+   "reason": "no_polymarket_venue",
+   "title": "$42 or above"
+  },
+  {
+   "wormChildId": "BMwPg7qriDVyPDpuSQorQBjeDqumqjrWiDFBdgWVRwKX",
+   "reason": "no_polymarket_venue",
+   "title": "$43 or above"
+  },
+  {
+   "wormChildId": "9abfCChroTYDzbzu5meNXqhgaW5cjwZbBfvsbkTr9U43",
+   "reason": "no_polymarket_venue",
+   "title": "$40 or above"
+  },
+  {
+   "wormChildId": "HUAL9uou9tQS38AREkoPTzDHck1Y5SBf9xB1JbYiVFGi",
+   "reason": "no_polymarket_venue",
+   "title": "$41 or above"
+  },
+  {
+   "wormChildId": "7qwVuoe6msxLT8AMYrRJgAZeVoQaiPmMGHuXt2poKXtL",
+   "reason": "no_polymarket_venue",
+   "title": "$44 or above"
+  },
+  {
+   "wormChildId": "B6pUJRCBj6mptkWprF3pTjsa5y9wcPnYEStbVTnuxVEG",
+   "reason": "no_polymarket_venue",
+   "title": "$38 or above"
+  },
+  {
+   "wormChildId": "HxUpxuFEKjy3kU3wxBj5gi5aMsHoMYskksjtV7293F3v",
+   "reason": "no_polymarket_venue",
+   "title": "$39 or above"
+  },
+  {
+   "wormChildId": "EHsEWMJF3BnnWquFunGeNWwcER6o7gVm5Qbo7e2EVwo6",
+   "reason": "no_polymarket_venue",
+   "title": "$37 or above"
+  },
+  {
+   "wormChildId": "8MXmkhUpMd9UBM8Cjc455Ey6xP5ADXNUJZP5s8qKBryh",
+   "reason": "no_polymarket_venue",
+   "title": "$36 or above"
+  },
+  {
+   "wormChildId": "WX5ZnzxiQGjHbQxYcn3VCAM4uPeXHsPq3wbfqZn4TXY",
+   "reason": "no_polymarket_venue",
+   "title": "$35 or above"
+  },
+  {
+   "wormChildId": "6xzgh1sm6bSTJJbNtrX2b1CWazLwyaq3HX8PNWjq3Cm7",
+   "reason": "no_polymarket_venue",
+   "title": "$34 or above"
+  },
+  {
+   "wormChildId": "CR8sRZX8c6wwVBfazBZSp9mRMFazSXBWpuf9MjDTV72h",
+   "reason": "no_polymarket_venue",
+   "title": "$32 or above"
+  },
+  {
+   "wormChildId": "7yc155gUeDZaYZyDPCrmngK5diyG4YEtD4hD6jxVpAqD",
+   "reason": "no_polymarket_venue",
+   "title": "$33 or above"
+  },
+  {
+   "wormChildId": "4etzDs4h83iWo1N7T5VxSP8cdQoPsDFhqQYRso57UjGq",
+   "reason": "no_polymarket_venue",
+   "title": "$31 or above"
+  },
+  {
+   "wormChildId": "3NasAjEMVMd5xPAEZbeH4bAJqCPqi6jtRBzNw94SxTvw",
+   "reason": "no_polymarket_venue",
+   "title": "$30 or above"
+  },
+  {
+   "wormChildId": "FbTLuVFKvjhLQ9cjHWf7WXaTEFtRHcrGa6xKSePLfqrd",
+   "reason": "no_polymarket_venue",
+   "title": "$29 or above"
+  },
+  {
+   "wormChildId": "EhzFSjZjbTeFt1qDQn2yDWvCp1h14pXozy44EQgsN3Ls",
+   "reason": "no_polymarket_venue",
+   "title": "$28 or above"
+  },
+  {
+   "wormChildId": "9p7tbKzi1uFzZfkgvfTsXrUoKQxWwyV3QedGhqYVCrS",
+   "reason": "no_polymarket_venue",
+   "title": "$27 or above"
+  },
+  {
+   "wormChildId": "7Me89nrgEQVy55vCntCYmJN4fRiNdqhDrAnW12zy7Em",
+   "reason": "no_polymarket_venue",
+   "title": "$26 or above"
+  },
+  {
+   "wormChildId": "2R5wNoYb8x6u9LJA5edPk9scs1nL6W155saGfoP4CUZ7",
+   "reason": "no_polymarket_venue",
+   "title": "$24 or above"
+  },
+  {
+   "wormChildId": "7e8YjjH19SZFpn5LfbLqhG6nfQe6tX74F8tSDciveK2c",
+   "reason": "no_polymarket_venue",
+   "title": "$25 or above"
+  },
+  {
+   "wormChildId": "2p8hFMn3NJHgy1knWBunWa7KQQmyYrjPBfiNU1FC7SXS",
+   "reason": "no_polymarket_venue",
+   "title": "$21 or above"
+  },
+  {
+   "wormChildId": "5i7QGCptB4qJi733jouvsan3nt78HCXdGtH4stywgSuK",
+   "reason": "no_polymarket_venue",
+   "title": "$22 or above"
+  },
+  {
+   "wormChildId": "HSbGN8o72FePYitSyY5dQi9SkohAqCKYwybXir8QmekH",
+   "reason": "no_polymarket_venue",
+   "title": "$20 or above"
+  },
+  {
+   "wormChildId": "H9ZjBXjZnrk4JQKf1dv8CXDrWQeVPKYeSVSPAcR9mkFm",
+   "reason": "no_polymarket_venue",
+   "title": "$18 or above"
+  },
+  {
+   "wormChildId": "2DZ3K9eDshBuwgtA2ah3tvrqDxThNgF66MxvAKrQX3hm",
+   "reason": "no_polymarket_venue",
+   "title": "$19 or above"
+  },
+  {
+   "wormChildId": "J1vY3iJJXxPGki3EgFXE6DfEFaNRTNoR92cbGFN1Lxd7",
+   "reason": "no_polymarket_venue",
+   "title": "$0.0000125 or above"
+  },
+  {
+   "wormChildId": "AX6ohT4h2h2A1kpf3LTEwc6jtJqdwY5ETSitom3T4dC9",
+   "reason": "no_polymarket_venue",
+   "title": "$23 or above"
+  },
+  {
+   "wormChildId": "F85jH6KimUFppaxrnb1LvKczZCnLxUp7PCE4Lbr7uUez",
+   "reason": "no_polymarket_venue",
+   "title": "$0.0000115 to 0.000011999"
+  },
+  {
+   "wormChildId": "DxBa4SF6b9DVkKGXRH8m9SsusykNqABG9J88b6ggoEYq",
+   "reason": "no_polymarket_venue",
+   "title": "$0.000011 to 0.000011499"
+  },
+  {
+   "wormChildId": "G1HmUQ4wQLZihDAWNJCQZ59Lj2rmjYRPzmcy57HUdaR",
+   "reason": "no_polymarket_venue",
+   "title": "$0.0000105 to 0.000010999"
+  },
+  {
+   "wormChildId": "51kXMmwTPv9LFTyQGmqbMY6tfjrLSvGD1cNgcsVx5X7X",
+   "reason": "no_polymarket_venue",
+   "title": "$0.0000065 to 0.000006999"
+  },
+  {
+   "wormChildId": "2nQvTDBt3AUVa7DV3Z7SyeL9oePFppunGfWqvXnQVWg2",
+   "reason": "no_polymarket_venue",
+   "title": "$0.0000055 to 0.000005999"
+  },
+  {
+   "wormChildId": "5o9vrzUTBRFDgMM8fJ2jLp6fdekCoyEBWdihwyUmTRDm",
+   "reason": "no_polymarket_venue",
+   "title": "$0.000005 to 0.000005499"
+  },
+  {
+   "wormChildId": "B4mtxQzeKakPay5UX6HrYLNzV6oCqyqx7S6PtgfnqZNL",
+   "reason": "no_polymarket_venue",
+   "title": "$0.000004 to 0.000004499"
+  },
+  {
+   "wormChildId": "5TvkJEFhcNMypcVoRACLWWKJzzh87YMYMhgNxoxJqHLp",
+   "reason": "no_polymarket_venue",
+   "title": "$0.000002 to 0.000002499"
+  },
+  {
+   "wormChildId": "29cFAP7tKjH7ih8zYNN8xJ6oXhRHQWtKMg21PMvGkWgP",
+   "reason": "no_polymarket_venue",
+   "title": "$0.000007 to 0.000007499"
+  },
+  {
+   "wormChildId": "BR27wLH6T1xPWKYktxMwf1vKkJPic57Fejuc9PGz39H4",
+   "reason": "no_polymarket_venue",
+   "title": "$0.000006 to 0.000006499"
+  },
+  {
+   "wormChildId": "FE19c74qmqbf8Eg5qJ2PwZp9iWi6WAQ4ptrtXAkDuFEN",
+   "reason": "no_polymarket_venue",
+   "title": "$0.0000015 to 0.000001999"
+  },
+  {
+   "wormChildId": "DkCeGYxgPNLeyo1sL2vAxbZNTbXsszLT9s5DBDPSYBgX",
+   "reason": "no_polymarket_venue",
+   "title": "$0.0000035 to 0.000003999"
+  },
+  {
+   "wormChildId": "9AdCiVyrN9jooLGnfdnmGT7Ju8oYVsAh8ep8wSSrhuuQ",
+   "reason": "no_polymarket_venue",
+   "title": "$0.000001 to 0.000001499"
+  },
+  {
+   "wormChildId": "45j1qcFhNCaNpM1Eym67BQzvTjagV9t8gVP5c6b8FaQq",
+   "reason": "no_polymarket_venue",
+   "title": "$0.0000045 to 0.000004999"
+  },
+  {
+   "wormChildId": "HjCoM5dSuj1juAQCGPJF916kjGtgGpKzi25FTs745Fsq",
+   "reason": "no_polymarket_venue",
+   "title": "$0.0000025 to 0.000002999"
+  },
+  {
+   "wormChildId": "9wskq41KXn9zNWi4Vy6sPLNEKn4eHXkK1CWrDfG4uhaZ",
+   "reason": "no_polymarket_venue",
+   "title": "$68 or above"
+  },
+  {
+   "wormChildId": "93sA5sW86oMQiBBtPKwAMSH1ouXv77e5dBwKAuWZ2xbV",
+   "reason": "no_polymarket_venue",
+   "title": "$0.000003 to 0.000003499"
+  },
+  {
+   "wormChildId": "2ktZMqmM6oSr2JPdHEWJ7F8HjnpkW2ezLLhyJdpcBJtM",
+   "reason": "no_polymarket_venue",
+   "title": "$67 or above"
+  },
+  {
+   "wormChildId": "2kbbs17KDfwRzgiF4dy6vNRKXNpRW2j8SfFf1q75W7x1",
+   "reason": "no_polymarket_venue",
+   "title": "$65 or above"
+  },
+  {
+   "wormChildId": "GQeVd1V1v36pAPGPyZERACNxavnCjwhrvyU45PcEExbV",
+   "reason": "no_polymarket_venue",
+   "title": "$66 or above"
+  },
+  {
+   "wormChildId": "Dv1Huw8orFfbqS5Sqbkvcgk9AHYcqNeSyHpRQZRvfV6t",
+   "reason": "no_polymarket_venue",
+   "title": "$63 or above"
+  },
+  {
+   "wormChildId": "52qEUNkydwvVZFe7UJdybLB9q8BpKLxe5XoRBgrNiWH2",
+   "reason": "no_polymarket_venue",
+   "title": "$59 or above"
+  },
+  {
+   "wormChildId": "74VxqmSKpRg67bthT168oYbujzrsMhX5D1Pa7WxFgi9M",
+   "reason": "no_polymarket_venue",
+   "title": "$62 or above"
+  },
+  {
+   "wormChildId": "DYrnEgyo6swqvdtX1bzbTq9aVfChH3tXxJh8NpFpzWj9",
+   "reason": "no_polymarket_venue",
+   "title": "$60 or above"
+  },
+  {
+   "wormChildId": "4kU6iGdriCWGyRAC5H4F3d1YAAjeH5z33ZwnsLVLMJcA",
+   "reason": "no_polymarket_venue",
+   "title": "$57 or above"
+  },
+  {
+   "wormChildId": "J8VvcMH57YNFkfzdHWBXsTNVDWtFhT69kBjHbtYN6wcG",
+   "reason": "no_polymarket_venue",
+   "title": "$55 or above"
+  },
+  {
+   "wormChildId": "HtPgomT924Uo6HvTdA3EwT8qcSbBmp6pCWKL99pfMS9M",
+   "reason": "no_polymarket_venue",
+   "title": "$64 or above"
+  },
+  {
+   "wormChildId": "6Bx92dapxxJCmwoc9EcEMwuuqx9fDu9RF6YYKibd6xga",
+   "reason": "no_polymarket_venue",
+   "title": "$52 or above"
+  },
+  {
+   "wormChildId": "CtoiCx6QvAShccuwu5z6qzaBu21F7hjV23gWGThLn1n7",
+   "reason": "no_polymarket_venue",
+   "title": "$54 or above"
+  },
+  {
+   "wormChildId": "BmAETd47Y5R3eqBPK4pNVk3FzK6PZJ2KKr9iA6VDzRk9",
+   "reason": "no_polymarket_venue",
+   "title": "$51 or above"
+  },
+  {
+   "wormChildId": "Dy7pXGLK6i5K1c1pjhhcbfJGQrrVyFeWom9LVAPaHBh3",
+   "reason": "no_polymarket_venue",
+   "title": "$53 or above"
+  },
+  {
+   "wormChildId": "BTdCkm7QahynSSYQURhskBYZiJVSkFayijPbKpusu5Qx",
+   "reason": "no_polymarket_venue",
+   "title": "$50 or above"
+  },
+  {
+   "wormChildId": "FFWUWZMbYwC3Uf9p3LzpsnQodD1VxvWfwvhKFNwJ3NGG",
+   "reason": "no_polymarket_venue",
+   "title": "$49 or above"
+  },
+  {
+   "wormChildId": "jhFPgEjiUSmK9xQF5ve8uaDAHa7KdCJD7gk6maeRWz1",
+   "reason": "no_polymarket_venue",
+   "title": "$48 or above"
+  },
+  {
+   "wormChildId": "Agyrg5NhqrN9AJwGzzxSHEvh2JqGkuKHyD6G2EvZHNV6",
+   "reason": "no_polymarket_venue",
+   "title": "$46 or above"
+  },
+  {
+   "wormChildId": "9iwtxjfnbAg2G2dg5SYJdj2k3SuxeFayKUTmM3u7wS6L",
+   "reason": "no_polymarket_venue",
+   "title": "$47 or above"
+  },
+  {
+   "wormChildId": "C3tG7uZ1DASAXBwXpzARXVD9Xq7Tk4LsXSBcenALifUm",
+   "reason": "no_polymarket_venue",
+   "title": "$42 or above"
+  },
+  {
+   "wormChildId": "2UeaNJotaQG676qpWECgU5wCZ45EL72VEyGfcJWMRVPG",
+   "reason": "no_polymarket_venue",
+   "title": "$61 or above"
+  },
+  {
+   "wormChildId": "AtqBb6bESXaKLhatQPSR1MYxZUyEZWj9iixGqPa4j5AZ",
+   "reason": "no_polymarket_venue",
+   "title": "$41 or above"
+  },
+  {
+   "wormChildId": "4Gw5LVd5H2LsdqGXLJyHwQJEYgNFSMV2mRV6CgytkXry",
+   "reason": "no_polymarket_venue",
+   "title": "$45 or above"
+  },
+  {
+   "wormChildId": "ATQAbVVT4beCbaXus1WmPBjFcXj3Ju8JKt4kicoRSFSj",
+   "reason": "no_polymarket_venue",
+   "title": "$44 or above"
+  },
+  {
+   "wormChildId": "9dSTv58Z69mJc8N7QeTRMkS5bX31SRJfXhyFV2uJLhPZ",
+   "reason": "no_polymarket_venue",
+   "title": "$43 or above"
+  },
+  {
+   "wormChildId": "CDtum1mwXMackE6fCQFt6zNcGfVywJuwCfowJ895GeEk",
+   "reason": "no_polymarket_venue",
+   "title": "$56 or above"
+  },
+  {
+   "wormChildId": "BHoQQvnyp5yUcoTSqPEtxnezxtmnbkVQPBfLSjES6snK",
+   "reason": "no_polymarket_venue",
+   "title": "$80 or above"
+  },
+  {
+   "wormChildId": "22ukgQ4zCcAQU9cVxUwpaNUA714HEKm8DorMQX8j2Q5q",
+   "reason": "no_polymarket_venue",
+   "title": "$58 or above"
+  },
+  {
+   "wormChildId": "HEQV5vKVjySVcVkCih5gBgHespk8d62b8BWTSZxZiCpf",
+   "reason": "no_polymarket_venue",
+   "title": "$79 to 79.9999"
+  },
+  {
+   "wormChildId": "7zRjysAb9BtUD3AHgMU3KB4RG9QtTVL3bmkoyh7Lnc9F",
+   "reason": "no_polymarket_venue",
+   "title": "$78 to 78.9999"
+  },
+  {
+   "wormChildId": "J7NVGux8qpKbnfbmkC1QnxecmnbdDor7ykc4ytwK8AGP",
+   "reason": "no_polymarket_venue",
+   "title": "$77 to 77.9999"
+  },
+  {
+   "wormChildId": "4iUFkUcjh6ZEmDSzVihkG2bbXUSjor3JpUhk9fatZKrm",
+   "reason": "no_polymarket_venue",
+   "title": "$76 to 76.9999"
+  },
+  {
+   "wormChildId": "JBujkk2h4FmnZfU7kT8TDhNS8sw8KJMRLbkVKauvw38U",
+   "reason": "no_polymarket_venue",
+   "title": "$74 to 74.9999"
+  },
+  {
+   "wormChildId": "ADaFwXVYXKGDz1EfuWbbgs9HkU6FL9kLtH93XWc9vk1A",
+   "reason": "no_polymarket_venue",
+   "title": "$75 to 75.9999"
+  },
+  {
+   "wormChildId": "4xe4D7VMcQqWPjbMNV9k3kAaAfLBE4Yp6P8e6U2EYtrs",
+   "reason": "no_polymarket_venue",
+   "title": "$73 to 73.9999"
+  },
+  {
+   "wormChildId": "7fvZuUcQArtYQPbkkgGqvej4ukYuKPRa4VYEZ3Uhhbgu",
+   "reason": "no_polymarket_venue",
+   "title": "$72 to 72.9999"
+  },
+  {
+   "wormChildId": "CMfcsPHmRWpzvuBNjzaonWiiGPkFXsTBN8i77s3VwnKo",
+   "reason": "no_polymarket_venue",
+   "title": "$71 to 71.9999"
+  },
+  {
+   "wormChildId": "DdoKwY6nfC4BYiPdPn1nh69EcgzdUzJoHYemDdMQvDQY",
+   "reason": "no_polymarket_venue",
+   "title": "$69 to 69.9999"
+  },
+  {
+   "wormChildId": "Fj8jPTTmrGDQHuee6vfonyhUsfWm1JaY1L9SRgn7yvXm",
+   "reason": "no_polymarket_venue",
+   "title": "$67 to 67.9999"
+  },
+  {
+   "wormChildId": "47KjLtNX8t8hCv6sp7ybu7j4A85wdF4Y9oP7hCHgUPf8",
+   "reason": "no_polymarket_venue",
+   "title": "$66 to 66.9999"
+  },
+  {
+   "wormChildId": "EBVgDdPyPDKYC2pC3Dc8N4n2X2TmkPe7sbn4VCSCRGkw",
+   "reason": "no_polymarket_venue",
+   "title": "$65 to 65.9999"
+  },
+  {
+   "wormChildId": "5TBJjj8E6XyFX6U65jXknBo4KxEBB7SBxrH2hj72KuUK",
+   "reason": "no_polymarket_venue",
+   "title": "$59 to 59.9999"
+  },
+  {
+   "wormChildId": "JDBHiTEC3j1g2KxLYAYoapHRhavtQYDx2VgUXZvhpoPZ",
+   "reason": "no_polymarket_venue",
+   "title": "$70 to 70.9999"
+  },
+  {
+   "wormChildId": "FGh7H5nN9J3fuKx1UN6RZC6KEvy3BptBFuAeKp8CirXD",
+   "reason": "no_polymarket_venue",
+   "title": "$62 to 62.9999"
+  },
+  {
+   "wormChildId": "DJtoxwuEF5jGNuPPFFJxR5Nr6HRQXStG8RLHhsVWQZcU",
+   "reason": "no_polymarket_venue",
+   "title": "$2,160 or above"
+  },
+  {
+   "wormChildId": "Ew1esetnMfHhRS23cacZSqcuqcVRMnExQVfFfC3HdEH2",
+   "reason": "no_polymarket_venue",
+   "title": "$2,120 or above"
+  },
+  {
+   "wormChildId": "4cHmEdaCAeNRVbQzJgPh8iKrnmh1DaWFGoYKr9CDu6p8",
+   "reason": "no_polymarket_venue",
+   "title": "$63 to 63.9999"
+  },
+  {
+   "wormChildId": "3jrie3DpNvwPjRBRDuQQK8Nj828aC77rH3i9ypVjnJdS",
+   "reason": "no_polymarket_venue",
+   "title": "$64 to 64.9999"
+  },
+  {
+   "wormChildId": "9YYjSekfopUGoHGotvaTzoB7zqP4VDjdKS9T5awY8t5e",
+   "reason": "no_polymarket_venue",
+   "title": "$2,040 or above"
+  },
+  {
+   "wormChildId": "xAi6jRzFHR5GjBY5GTMh7amLKkFVnYdnK6KfuvgZFjs",
+   "reason": "no_polymarket_venue",
+   "title": "$2,080 or above"
+  },
+  {
+   "wormChildId": "2DoYNFJ3XAbSvaqBmMaroqrWP9WzFcAXDHgNmSE9UKKn",
+   "reason": "no_polymarket_venue",
+   "title": "$1,920 or above"
+  },
+  {
+   "wormChildId": "8hB7BzUu6VjbMBUQ41Un3yhVYL9C3ztvXxmghEtcbqdC",
+   "reason": "no_polymarket_venue",
+   "title": "$68 to 68.9999"
+  },
+  {
+   "wormChildId": "HBqM4SSEiU6iWctydjGrJTyKwJVHUPoza9ue4xZtLGm3",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "HxnA7XbbFMVYn5B5nrUvBCZC6LcE5KQFmF4yGybemFP1",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "6uvCzmEd1XveihEiRERAxMyZ8mEhfrRqPDzru9fh7p48",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "BJFUhct9mDd4ziuPsNrQ4zwVR58CeSwbd6ieJocehbPz",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "3awU8qzbZyU3cdiimenZyD2yfxsnqAmpijvSzY3z2GqK",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "BqkH7mLLJZmdg8MVuqTjiFt9MgmnBrLDEBmAQbYK2iBy",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "HFW8XKcF7CVdGNxuTmrS5j6NKZv7Y5qSLjjHi9dnNJQC",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "EPicCkZHXzXcw9rXouBL9TrvsFVYesuJhcJ9PfHtZt86",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "EwcrLwhYpi9JNxL1ZdLET3d2npS871q8iCBNM5HYJFVk",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "3BRPaLPuaRkaVft9Z7gym8icTQMrZkvbAnHFPbz7sPoD",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "J3hvNrVo1jJiV36fbFeqHbp9fvg7uZy3odMnME5C5nGg",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "4rSdHVR4nptoZ32HQmQZ8T32Wgg64a69YhfuY1YGgjwK",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "AvRRCNTBdA5HAqyFipnePAyGUeQPRzNne9miskDRBfwi",
+   "reason": "no_polymarket_venue",
+   "title": "$880 to 919.99"
+  },
+  {
+   "wormChildId": "782BxpnsatkRKHKbNpgQK9GXC5KYasYRKVGFVW3be7QZ",
+   "reason": "no_polymarket_venue",
+   "title": "$840 to 879.99"
+  },
+  {
+   "wormChildId": "3CAbVYP33ZMbU62iy69ZxcwBnfrrtsdYdjEJnhcCJmDw",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "3mJ8xqpUaT8xB9f564B2DtSkXgEsyazN8uybtGcnDigK",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "26DxbvTNpwRHmCE4LHbZveYMUPzqdGpguU1uBeJVC6hY",
+   "reason": "no_polymarket_venue",
+   "title": "$680 to 719.99"
+  },
+  {
+   "wormChildId": "G9D5JVW7Sp9h5Gf3gEcWWStdnr45ftFsNhRRbfck6HWz",
+   "reason": "no_polymarket_venue",
+   "title": "$639.99 or below"
+  },
+  {
+   "wormChildId": "39LK1pMxRZWgQc1cuSpD4FdhWv5RDf5q3A5QGkWXhPQJ",
+   "reason": "no_polymarket_venue",
+   "title": "$640 to 679.99"
+  },
+  {
+   "wormChildId": "5JFQUR6rM1X8mb19C4A11r2hYsXwAtPBkZjgG4DRWZCE",
+   "reason": "no_polymarket_venue",
+   "title": "Gideon Sa'ar"
+  },
+  {
+   "wormChildId": "GCm47exHJ8XH8qiqa6ELH7YQYxMKFnF2DnBs3DVGJehX",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "2EdaT1rDxBboMz51QU4ZJ1sm18mW5PQLMZUvddDycxBE",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "8mYTic1ujNjf46ey2EjG9RUoNag5hTSsoHSHkSrg6nxW",
+   "reason": "no_polymarket_venue",
+   "title": "Memphis vs Louisiana Tech"
+  },
+  {
+   "wormChildId": "23H6Rw9ZuhgEJ36X9ihYxghdi4Pa9XmRXns5icnYA127",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "5deAthYgLg3JBm1oyAY51SBab6DJXkHwPmzWQBM61SER",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "2WfWFYjK16zHdZSXw9F8hnZz3j43xyDR4pMwgb6XD9Wz",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "52U1ETFAxMz8SysgtCwYkEGzqQRnjyTsHLWKjn77qQNX",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "CDZkiSZ6ktzUVg69Ktwta2cGvovNnmxBg3Vc4xxgc8xn",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "DtMdifETUjXpa3urDDejABLomnsaaKQnufxXYocFhn2f",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "F6yCaromZV6psc3ckmWUgJcVaNjYj9btkih59iSmBr7m",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "8xdkjR2dyeNJVBriM5kGy6SLwFbU5vZXgTD63VPcHJWv",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "GBSjZAtLtuSxAd3EaPmC73WyH5mm9gAZuckCBzM4cVdF",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "EyXzqGzuTRKumDcyXR4gPSoXBzdGJ4XHtdZtQRrpAV74",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "GmBiCBR3FWTqHSw6KEKHJP8zbdaLGEy9WtgQD1WGHHWb",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "BTiTD4ZwoBABMN43EsBJfhRyvq2BZx4Uig86ro7psSMN",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "5BwWBtR5ppXXH5hfh66VyxgR6zTpRHdMyy4hNW3z1mZY",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "DoyA9PXxNaCVTxbLnYe2g7RG83Q8cLCCS3kVHhVeyyL4",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "BQta6N1ydAvHc6WUoqUiLLUaqGQnS4zB2yBG2gGeTXHR",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "4QNNHNAtbTPH2P3C7zaKwvuoQvtF8ennAxKLyxL1RpTg",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "96a4UgxVeHq9XXmk2hPYWmdNYTw52BDYcbN1xB14yKeo",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "8jmBdytkbdLM2Q6zW3b6cek9F8Jb7Gd83LKAXMs5jv2N",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "4B4rHWK8GBcPNeBZ4mBRgWpU3tkYtCCtRu6kphFR1CaC",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "AjNK8FHt1jvf4pdja1334BmyYRQF4ENW6z9LgGamUDoz",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "617q3QrfoDWty2QosCXktyCy5MzEESPvhHS9Z6HBk2yJ",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "4j7BZw2JZ3TpZ74WfMZgzeLp4g9eJyJetDLunGzb8DBM",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "2dodpiTGPCwUt6R15iiQznVsdAVVqzQjMQxj47XpVWup",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "5wMzmFiJPhgawc3kTieg7bxJXLLgangjs4R8hHuduJDW",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "BZUWgwzvdhrSMHYcXFgquMgThjrKZmyb1QHAR7QPMhTb",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "3UqswXq3qJ9RPmntZKNHyzLqs6bZ3vBidUYdMMTzFLkM",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "GpANBXJqqYi8vPfEzVh8tV7oCfB3qBNRzFXaTERfuc8B",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "9dybaUVhm6ip8obTD78ZRmpu4cpVbF2GzWe7vGS7DKGi",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "HTWN86Cp6FQUtoLqZvJeR9zwbewWN5BwyY3eJpAepQuv",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "2qUwS5UDAL9uq4Y3hQmy9mcoiqzsd8SprrZJvMXgnaxU",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "BoAocdcii9MTKsCotpexeVSeHAesV55zqpEXLETwZ1dG",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "5Qtj2mQAfrPnitkt5f5cpAQxAVmuqrsPKWfjJU49PA35",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "FJMx8JpNtQsj7hF6Frq9sx63Qgkwe1fL7z4Nu3VT2WkN",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "97RH5U7o85RafvaYbvzP4fwUfACJUrefV5B99wUEHUna",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "7xzzriQBGxyMKd6p2EyfT5FanxidZbumvxNQ6XdC8fZY",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "2gj1HC7o7hktbCNm71F16fLEQPCKvgxUmL3cZ7DwBwtS",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "8vtMpj8VtBtiYgXXcDKzH5tB49PoV4HUnKWS94Dq7rGb",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "2Bmp4TQmx6qLXsb8Pg7VJGCMPaKE9SLyvzVKaC3XoJrJ",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "GdZqR8xchzuGibNS4UdzrpkcEG5SQyrAJwXGsyPCpUzn",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "FVPo7EMhYbABjqEbzaiHYfjHuebs8axzwpkj1CVq3tZd",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "Cpup7Mnry45MJCBzjSKSawyyiF5p2drYpN4JNnWCKucy",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "8ks2DRYh8NLhY2J1Up9tDkzndnZ8dKKgzdjFdCq1KQo8",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "6QnSZz1kfQU3j8hpV2cfZfZdWdNdK6yX6cgXUKLSeRky",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "6FZPXpaBX298xaYm4XrYTFH6szginfEBUQJpwvYUQg9V",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "hcSvU7JgKdokaoLacJrEd9WZbnpBHPVodLqVnyBMV45",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "3ywaHebXhu1UzerxticXUJNKdjnnygoXusntDATu3Xnr",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "7ABC6SnFbFoDfUebG99v5mHKW6Db89zJxBDn9iZg4CLg",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "8LiKcGvxztrK8WxiNzQTL6Z1VAgh98NV2Y9VPMw5Z3j6",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "EGk45JeJTbyrQjNkBXt4dgYq6MXWxizieBQvasccpBKg",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "F3LCmakjQM2So1kgGPRoyRi93GW8bTexD4RFiERC1s1u",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "BAoEgbifWcRoCMiw7R7voeb96GyUtGWPH27Cp7Wt1okv",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "83oMp1AsyzJR4MddnbPnfKTSdf2URQFED74C6QKfreR6",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "Fbc9tbqCwV9CYNiRbWUzPSaA6irnjzS7E9SrDBX5GEt2",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "9fWTwPAvdphRk6jf9BXj9eZR2eBXxJxvnnwU57tVqgCF",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "EhcCPAz1FczffWAV5fYAn7mCQCcZMQacXSSofT17QLGC",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "GF7TaxqghEqMcecpJ2b5rdGuQZRN2R2fB5A1sjir8cof",
+   "reason": "no_polymarket_venue",
+   "title": "Cornell Big Red v Bryant And Stratton Bobcats (Syracuse)"
+  },
+  {
+   "wormChildId": "Cy4kmFFmopuHR8YFjhZTSqnhTxxKyZWqhuH2BAaJ8cfz",
+   "reason": "no_polymarket_venue",
+   "title": "Above 46,752"
+  },
+  {
+   "wormChildId": "865eNCT1P7qobiZfxaPCcB4BfWA1oDfAemseCMxMwikx",
+   "reason": "no_polymarket_venue",
+   "title": "George Washington Revolutionaries v American Eagles"
+  },
+  {
+   "wormChildId": "3fnkXPs9JXS8xNFp2XUWnkjV43vLThLBLfLie1FpwbqD",
+   "reason": "no_polymarket_venue",
+   "title": "Above 46,252"
+  },
+  {
+   "wormChildId": "H9FBPj5Mdr6NroFjPDmRNSvmtj6AxKxUyZehEtM4pUJY",
+   "reason": "closes_too_soon",
+   "title": "Neither"
+  },
+  {
+   "wormChildId": "CCTn8vjeyX9bf6Qfc7ntw2qhxsoSpARA3q8y3WGjdm3",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara"
+  },
+  {
+   "wormChildId": "FNxCtgFvLw2tG8iwNsoF4UuAVv2j1gUyVn2E3vjB9gbL",
+   "reason": "closes_too_soon",
+   "title": "CF Monterrey"
+  },
+  {
+   "wormChildId": "6xpSXEFZXFMksNjEsHgY8amyRUtvKVtcrHG9cQUmtsCc",
+   "reason": "closes_too_soon",
+   "title": "Any Other Score"
+  },
+  {
+   "wormChildId": "AVN1gseyxTFLAL3ytr6KBpH87Lz5bBqGwozREYQvm9bm",
+   "reason": "no_polymarket_venue",
+   "title": "Above 46,502"
+  },
+  {
+   "wormChildId": "7NGxR4HDDHiaUo3xTqev9bXoZHNYWbeZz3d4nM4TYxcu",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 5 - 5 CF Monterrey"
+  },
+  {
+   "wormChildId": "2MsyKuVefvwaEkyaF16wATG3eZK3QESmVvLsnD7C3df8",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 5 - 4 CF Monterrey"
+  },
+  {
+   "wormChildId": "8nrk4bzi5VEc4z2VnHQpSyJwHo3u7HZoNURzKfQhRraq",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 4 - 5 CF Monterrey"
+  },
+  {
+   "wormChildId": "XfpdaVmXe7xZr3aUmAE2quXTKk1gNGq1Q7wfPqUtRUq",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 4 - 4 CF Monterrey"
+  },
+  {
+   "wormChildId": "HrgDUWX5uhB13ZanG5dJXw4SWCxcY4GyrZwP6MQ4aqys",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 3 - 5 CF Monterrey"
+  },
+  {
+   "wormChildId": "7Qw5DAAMzFQeofFtMFXBoJmXZVhqKSLCMqWnJSmttQwF",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 4 - 3 CF Monterrey"
+  },
+  {
+   "wormChildId": "amTe8jUeKzKHvpAhvggbQF7rEnPwfuidZAhGMMVRmzp",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 3 - 4 CF Monterrey"
+  },
+  {
+   "wormChildId": "6ZT1YxJFG2LumUhvfvRXAYWkxwe4VorD8S3hMmLuiYEb",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 2 - 5 CF Monterrey"
+  },
+  {
+   "wormChildId": "GW9YhtmTVA6x9MQAtnvHA1ZZor6yC9yoZGK31AeanYNU",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 5 - 1 CF Monterrey"
+  },
+  {
+   "wormChildId": "CLfFwzKoViyBvoKJgDHo5FdwCtDcXsedzdF25EwrPXXb",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 5 - 3 CF Monterrey"
+  },
+  {
+   "wormChildId": "3nnLtQpX9yJ8gwQSDi7Snk1bsZaB4LeeqPZxxzDakTEP",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 5 - 2 CF Monterrey"
+  },
+  {
+   "wormChildId": "8hmryo4EHXRezDZNDvsWRC4M8RrBW6p7tc5hxe8nkQe",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 4 - 2 CF Monterrey"
+  },
+  {
+   "wormChildId": "5KjbkH18YV2QagkUBzubgks275Y9zn24h8F5r6WKReoo",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 3 - 3 CF Monterrey"
+  },
+  {
+   "wormChildId": "4mARHAHxu8bQcHKNAfNLaqb1Ybn7di68x66B7M6F9MN6",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 1 - 5 CF Monterrey"
+  },
+  {
+   "wormChildId": "2t1cTjNRqrzRuGCiQ2FS9eRYAiMJCPmexur2ekGz7BRR",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 2 - 4 CF Monterrey"
+  },
+  {
+   "wormChildId": "Bh1Br79MKZ7WQhLwpmxsKt5zLLXbZHrYZnLKmFVH6L9",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 5 - 0 CF Monterrey"
+  },
+  {
+   "wormChildId": "57t4RXrUeRi4YfP8yt3Y3TBsExLzkC1QWwrFc5cMHacB",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 4 - 1 CF Monterrey"
+  },
+  {
+   "wormChildId": "7Juyj1mpkZJsdrBBtRnbUeUMpA18K4fChQSWV7GKLNEG",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 0 - 5 CF Monterrey"
+  },
+  {
+   "wormChildId": "FCs9fiuTP9vcf5VsQn6osbSk9TQ8uDTr2Ld5QLrzVrTF",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 4 - 0 CF Monterrey"
+  },
+  {
+   "wormChildId": "3s5aT421z3TkhiNDuQT2wZ8kPU9hX3Pv99F6vMTkRMHQ",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 3 - 2 CF Monterrey"
+  },
+  {
+   "wormChildId": "9BqCoQPLLQx2rqqx7KrS3Ti82aBC2JiGXY6g7TgNK1GB",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 1 - 4 CF Monterrey"
+  },
+  {
+   "wormChildId": "6FyEKMWyjRD6uPKNeztzgF5TUzgD8pt9HkHgayonGcYP",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 3 - 1 CF Monterrey"
+  },
+  {
+   "wormChildId": "GTGs1viTXoyd23tyh72FgSmo8fJV6NvreFAj5Li6YnhD",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 2 - 2 CF Monterrey"
+  },
+  {
+   "wormChildId": "F5qqEZ6AjZBH7QWD1bdVhcQpPFaoRrjgCed9LftxhGvL",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 1 - 3 CF Monterrey"
+  },
+  {
+   "wormChildId": "FNGnZESqz5Cy5QoV2MLoLNcM6CMGjNZbtiCT96uWadWE",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 2 - 3 CF Monterrey"
+  },
+  {
+   "wormChildId": "5HeGUtfJPiXpJaLPVUGhxz3WuVEthVWwroChTQLpmqZd",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 0 - 4 CF Monterrey"
+  },
+  {
+   "wormChildId": "2sW4DCUKh6JnjuqLj3jZDKi6wvExGqNmmDzJiLL45y1H",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 3 - 0 CF Monterrey"
+  },
+  {
+   "wormChildId": "2NJq2sVf2viMJtonM43ybRD8PQ6qqKEiLtvNGXgQfaWq",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 2 - 1 CF Monterrey"
+  },
+  {
+   "wormChildId": "Ec5Zyj86pBwzHdas5HSQ3AVb99y9Jx218gvdmsQAksh8",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 1 - 2 CF Monterrey"
+  },
+  {
+   "wormChildId": "J1WupeRcUTTfzBZ1TSrRGDmo5YjQUZeAaz5kCLDxYVUC",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 0 - 3 CF Monterrey"
+  },
+  {
+   "wormChildId": "9yovooKpgougM2emR2C1CM4haL4YZYxFdebu2FMQ3ttR",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 2 - 0 CF Monterrey"
+  },
+  {
+   "wormChildId": "Hov65sBuQz9tjf3WQY2U24nZ8KecrsfdR36Y7TNqwXdQ",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 1 - 1 CF Monterrey"
+  },
+  {
+   "wormChildId": "6Tpjz54JNCT7XKHz9yhtK2h7sGrVECyiZwoE9dswVXbe",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 1 - 0 CF Monterrey"
+  },
+  {
+   "wormChildId": "8mGJ1JQ8Qr9LeA7tbJPPBMefCcKKhtuL2skPNZ2eHYLy",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 0 - 2 CF Monterrey"
+  },
+  {
+   "wormChildId": "9X4SdkCnJxh1SnScDDWBjWBq4GJs11vHVNvQTxet8K5u",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 0 - 1 CF Monterrey"
+  },
+  {
+   "wormChildId": "4yvpXZsVFZNftvZYbADt8YNGwUmSCA5hZwSiqLDXMK9o",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 0 - 0 CF Monterrey"
+  },
+  {
+   "wormChildId": "D5uY4TFRX4x76MB9eoGQiaW61UGZ1ZHxvapYZN2nfti5",
+   "reason": "closes_too_soon",
+   "title": "Draw"
+  },
+  {
+   "wormChildId": "HwnQDwSoKn1D3n9CEAk6Ddhh3qaFRuukMW3UuW8kwT9i",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara"
+  },
+  {
+   "wormChildId": "7DeVQA2YdoAAJ6p93BAd4xXnmFAB13P5g8qg9Qo512wn",
+   "reason": "closes_too_soon",
+   "title": "CF Monterrey"
+  },
+  {
+   "wormChildId": "9ZLdEnLQkt1WTNq9oFKCGJ5MJd3WRNxr7Y1g5SkPtmCS",
+   "reason": "closes_too_soon",
+   "title": "Lucas Ocampos: 3+ goals + assists"
+  },
+  {
+   "wormChildId": "F8jhZE9hHHSfP3s3yrk5EZ9u61CLumbVKVwep3UEWY7a",
+   "reason": "closes_too_soon",
+   "title": "Lucas Ocampos: 1+ goals + assists"
+  },
+  {
+   "wormChildId": "2P3bMkQjnKrZzpg6d7VBdsmWHUMrhJxivaqE39erj2bn",
+   "reason": "closes_too_soon",
+   "title": "Roberto Alvarado: 3+ goals + assists"
+  },
+  {
+   "wormChildId": "7RMaiaDT6SjZCaHkKQUQi3H4TvFzt42fxCituq4UgciZ",
+   "reason": "closes_too_soon",
+   "title": "Lucas Ocampos: 2+ goals + assists"
+  },
+  {
+   "wormChildId": "9zAd4serLUEA4yGH5NwD45pMW4TY11TWZsW2CdRRWfFr",
+   "reason": "closes_too_soon",
+   "title": "Roberto Alvarado: 2+ goals + assists"
+  },
+  {
+   "wormChildId": "Dq5prJsBjZ8yRzfYJkYLTfgatj6xMWMh8LxToHodDzjY",
+   "reason": "closes_too_soon",
+   "title": "Roberto Alvarado: 1+ goals + assists"
+  },
+  {
+   "wormChildId": "EWMkYPErRCBDvfGDEyj7Y8Q7gnPqZ6dTXra38JVumKSV",
+   "reason": "closes_too_soon",
+   "title": "Lucas Ocampos: 3+ goals"
+  },
+  {
+   "wormChildId": "xnUdWRUN6bn6kwK3upzWzXkYpbSH7CT5XEJrfYsXjU7",
+   "reason": "closes_too_soon",
+   "title": "Lucas Ocampos: 2+ goals"
+  },
+  {
+   "wormChildId": "G5YV8d3WdE78iTjeX4j4Uk26dW5mTG969EDaqWhM4HV1",
+   "reason": "closes_too_soon",
+   "title": "Roberto Alvarado: 3+ goals"
+  },
+  {
+   "wormChildId": "xqwdpXYgyQoawp5jaMYDjr7A2sdfWs1pcDi53a3A84y",
+   "reason": "closes_too_soon",
+   "title": "Roberto Alvarado: 2+ goals"
+  },
+  {
+   "wormChildId": "Hnhs6mmJ8M9kr4t3mqf4wBiFyCC4C39Pf8tRyLPqz2wG",
+   "reason": "closes_too_soon",
+   "title": "Goalscorer: Roberto Alvarado"
+  },
+  {
+   "wormChildId": "DiQhB5FZgjdDmwQ86EBD5Esyx6zUebTokKagjecwb54F",
+   "reason": "closes_too_soon",
+   "title": "CF Monterrey 1st Half O/U 2.5"
+  },
+  {
+   "wormChildId": "132hESTK4Vn98LPtYbaWRQapaSb4XvJDJWoWStqcDha8",
+   "reason": "closes_too_soon",
+   "title": "CF Monterrey 1st Half O/U 1.5"
+  },
+  {
+   "wormChildId": "ErRkmQN1SxUBNsU4P7xutRkzHVywkLo5taPWAyAfAW5H",
+   "reason": "closes_too_soon",
+   "title": "CF Monterrey 1st Half O/U 0.5"
+  },
+  {
+   "wormChildId": "8F1TUpf12MFpnczCaACvawDgDxu6oV7nwbTpR9s89rDi",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 1st Half O/U 3.5"
+  },
+  {
+   "wormChildId": "3Vsr5iM69wr5wa9WaioaBKLe9gFGhhxwHgRZjqePXgjp",
+   "reason": "closes_too_soon",
+   "title": "Goalscorer: Lucas Ocampos"
+  },
+  {
+   "wormChildId": "53YKBuhBvqafvTMxeGs8uaV4Ciwov1NMxtNo7N7kRmjn",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 1st Half O/U 2.5"
+  },
+  {
+   "wormChildId": "9gngjsX95zmVyrWyec3qpgZbDm6E8yny2DaiLphnVJaE",
+   "reason": "closes_too_soon",
+   "title": "CF Monterrey 1st Half O/U 3.5"
+  },
+  {
+   "wormChildId": "3pivTFBfypNuSA3MEr7i2PXrxRr25kw1NDtShc623yFZ",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 1st Half O/U 1.5"
+  },
+  {
+   "wormChildId": "6sQzPsLaBpbjuvJDoiPhwEr2qZA8UXERjPz6UTzbVKca",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 1st Half O/U 0.5"
+  },
+  {
+   "wormChildId": "E6zWepYtLmq1BJtfGsw23YKLv9dj4tsZK2i8pqR7Be7t",
+   "reason": "closes_too_soon",
+   "title": "CF Monterrey O/U 4.5"
+  },
+  {
+   "wormChildId": "8P83QvJd5ZCfRz4nhCam3kUewUyHgkZv68dAy3uzQKMY",
+   "reason": "closes_too_soon",
+   "title": "CF Monterrey O/U 1.5"
+  },
+  {
+   "wormChildId": "8A5cETYV5AJSEB6d9VeNRahjGAX1kjCWA1rQkt9a6uyq",
+   "reason": "closes_too_soon",
+   "title": "CF Monterrey O/U 0.5"
+  },
+  {
+   "wormChildId": "EH4f61W4YcwYJcYcUwjprtQ3aYptgRNKfb3hjxAbRGLC",
+   "reason": "closes_too_soon",
+   "title": "CF Monterrey O/U 5.5"
+  },
+  {
+   "wormChildId": "CVcH7sxU5Mt1QAma26EJJR3ZRLMvK8JnpXebHYevVQLA",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara O/U 5.5"
+  },
+  {
+   "wormChildId": "9g7mKGKvcGmBN7i7z6vpntUZJXKwmarjDajhxS8PwGTY",
+   "reason": "closes_too_soon",
+   "title": "CF Monterrey O/U 3.5"
+  },
+  {
+   "wormChildId": "7E6kqwrszgG8XkMK2V3XMV6btcPgS44CrbmEpC5LT7Y6",
+   "reason": "closes_too_soon",
+   "title": "CF Monterrey O/U 2.5"
+  },
+  {
+   "wormChildId": "H6NCXkJCAPiy1y5cXxmcSdGoLTRhpJyAC2NAdX2vDJ9o",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara O/U 4.5"
+  },
+  {
+   "wormChildId": "5Ktv6vxiQPa1Sag4VSfSNjJpxrsHhZADuAJz9aV5j3iB",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara O/U 3.5"
+  },
+  {
+   "wormChildId": "6XzKuxiMrY6HVTSK2uc1rBj1VTfELcDk2sx76kpCigKD",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara O/U 1.5"
+  },
+  {
+   "wormChildId": "2PrRtSPd3n7q4Lbm8phVaLb2ZR2RT6NWMAnDKBvxGFVp",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara O/U 2.5"
+  },
+  {
+   "wormChildId": "Apni6Z2CkRLRgDvuAqKM5iYn33p16LnnXeSJWnoZyqRx",
+   "reason": "closes_too_soon",
+   "title": "1st Half O/U 4.5"
+  },
+  {
+   "wormChildId": "AKhU3QAY1hs69FsJatwsKiSfpPAVdaEvUgmb2QYqZeNU",
+   "reason": "closes_too_soon",
+   "title": "1st Half O/U 3.5"
+  },
+  {
+   "wormChildId": "D3oeSfXgcdLLQRRYqnqZG6hqHKPemiB55yfhi4y4pMor",
+   "reason": "closes_too_soon",
+   "title": "1st Half O/U 1.5"
+  },
+  {
+   "wormChildId": "CeZHyfmHMDyywBtrYWn7Y23jKZ4P6MrKbzpuN69yFfGU",
+   "reason": "closes_too_soon",
+   "title": "1st Half O/U 0.5"
+  },
+  {
+   "wormChildId": "Dfaeu8z3avkT3n5EH5c6Qi1K2Cnh6NyKf7USN9Qb5MK4",
+   "reason": "closes_too_soon",
+   "title": "Both Teams to Score in First Half"
+  },
+  {
+   "wormChildId": "CRxeccsa2qYeJWHwFbQtLUG2FsYATb55mmtuC38CE29i",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara O/U 0.5"
+  },
+  {
+   "wormChildId": "3jRZBgwT33AXX6KvLugx7K8Z83hujLZ22yeLXjXkXkdo",
+   "reason": "closes_too_soon",
+   "title": "Both Teams to Score"
+  },
+  {
+   "wormChildId": "GUNWErqeRRY6kzN1UYwmjyMoZrsefvWfie95fiR34KXZ",
+   "reason": "closes_too_soon",
+   "title": "O/U 8.5"
+  },
+  {
+   "wormChildId": "zYWxiFuGc5Kjccfw3ab6u8qLG4wpK4gbjqKfofd6F8v",
+   "reason": "closes_too_soon",
+   "title": "1st Half O/U 2.5"
+  },
+  {
+   "wormChildId": "8pvAUWZc9QXP7fA6qkotnpnXGdrDfzyNfN7FfFLWhtp9",
+   "reason": "closes_too_soon",
+   "title": "O/U 6.5"
+  },
+  {
+   "wormChildId": "EBjTDH3wjU1sPpeZvEMnY1Whwe4LNph3q3Pmd99cBzdC",
+   "reason": "closes_too_soon",
+   "title": "O/U 4.5"
+  },
+  {
+   "wormChildId": "kesH9aQ3Fc6XDfhcufoFbUaVM5CgaZz7pHyP7FfCoyv",
+   "reason": "closes_too_soon",
+   "title": "O/U 3.5"
+  },
+  {
+   "wormChildId": "5eXepbTrdXGuV7M1MzhjffXTudwFWGVLz6MwVvJaAfY3",
+   "reason": "closes_too_soon",
+   "title": "O/U 2.5"
+  },
+  {
+   "wormChildId": "GnawTM68k26WLrD4iuW8tTDEG9rToKJbW8sECVS3euRp",
+   "reason": "closes_too_soon",
+   "title": "O/U 7.5"
+  },
+  {
+   "wormChildId": "H9Q5vqN3PyjWuNMu2qq1vBmfmikYXKfb298Qx3w2toAX",
+   "reason": "closes_too_soon",
+   "title": "O/U 0.5"
+  },
+  {
+   "wormChildId": "8nyU14WkcahBPfLXEiYJdJXEVqKGGUMgbWCsTrQkepPG",
+   "reason": "closes_too_soon",
+   "title": "O/U 1.5"
+  },
+  {
+   "wormChildId": "47au8p1QDAP58GUiAw4T7BN6ruHqzR9MzQwYQuxZLtos",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "37AncbBLfrZMBHpyEyBBwsMuJFdei3AvftF9QsL8a3a3",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "4MMziNSaxWeUgAeueLgpmhr1FUxdovqGNJyRa94vQjox",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "Fk82CWLtmnwK8UkgSeRiP3eH9x5sxbTKibTvRjbyyWU",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "HsYTRvzWCLZCYRYdmVfV9eiWRGF7sVK6pNkxQp31rW37",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "C93JwMzVDpzn1gRgxnXrrHLHnWFENLWiaAJGV5wtQEfk",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "GLbXmRajF6dDrdwsHse5atvYNFc9Hy83gkGtkrycQtLX",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "FUQa3KdfP9CzEPF6v79Cx1na4PvXHtFrS47hUTmHk1W2",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "9T9w63jJ6LaCC3G6g45uDNy9oSt9XhCC14i9WekT4bwC",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "ABTVjBo9KZhhb53hnkM79NyCRwLGyeJpubiG9zURnDMV",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "6Erpfax4u8XjjJBhdL3J8gnjytknsNgrXg14cDJeVq5S",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "GyAEcrpVcYN7yrde5qCS3bKGqHYddYTNocweZUoWPao8",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "DwtZBKGiJDwBZ6tpZvbEcm7SFqDA9itTe16J6fTdQ7bt",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 1st Half (-2.5)"
+  },
+  {
+   "wormChildId": "2hDoCB6Xzv3xNUJ1rq82MmPyVeyx2yjC6WE2bDEG78tq",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "38KPyvpAV9JxdwWM8hAnp12R3pBNKX8PqUCbGTHxK1UH",
+   "reason": "closes_too_soon",
+   "title": "Exact Margin: Nuggets by 16-20"
+  },
+  {
+   "wormChildId": "6Cx4HCfkRMtR5BuGQzqotbqDrUezbr1MQwcxB6MssLXc",
+   "reason": "closes_too_soon",
+   "title": "Exact Margin: Nuggets by 11-15"
+  },
+  {
+   "wormChildId": "AXw83hjaJ8bnRADiRsd8jS4Tbj1fngK9hFgqeAiagBbL",
+   "reason": "closes_too_soon",
+   "title": "CD Guadalajara 1st Half (-1.5)"
+  },
+  {
+   "wormChildId": "FBFrm6DrX1gCWvQ33d23srdzwSEqYsm3VQy386L5FSCe",
+   "reason": "closes_too_soon",
+   "title": "Other"
+  },
+  {
+   "wormChildId": "9E6DwGDKx9GT3GNJz5bh5W4WnQoMdgmTroQfucGDuvLz",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "4ehbb1Du3iUBMGUWJKTeXL5CcSGZ1VVpTQH3tVH7aNnW",
+   "reason": "closes_too_soon",
+   "title": "Exact Margin: Kings by 16-20"
+  },
+  {
+   "wormChildId": "HayRuScaS5SUeRefNJV2JALpz1QDHVqMXBSdMC7nDPge",
+   "reason": "closes_too_soon",
+   "title": "Exact Margin: Kings by 11-15"
+  },
+  {
+   "wormChildId": "4BbQbQ3h1EBV67T2hgeP5qD2hCnmJMXbSioGUmzt8QsM",
+   "reason": "closes_too_soon",
+   "title": "Exact Margin: Kings by 21+"
+  },
+  {
+   "wormChildId": "4diMGjg9x5zJRpJ7EELqZLup5dxrJfWonEyGZEkrxg4t",
+   "reason": "closes_too_soon",
+   "title": "Exact Margin: Kings by 1-5"
+  },
+  {
+   "wormChildId": "ACok7QvQz1wXCvqmYop6147hJo7vYxN6GS4HAz9nNkbA",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "GtGpRYZ9NWQwEP6A9EH2zTnYXoJsGabAZDx6nvxjPguT",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "C2jhxQ73GzoyYeDsBxDWZxvrEQh3wPgZYFF46sWsVhSc",
+   "reason": "closes_too_soon",
+   "title": "Emanuel Sharpe: 3-Pointers Made O/U 3.5"
+  },
+  {
+   "wormChildId": "3MXgbWFTPyt9DYX6yfTYFeyGXAbR41djUd6FSVmfcisc",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "EK8jiiiCchaawUKiBZRTiArhfyQvjnTDitqJtx5V8Rbg",
+   "reason": "closes_too_soon",
+   "title": "Emanuel Sharpe: 3-Pointers Made O/U 0.5"
+  },
+  {
+   "wormChildId": "7PiHGxPFnyeUiCp4K1dHLaqZCwx8XhfUkfYvda38diPe",
+   "reason": "closes_too_soon",
+   "title": "Kings O/U 119.5"
+  },
+  {
+   "wormChildId": "A6J1qheZpcpNXjCCU5XteiYff7stBLNrJTK4JtJG7zYS",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "9pJhRXMbYctgYqu8bvAn6T1XL1dS6nhNWcKaNBtxpT3e",
+   "reason": "closes_too_soon",
+   "title": "Nuggets O/U 134.5"
+  },
+  {
+   "wormChildId": "8fXiT5JXG84o2UvD3NFpQZg5NT4errovPhfjLwmAVUVz",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "EFYgJoG8JBcfVVXjeXQEYpxPPdnuZZ2FhWGeFfaNrW4S",
+   "reason": "closes_too_soon",
+   "title": "Kings O/U 95.5"
+  },
+  {
+   "wormChildId": "JCZT9H63zjpMDjAMEFKFUYb5AjEKQGA2DF9kdqVGppKT",
+   "reason": "worm_market_unavailable",
+   "error": "market_data_unavailable"
+  },
+  {
+   "wormChildId": "9w83igr1eVjiVBv3YzTvfrV3LTgBcX6xzbRJ7w8se8E",
+   "reason": "closes_too_soon",
+   "title": "Nuggets O/U 110.5"
+  },
+  {
+   "wormChildId": "4ciVbFHe2yJa6DR8CbYHimauabDMYMZDNBnHdDwLyDNN",
+   "reason": "closes_too_soon",
+   "title": "Nuggets O/U 132.5"
+  },
+  {
+   "wormChildId": "Ga6UDKnQ6MYqBUkwEvXDTarJUqm6WNUPZhBkcsTNMGLo",
+   "reason": "closes_too_soon",
+   "title": "1Q O/U 70.5"
+  },
+  {
+   "wormChildId": "Gi6j2k8W7fu844hC3rE1VF2U9RjrtaYFapzjht1NX8AR",
+   "reason": "closes_too_soon",
+   "title": "Kings O/U 117.5"
+  },
+  {
+   "wormChildId": "GYQoEcRNguvbjDJVHVDgtAu2hV9oDVLZybKMpW8aTTD5",
+   "reason": "closes_too_soon",
+   "title": "Kings O/U 97.5"
+  },
+  {
+   "wormChildId": "AW32Y4EY1wFFjFnjGq2E39RmG8T755v2ic2rSXa5eo9",
+   "reason": "closes_too_soon",
+   "title": "Nuggets O/U 112.5"
+  },
+  {
+   "wormChildId": "DLWrnbzcwwQJMEZhxMWvG5Xr2z4rrenKjNto6qjec3K6",
+   "reason": "closes_too_soon",
+   "title": "1Q O/U 50.5"
+  },
+  {
+   "wormChildId": "aweDMe6jtdydb6fnpqezQawHtj9Q3WGxxt6Z9PAX7Bt",
+   "reason": "closes_too_soon",
+   "title": "Kings O/U 115.5"
+  },
+  {
+   "wormChildId": "EWteDeBTbaVTS3VkEjxH4kXAgc2T87dzeEUYMB5SX4Av",
+   "reason": "closes_too_soon",
+   "title": "Nuggets O/U 130.5"
+  },
+  {
+   "wormChildId": "G4YFtvip1MriYDxP6PB2f3zuhsTynQn3Y6YC3DDC2CDu",
+   "reason": "closes_too_soon",
+   "title": "1Q O/U 68.5"
+  },
+  {
+   "wormChildId": "64ewjBdYPKS3PKEbTkEuiBhwKjYkyg4vskRyiyNHe6eR",
+   "reason": "closes_too_soon",
+   "title": "1Q O/U 72.5"
+  },
+  {
+   "wormChildId": "4zw1WzddNFABykcdJUpWvkkkB9KMjqPQpqv6cDPqq43g",
+   "reason": "closes_too_soon",
+   "title": "Kings O/U 99.5"
+  },
+  {
+   "wormChildId": "Gp8wXvHMwoVXugkpkL4jkPRVndbkFDpLjZiBXpaS7cLX",
+   "reason": "closes_too_soon",
+   "title": "Nuggets O/U 114.5"
+  },
+  {
+   "wormChildId": "FAh8d8V2CGBXX2sZukkV47CL8Za7cL7gkCcuMAsSi4gk",
+   "reason": "closes_too_soon",
+   "title": "Kings O/U 113.5"
+  },
+  {
+   "wormChildId": "9x5pLvtPEAYzUDRWxsnvHNmJRYdQeRfxHbYLQezoax61",
+   "reason": "closes_too_soon",
+   "title": "Nuggets O/U 128.5"
+  },
+  {
+   "wormChildId": "CbEak4bwL5jceuL77Xp6nWqoq85TEpa6vg9WKRUnVUFN",
+   "reason": "closes_too_soon",
+   "title": "1Q O/U 52.5"
+  },
+  {
+   "wormChildId": "HYkVXfTdSTNpY9gZwHGV7z7gRBPBKWEax5rT48QNPAeA",
+   "reason": "closes_too_soon",
+   "title": "1Q O/U 48.5"
+  },
+  {
+   "wormChildId": "DioFgPo48tYF2Kp4cdhGAnpHZ4bsJCU3BSagDF1UumzJ",
+   "reason": "closes_too_soon",
+   "title": "1Q O/U 66.5"
+  },
+  {
+   "wormChildId": "E8MomoxEtWxRHuayE6kpTkmbphqL6skapePiURFuZi4u",
+   "reason": "closes_too_soon",
+   "title": "3Q Spread -10.5"
+  },
+  {
+   "wormChildId": "2iZBjcKEutmSMYKdj45oJtgtUqFQ1hMnNs3FV79kLJbj",
+   "reason": "closes_too_soon",
+   "title": "3Q O/U 62.5"
+  },
+  {
+   "wormChildId": "AEtGqhupsaESJL25rcjt1bBAKuYTiASjmkVipJZ6p1BS",
+   "reason": "closes_too_soon",
+   "title": "Nuggets O/U 116.5"
+  },
+  {
+   "wormChildId": "437TrtH7CzNaymH1mY3ShdpKBm2YiwUMb6pRtWrbZPXW",
+   "reason": "closes_too_soon",
+   "title": "1Q Spread -10.5"
+  },
+  {
+   "wormChildId": "3q1ue6ANFDAnmzYH9q3u4JreiygHmFEYgYK7oft6Csay",
+   "reason": "closes_too_soon",
+   "title": "Kings O/U 101.5"
+  },
+  {
+   "wormChildId": "BuyrJYJcZyRz8r6sqVwudvKTV76nbT9wEBm4FNPnXHWs",
+   "reason": "closes_too_soon",
+   "title": "3Q O/U 50.5"
+  },
+  {
+   "wormChildId": "H6m53anv2ADATtQF96nquFW3N72nSWfnoEYpnDjLjdZ",
+   "reason": "closes_too_soon",
+   "title": "3Q Spread -1.5"
+  },
+  {
+   "wormChildId": "4hTmwSPh26YEsQmdMFo15VX71mszM6niyjEGAywrL9cj",
+   "reason": "closes_too_soon",
+   "title": "1Q O/U 54.5"
+  },
+  {
+   "wormChildId": "B8id3nrpk9LVLezvGTkYe91fNM6m32oztWGwodnqtUQu",
+   "reason": "closes_too_soon",
+   "title": "1Q Spread -1.5"
+  },
+  {
+   "wormChildId": "9FfMndqewZmFg5ZH9Xj9b31i1acxScGJDbbaMgkn5E1t",
+   "reason": "outcome_mapping_unclear",
+   "title": "Game Handicap: KONCA (-1.5) vs PlayTime (+1.5)",
+   "conditionId": "0x01cf31ce19eb8018c6db3f13e870d84a04000000000000000000000000000000",
+   "wormOutcomes": [
+    "KONCA",
+    "PlayTime"
+   ],
+   "polymarketOutcomes": [
+    "DO KONCA",
+    "PlayTime"
+   ]
+  },
+  {
+   "wormChildId": "5bBijdm9JRVvS93xcMDsmeunKPg4aVE2RehmTUdmM1nW",
+   "reason": "outcome_mapping_unclear",
+   "title": "Match Winner",
+   "conditionId": "0x01ef1f04149e7834c0b33f03da02f60131000000000000000000000000000000",
+   "wormOutcomes": [
+    "PlayTime",
+    "KONCA"
+   ],
+   "polymarketOutcomes": [
+    "PlayTime",
+    "DO KONCA"
+   ]
+  },
+  {
+   "wormChildId": "6LbwycHtAgmGBickySoB7V6upzC8vVQqk3qrDbWft6k3",
+   "reason": "outcome_mapping_unclear",
+   "title": "Game 1 Winner",
+   "conditionId": "0x01cfc8630ec1a1584530dfda5a9cd8890a000000000000000000000000000000",
+   "wormOutcomes": [
+    "PlayTime",
+    "KONCA"
+   ],
+   "polymarketOutcomes": [
+    "PlayTime",
+    "DO KONCA"
+   ]
+  },
+  {
+   "wormChildId": "6Fu79gUzEbwUXP1rBEr9U1zvUYEgZw1HSekwsEXwtnNf",
+   "reason": "outcome_mapping_unclear",
+   "title": "Game 2 Winner",
+   "conditionId": "0x01c713d3fbd667873f1f8bfc7fcb34f2e5000000000000000000000000000000",
+   "wormOutcomes": [
+    "PlayTime",
+    "KONCA"
+   ],
+   "polymarketOutcomes": [
+    "PlayTime",
+    "DO KONCA"
+   ]
+  },
+  {
+   "wormChildId": "DswTpzJa4tD22DE9FneUCwTQq66sNaRtTD7rQ1fir2y7",
+   "reason": "outcome_mapping_unclear",
+   "title": "Map 2 Winner",
+   "conditionId": "0x019a26728b50e088fe7dbac28fc57b150b000000000000000000000000000000",
+   "wormOutcomes": [
+    "WBT",
+    "UNiTY"
+   ],
+   "polymarketOutcomes": [
+    "WBT",
+    "UNiTY esports"
+   ]
+  },
+  {
+   "wormChildId": "Ax4uECiZUJEMtFxDd253rGFTtaV2WLexmsfkHZbbSgHq",
+   "reason": "outcome_mapping_unclear",
+   "title": "Map 1 Winner",
+   "conditionId": "0x0106cee09508f2b40ba2838c660368ff00000000000000000000000000000000",
+   "wormOutcomes": [
+    "WBT",
+    "UNiTY"
+   ],
+   "polymarketOutcomes": [
+    "WBT",
+    "UNiTY esports"
+   ]
+  },
+  {
+   "wormChildId": "6Pu9VMpZQBzMLLHunjgM1i1vfqGjfHKT5uYwKf6X7bU2",
+   "reason": "outcome_mapping_unclear",
+   "title": "Map Handicap: UNiTY (-1.5) vs WBT (+1.5)",
+   "conditionId": "0x01973f00cf4c1770c201ec42f07edf79cd000000000000000000000000000000",
+   "wormOutcomes": [
+    "UNiTY",
+    "WBT"
+   ],
+   "polymarketOutcomes": [
+    "UNiTY esports",
+    "WBT"
+   ]
+  },
+  {
+   "wormChildId": "8LDtpQqLBBXnyYgkujVptwyhQURkXryJKoK1NvEWZmvA",
+   "reason": "outcome_mapping_unclear",
+   "title": "Match Winner",
+   "conditionId": "0x014b4dba7715e8f26de0908ea9f5332d11000000000000000000000000000000",
+   "wormOutcomes": [
+    "WBT",
+    "UNiTY"
+   ],
+   "polymarketOutcomes": [
+    "WBT",
+    "UNiTY esports"
+   ]
+  },
+  {
+   "wormChildId": "DDCWtcUB52K9SaFvPp6jKBnKgJhDxFGFx6HXX7uMkaHc",
+   "reason": "outcome_mapping_unclear",
+   "title": "Game Handicap: PARI (-1.5) vs LGD Gaming (+1.5)",
+   "conditionId": "0x019e4024e413cc1cf79297130ea8393a32000000000000000000000000000000",
+   "wormOutcomes": [
+    "PARIVISION",
+    "LGD"
+   ],
+   "polymarketOutcomes": [
+    "PARIVISION",
+    "LGD Gaming"
+   ]
+  },
+  {
+   "wormChildId": "FRQhyBxecNRgvTPrEtDjYCCQBFYD8aVC2B22FSHowcwv",
+   "reason": "outcome_mapping_unclear",
+   "title": "Game 1 Winner",
+   "conditionId": "0x01065dcd73acda85c1c1b79d8382af64a4000000000000000000000000000000",
+   "wormOutcomes": [
+    "PARIVISION",
+    "LGD"
+   ],
+   "polymarketOutcomes": [
+    "PARIVISION",
+    "LGD Gaming"
+   ]
+  },
+  {
+   "wormChildId": "8nfTDgdA2x34feUv5Mnp5EqT1VCPWaGwbVAjrbbt274p",
+   "reason": "no_book",
+   "title": "Map 1 Winner"
+  },
+  {
+   "wormChildId": "7RPshQfj65owzaqT3YjZovkDK9aQiC3LcX8kUTTNFSMr",
+   "reason": "outcome_mapping_unclear",
+   "title": "Game 2 Winner",
+   "conditionId": "0x012d9d1463f21d685cd2ad2f5b366485a0000000000000000000000000000000",
+   "wormOutcomes": [
+    "PARIVISION",
+    "LGD"
+   ],
+   "polymarketOutcomes": [
+    "PARIVISION",
+    "LGD Gaming"
+   ]
+  },
+  {
+   "wormChildId": "C8Nom7L445TFRTtMvCcyPp3dR28BjyN5fMUKrQ2tnwTk",
+   "reason": "outcome_mapping_unclear",
+   "title": "Match Winner",
+   "conditionId": "0x018692b06d44cc74dcd5441862c35992d1000000000000000000000000000000",
+   "wormOutcomes": [
+    "PARIVISION",
+    "LGD"
+   ],
+   "polymarketOutcomes": [
+    "PARIVISION",
+    "LGD Gaming"
+   ]
+  },
+  {
+   "wormChildId": "8Bt2pVfwLnUjkjFByaRWjpfKiy6ZnDGSepwywXQ9tutg",
+   "reason": "no_book",
+   "title": "Game Handicap: Froglings (-1.5) vs Inner Circle (+1.5)"
+  },
+  {
+   "wormChildId": "76Fvtg1Vuy1FT1m8Cq8wEGwQyfsWLppTeSFMHD4nb2gd",
+   "reason": "no_book",
+   "title": "Match Winner"
+  },
+  {
+   "wormChildId": "8KuS4ocBR1HQmpL38n2EDah2nuq2W1qYPq8cpWUzDiWZ",
+   "reason": "no_book",
+   "title": "Game 2 Winner"
+  },
+  {
+   "wormChildId": "F3Vs6EBF6TkpRKyP4m4Fkt2ku2YyyuQCPSPuT9kDqFNr",
+   "reason": "no_book",
+   "title": "Game 1 Winner"
+  },
+  {
+   "wormChildId": "6iYA7chagiWBnfkgZsWc6e8NwAYeBnbbyYMHAaMZwZUn",
+   "reason": "no_book",
+   "title": "Match Winner"
+  },
+  {
+   "wormChildId": "7DTQWTRJDM4jTywtWzvRVXUdJjviVvJMgJpN3Ar4dbMv",
+   "reason": "no_book",
+   "title": "Game Handicap: LEGION (-1.5) vs HULIGANI (+1.5)"
+  },
+  {
+   "wormChildId": "8sUhN2hhunpXQPNkzq7G87QdTZ4CHRJk8vguKhZrDGC7",
+   "reason": "no_book",
+   "title": "O/U 2.5 Games"
+  },
+  {
+   "wormChildId": "4QMWqSG4q4GwXpjKcupwCANe1kf2nXyzKyG63ih2CbmA",
+   "reason": "no_book",
+   "title": "Game 2 Winner"
+  },
+  {
+   "wormChildId": "FtuV6NLNwzZoKX2DhqgBxud1RkKykWqmyws2EHBHPAgj",
+   "reason": "no_book",
+   "title": "Game 1 Winner"
+  },
+  {
+   "wormChildId": "Eyz874vRHdvNadHeeNe7ETb36J4vz1Dp8kmcefNBHgnw",
+   "reason": "no_book",
+   "title": "Match Winner"
+  },
+  {
+   "wormChildId": "84CesynvjD2uTHkkHSvsQAkbhPY4iyZ8YS52UuAUrAGj",
+   "reason": "no_book",
+   "title": "Game 2 Winner"
+  },
+  {
+   "wormChildId": "6c8sVFWCjvt29hRmuqLC9S6FkSjPQpacAwxnWdiKqDGF",
+   "reason": "no_book",
+   "title": "Game 1 Winner"
+  },
+  {
+   "wormChildId": "2s3vUwCqbmK7xUUyAUKoExu7YhwrBW2bBXgbK77VgJsL",
+   "reason": "no_book",
+   "title": "Match Winner"
+  },
+  {
+   "wormChildId": "7Jy6fkpHkCf6Da7AtraqiLamfqGw6wzxPhmsSveUTYbq",
+   "reason": "no_book",
+   "title": "O/U 2.5 Games"
+  },
+  {
+   "wormChildId": "DxGTSpzDtT6z9qUymzyBMSgrZHP53us8AXU7zHJLLcDD",
+   "reason": "no_book",
+   "title": "Match Winner"
+  },
+  {
+   "wormChildId": "EQXgHuohHE5sT2tmvkd9p1ih7UM6rt1aiZeZovNZSJxg",
+   "reason": "no_book",
+   "title": "O/U 7.5"
+  },
+  {
+   "wormChildId": "CS5oBMXRT9ZD8qnQaDnNLh9yAKkXnY2FExogkRi8zzq4",
+   "reason": "no_book",
+   "title": "O/U 8.5"
+  },
+  {
+   "wormChildId": "ju5hujKj4U5K957VmN24s6PMAxyQ9JgbSuze1nFjjfM",
+   "reason": "no_book",
+   "title": "FC Den Bosch (-5.5)"
+  },
+  {
+   "wormChildId": "QZEnY18BQn3jnjzzJhpfix7GtHxHnhYpK426AzHUXJa",
+   "reason": "no_book",
+   "title": "Roda JC Kerkrade (-5.5)"
+  },
+  {
+   "wormChildId": "F82LWH8Ku4Ac4wmgoSucHRqWgn6fbGCF3F9psiPTT1GE",
+   "reason": "no_book",
+   "title": "FC Den Bosch (-4.5)"
+  },
+  {
+   "wormChildId": "46K6Tz48Lo9RnbS2CtEos6yJhDipXGKnwsLitGAbSA1Z",
+   "reason": "no_book",
+   "title": "FC Volendam (-5.5)"
+  },
+  {
+   "wormChildId": "7H1NU78VxQc8FVcBd2s1ySub913ihSW7CWoSAfB8mnNJ",
+   "reason": "no_book",
+   "title": "FC Volendam (-4.5)"
+  },
+  {
+   "wormChildId": "4eDCWJc4geHNgJKtP6uoW6KYVXHV62yLUEGek8iQZMXZ",
+   "reason": "no_book",
+   "title": "FC Volendam (-3.5)"
+  },
+  {
+   "wormChildId": "As4mfL5NVkEL32GU4jvRvWMCVGY7xStpQmLzadXWq2CJ",
+   "reason": "no_book",
+   "title": "FC Volendam (-2.5)"
+  },
+  {
+   "wormChildId": "DBp6VW1jYzDn8SHhC2dPh596ghWHz4dCpJVCVWqbbeAy",
+   "reason": "no_book",
+   "title": "Islanders vs. Hurricanes: O/U 4.5"
+  },
+  {
+   "wormChildId": "3L3y68MBTDukoSe1b7mFYfa6zQ7eSxyLpZUuhym2b2bb",
+   "reason": "no_book",
+   "title": "Rangers vs. Red Wings: O/U 5.5"
+  },
+  {
+   "wormChildId": "418Gg1k8zTLXrKy773264w6U6fy2WRXKDV9A6BnrAXmm",
+   "reason": "no_book",
+   "title": "Mercer vs. Montana State"
+  },
+  {
+   "wormChildId": "3wm7pdnTG5skcAMh1PfY8yobvBKQJG3FFyhEW6zoKV8G",
+   "reason": "no_book",
+   "title": "Kings vs. Sharks: O/U 7.5"
+  },
+  {
+   "wormChildId": "6nQbZPxrxrV2JML4W6FWFtPe1mzrxnLaYH5rNM8t6xMq",
+   "reason": "no_book",
+   "title": "Kings vs. Sharks"
+  },
+  {
+   "wormChildId": "4avNwYSAEeL18WxAU4qcMdNnzwSF92D4zZuKxdeN5RhF",
+   "reason": "no_book",
+   "title": "O/U 8.5"
+  },
+  {
+   "wormChildId": "CfkUAmSf3zdvWC4v99EuDUFZPdC62Tn3X4i4eQy9KCgK",
+   "reason": "no_book",
+   "title": "O/U 5.5"
+  },
+  {
+   "wormChildId": "F5DXtWYpbH4SQF9vSWjN76ttDshjsYrKqTEJfkgrjTDx",
+   "reason": "no_book",
+   "title": "O/U 4.5"
+  },
+  {
+   "wormChildId": "CkX76cWHFpqqAJUJievZfT6jANcaWMophGtroSZ7qz3U",
+   "reason": "no_book",
+   "title": "O/U 3.5"
+  },
+  {
+   "wormChildId": "CtnBASeHFs7VSA2o3KzEw8bGpHtPntnRDdsb4Rx9dNAS",
+   "reason": "no_book",
+   "title": "O/U 7.5"
+  },
+  {
+   "wormChildId": "3c7dughAcDayjsT5pP49z4oC5fthnBCQg1P4mdjrJMi7",
+   "reason": "no_book",
+   "title": "O/U 6.5"
+  },
+  {
+   "wormChildId": "hc1yLDZE4oHmxmUmmUqE6mxy3Hyvw6VBhEKPXjhpRXe",
+   "reason": "no_book",
+   "title": "Aris Thessaloniki (-5.5)"
+  },
+  {
+   "wormChildId": "8rPbLmBa5QCrEmHe9ztJcFa5eHvXp2JoAnuxQoycY1Zd",
+   "reason": "no_book",
+   "title": "O/U 0.5"
+  },
+  {
+   "wormChildId": "DitfmpgkGkGt1KPSAFKekCXpmNFxcNvCArWALedaHLQa",
+   "reason": "no_book",
+   "title": "POT Iraklis (-4.5)"
+  },
+  {
+   "wormChildId": "Aeqg2b275efxTki1GUfM8wBUpGfqK4uQx9MNMqvACvr7",
+   "reason": "no_book",
+   "title": "POT Iraklis (-5.5)"
+  },
+  {
+   "wormChildId": "DTbMQWiT7AkcP3fN6Qsyko7osx4eebW2BXV2XAvFhiSF",
+   "reason": "no_book",
+   "title": "Aris Thessaloniki (-3.5)"
+  },
+  {
+   "wormChildId": "5cPBVmjUjSYfDfi2q6op36r3akjygMrJDTJL5cYs9EDL",
+   "reason": "no_book",
+   "title": "POT Iraklis (-3.5)"
+  },
+  {
+   "wormChildId": "G1HpAFN45KVEaBBkBBiNe9QqPqaUmxeDGCBnqW6gUfJQ",
+   "reason": "no_book",
+   "title": "Aris Thessaloniki (-4.5)"
+  },
+  {
+   "wormChildId": "CNjTFWmfqAjfJFYHwedpvu5jut2yJsgVTs8fbNu7rsn3",
+   "reason": "no_book",
+   "title": "POT Iraklis (-2.5)"
+  },
+  {
+   "wormChildId": "F9iE2sqBNoRCDZX6JAskfrkUrJiEJkhsgP6rz6S6HEBs",
+   "reason": "no_book",
+   "title": "O/U 6.5"
+  },
+  {
+   "wormChildId": "45uUgQfBS2kNy7GtvwKZiyXw24t4mFQG3rHUSzbd3rB1",
+   "reason": "no_book",
+   "title": "O/U 7.5"
+  },
+  {
+   "wormChildId": "7er9A5ftrvwCXZNtDKmvhFssMcAVtA5E7ReqW3cWQ3cw",
+   "reason": "no_book",
+   "title": "O/U 8.5"
+  },
+  {
+   "wormChildId": "6UiCxUe4g5nPnnbSdZjKZJLq6uEEMtwHFGAXx7viprAP",
+   "reason": "no_book",
+   "title": "Asteras Tripolis (-5.5)"
+  },
+  {
+   "wormChildId": "Dz6jqgsPMruCzWJZdzteadc5BKJ6c874HMrsWjUmUN1A",
+   "reason": "no_book",
+   "title": "Asteras Tripolis (-3.5)"
+  },
+  {
+   "wormChildId": "4pQp5rRVC5DzFXCurgyd5Vs8NHdqzhCSoewEHhgTsMNc",
+   "reason": "no_book",
+   "title": "APO Levadiakos FC (-5.5)"
+  },
+  {
+   "wormChildId": "BHRvfcssETcjQCJ5iUhRGdPUkhaGwo4VnMTNHJan7bW5",
+   "reason": "no_book",
+   "title": "APO Levadiakos FC (-4.5)"
+  },
+  {
+   "wormChildId": "5Stdbk6btKZBvQxhpUfbD23Aj9tEjPovWZh49UbKJq6t",
+   "reason": "no_book",
+   "title": "Asteras Tripolis (-2.5)"
+  },
+  {
+   "wormChildId": "6tRZXyRR8eFhm6erXFMKv152j6KxQGzXySGxjtGkRufd",
+   "reason": "no_book",
+   "title": "APO Levadiakos FC (-3.5)"
+  },
+  {
+   "wormChildId": "Ea7WP8bgpJBEHPoZBhDUxES23sWRpsmcid4aPdMZCghZ",
+   "reason": "no_book",
+   "title": "Asteras Tripolis (-4.5)"
+  },
+  {
+   "wormChildId": "4nKsrVnp6ELKFFCPgkYgNxvZyewnKnTnqb7UfovpgCbZ",
+   "reason": "no_book",
+   "title": "Austin Peay vs. Stephen F. Austin"
+  },
+  {
+   "wormChildId": "G6hyRWuo8mZZsVjfMoNEkG9m2D9p8wXxNFo3c1mgUhCm",
+   "reason": "no_book",
+   "title": "Prairie View A&M vs. South Carolina State"
+  },
+  {
+   "wormChildId": "4wQUfJtMUfo3acwpoPWH1UxyXpHHjurcPs9UHt3uz7CP",
+   "reason": "no_book",
+   "title": "O/U 8.5"
+  },
+  {
+   "wormChildId": "7ft15NdzTUty3QtUKUseJG5BkmwyvEuFqZiRETru5hEp",
+   "reason": "no_book",
+   "title": "South Dakota vs. Tarleton State"
+  },
+  {
+   "wormChildId": "AMcDxMLc3zwd8n8wH4nXL798hX3GgZhvzViuJfBx7aBJ",
+   "reason": "no_book",
+   "title": "SK Sturm Graz (-5.5)"
+  },
+  {
+   "wormChildId": "EmNziamh7tnPEtrBsL8LTdpU6B29VvxZSAnPTeLT1Usc",
+   "reason": "no_book",
+   "title": "SK Sturm Graz (-4.5)"
+  },
+  {
+   "wormChildId": "C8dxnduPoNurzoNig8MZxT8XwgTW1T33KnUpF5LBPnU6",
+   "reason": "no_book",
+   "title": "Grazer AK 1902 (-3.5)"
+  },
+  {
+   "wormChildId": "3iiCsFBZjBa1xKBm7ZsB6uwekQy983MuJsRo3RdxDbyi",
+   "reason": "no_book",
+   "title": "Grazer AK 1902 (-5.5)"
+  },
+  {
+   "wormChildId": "VBfPhMQcLmVVqE4TjV8JTJ9bmDUQ2jSfEWNn8MtQf3B",
+   "reason": "no_book",
+   "title": "Grazer AK 1902 (-2.5)"
+  },
+  {
+   "wormChildId": "BgpuP229u3kxs83RNDcYjaKnZueo71Nb52jordbuKjQy",
+   "reason": "no_book",
+   "title": "Grazer AK 1902 (-4.5)"
+  },
+  {
+   "wormChildId": "FEYrtP7BP2YEzGEHvy4cDQmCZrF5X5528FgwzF8UPrGx",
+   "reason": "no_book",
+   "title": "Wolfsberger AC (-5.5)"
+  },
+  {
+   "wormChildId": "Gb28MGKEUgnMmCEoacnVc3vwQTvc9rwA95nKxPHbXhXG",
+   "reason": "no_book",
+   "title": "FC Salzburg (-5.5)"
+  },
+  {
+   "wormChildId": "EKB4ZcyaJyeahKRdLrKe8jGZuaFKGo1ESoNF8y4KuHzd",
+   "reason": "no_book",
+   "title": "Wolfsberger AC (-4.5)"
+  },
+  {
+   "wormChildId": "4qVMENxm1r1vfcQ2gcDcAKiaVA2XnbqnyTb24fdU8awX",
+   "reason": "no_book",
+   "title": "Wolfsberger AC (-3.5)"
+  },
+  {
+   "wormChildId": "edUEpcePzvTSRTKgbEDiBAiZzQ7JB6JwJFp1qzLTtzV",
+   "reason": "no_book",
+   "title": "Wolfsberger AC (-2.5)"
+  },
+  {
+   "wormChildId": "Bct6RoiVVV3MVB4JfQxwxZJSi879GPNSjGXGfRi42vHm",
+   "reason": "no_book",
+   "title": "O/U 8.5"
+  },
+  {
+   "wormChildId": "BcorWS3Z1hdNoiuMRFTfJPK6CebSxWV4wtrAuc1eD1Rb",
+   "reason": "no_book",
+   "title": "LASK Linz (-5.5)"
+  },
+  {
+   "wormChildId": "HjZNoS5Zo679ZXRDawRgYfvzMFGV87WchvqQAXw1ppLZ",
+   "reason": "no_book",
+   "title": "FK Austria Wien (-5.5)"
+  },
+  {
+   "wormChildId": "9mfZJfrkyU6tEWoEMuoKwSH91e4Bz8HFsLTpekDPkaAM",
+   "reason": "no_book",
+   "title": "LASK Linz (-4.5)"
+  },
+  {
+   "wormChildId": "DzftAVzsGXy7AbfkBfbffgSjDKbhFU3hi8G1DmoP1EgW",
+   "reason": "no_book",
+   "title": "FK Austria Wien (-4.5)"
+  },
+  {
+   "wormChildId": "TYiQN8fpQ6HQ1aoVG4SwGxVnBbzRBB7Ja7rnsbAwjYR",
+   "reason": "no_book",
+   "title": "FK Austria Wien (-3.5)"
+  },
+  {
+   "wormChildId": "3J6i2e5uCezEJ64iHkWYDEXj8hjARCa6caNVkUfT5G4B",
+   "reason": "no_book",
+   "title": "FK Austria Wien (-2.5)"
+  },
+  {
+   "wormChildId": "6C4BhJsKvu1ZGbL2byihYt3WJ15v1bVEGYeSetKtET7G",
+   "reason": "no_book",
+   "title": "M15 Santiago: Felipe Jose Rivadeneira Gallegos vs Cristobal Maldonado Pinilla"
+  },
+  {
+   "wormChildId": "2mbFCkzPsf2hmZ4i3y46ntLCEcw6gcuE54kA3nYbgkQP",
+   "reason": "no_book",
+   "title": "M15 Santiago: Maxime St-Hilaire vs Alvaro Gaspar Martaux"
+  },
+  {
+   "wormChildId": "AhAknXdaz9TkYdLQgdeWKmMd3T7Zvq6vgzZmUJPfN5s2",
+   "reason": "no_book",
+   "title": "W15 Mogi das Cruzes: Valentina De Andrade Silva Barros vs Mariana Teixeira de Paiva"
+  },
+  {
+   "wormChildId": "A89QKX8UoUDAM6bK8UQ7ZBnnfPEQTZmRN9Mzn8D1rmoP",
+   "reason": "no_book",
+   "title": "W15 Mogi das Cruzes: Sophia Tiemi Sakada da Costa vs Giovanna Mota Rocha Freire"
+  },
+  {
+   "wormChildId": "BaZEe1XrqtoTrWyhqTn5C74Dag568ERtXcZJEkrfYdes",
+   "reason": "no_book",
+   "title": "W50 Punta Cana: Kallista Liu vs Maria Berlanga Bandera"
+  },
+  {
+   "wormChildId": "B9Z6NAJYcy8ypKeqPGkkmeRN1gFxKopNgoTpdA4pP8qy",
+   "reason": "no_book",
+   "title": "W50 Punta Cana: Yara Bartashevich vs Laetitia Pulchartova"
+  },
+  {
+   "wormChildId": "56yVe3PzUQDvaKzZA11XgvTuXVSdH4sDisS4J1Fi9D8i",
+   "reason": "no_book",
+   "title": "M15 Santiago: Darwin Andres Macias Elizalde vs Agustin Fernandez Badia"
+  },
+  {
+   "wormChildId": "WrwdAcz3yyB8qewuHyyfatWvhdAkvQT2to5L48yhDCa",
+   "reason": "no_book",
+   "title": "M15 Santiago: Valentin Guadagno vs Juan Ignacio Ansaldi"
+  },
+  {
+   "wormChildId": "6HSAZGKakxEGU9u2i7t5YCQcBoE9aMQ5UFZyTNeDK144",
+   "reason": "no_book",
+   "title": "M15 Lima: Bruno Kokot vs Juan Esteban Trujillo Hernandez"
+  },
+  {
+   "wormChildId": "DHxekDN8Jd5GZYytBow7CSstoJB17YWbQpSRgx8aYGGi",
+   "reason": "no_book",
+   "title": "M15 Santiago: Facundo Perlov vs Simon Ignacio Flores Leyton"
+  },
+  {
+   "wormChildId": "6EjPZufY4XfvZch7gdXwSoWYVgLdR5SrcPn3nXXg97fz",
+   "reason": "no_book",
+   "title": "M15 Santiago: Reid Jarvis vs Tomas Agustin Galera"
+  },
+  {
+   "wormChildId": "6SXv4yX3dccNcraBpY2B6pdR9c3KqYYUB8hiod841MKm",
+   "reason": "no_book",
+   "title": "M15 Lima: Andres Medus vs Leonel Cesar Castro"
+  },
+  {
+   "wormChildId": "2EZVrCyJk6xdFJTAQwqfGqcA7LbriPgiCJK93Jw568m5",
+   "reason": "outcome_mapping_unclear",
+   "title": "Rio de Janeiro: Lorenzo Gagliardo vs Gabriel Schenekenberg Set Handicap +/-1.5",
+   "conditionId": "0x018ee273bb641eafc1fa9dd0ffa15bb323000000000000000000000000000000",
+   "wormOutcomes": [
+    "Gagliardo",
+    "Schenekenberg"
+   ],
+   "polymarketOutcomes": [
+    "Lorenzo Gagliardo",
+    "Gabriel Schenekenberg"
+   ]
+  },
+  {
+   "wormChildId": "Hwdtd3wdvyAWt9N8CdTe3tGq2NDFwMpDR2f9Chnbk6b6",
+   "reason": "outcome_mapping_unclear",
+   "title": "Rio de Janeiro: Lorenzo Gagliardo vs Gabriel Schenekenberg Set Handicap +/-1.5",
+   "conditionId": "0x011fb2c233f56810c06b76e402020347b8000000000000000000000000000000",
+   "wormOutcomes": [
+    "Schenekenberg",
+    "Gagliardo"
+   ],
+   "polymarketOutcomes": [
+    "Gabriel Schenekenberg",
+    "Lorenzo Gagliardo"
+   ]
+  },
+  {
+   "wormChildId": "AsBwys9ULMQ37epTuQF7nUJdLEqj8LpRWhDMeH1tKnXj",
+   "reason": "no_book",
+   "title": "Rio de Janeiro: Lorenzo Gagliardo vs Gabriel Schenekenberg Match O/U 21.5"
+  },
+  {
+   "wormChildId": "2exPCRq3iHCbHykraPJR2ZWPj7zrUcxqpaXv91UuqU7J",
+   "reason": "outcome_mapping_unclear",
+   "title": "Rio de Janeiro: Lorenzo Gagliardo vs Gabriel Schenekenberg Set 1 Winner",
+   "conditionId": "0x01ccc1be535539221e01423ccf6de66eac000000000000000000000000000000",
+   "wormOutcomes": [
+    "Gagliardo",
+    "Schenekenberg"
+   ],
+   "polymarketOutcomes": [
+    "Lorenzo Gagliardo",
+    "Gabriel Schenekenberg"
+   ]
+  },
+  {
+   "wormChildId": "7gUBTLYFGFFqmAUvXC8Fhy6i4VWQm2cDtQSUipDbTkPP",
+   "reason": "outcome_mapping_unclear",
+   "title": "Rio de Janeiro: Lorenzo Gagliardo vs Gabriel Schenekenberg",
+   "conditionId": "0x01255a1e1bb9b276d3a1ac773fbf07460a000000000000000000000000000000",
+   "wormOutcomes": [
+    "Gagliardo",
+    "Schenekenberg"
+   ],
+   "polymarketOutcomes": [
+    "Lorenzo Gagliardo",
+    "Gabriel Schenekenberg"
+   ]
+  },
+  {
+   "wormChildId": "88zXMM1X8TPCFFNavHwdVEoKdRPmkviyxhsM7AEdXj15",
+   "reason": "outcome_mapping_unclear",
+   "title": "Rio de Janeiro: Lorenzo Gagliardo vs Gabriel Schenekenberg Set 2 Winner",
+   "conditionId": "0x016a372c0c2a50210dd0860ac048b21cc7000000000000000000000000000000",
+   "wormOutcomes": [
+    "Gagliardo",
+    "Schenekenberg"
+   ],
+   "polymarketOutcomes": [
+    "Lorenzo Gagliardo",
+    "Gabriel Schenekenberg"
+   ]
+  },
+  {
+   "wormChildId": "6zotHuw8VHj6t68AT8CdTJo6iJWUFzMbPo26S2epPpwt",
+   "reason": "no_book",
+   "title": "Rio de Janeiro: Lorenzo Gagliardo vs Gabriel Schenekenberg Match O/U 23.5"
+  },
+  {
+   "wormChildId": "HrBcT6YFPf6pxGYZrUyiWLui33pfCGiGzNNTmsDEwbrM",
+   "reason": "no_book",
+   "title": "Rio de Janeiro: Lorenzo Gagliardo vs Gabriel Schenekenberg Match O/U 22.5"
+  },
+  {
+   "wormChildId": "9Xh3UvwD25LrJj27aXmfKQaZjWfimXQYCnQteCKAQP1c",
+   "reason": "no_book",
+   "title": "Rio de Janeiro: Joao Goncalves vs Eric Martins Match O/U 23.5"
+  },
+  {
+   "wormChildId": "67ZQijXwzgtFPG6MnsHoJzi4N7qCpJjdXbtoLEMowwaP",
+   "reason": "outcome_mapping_unclear",
+   "title": "Rio de Janeiro: Joao Goncalves vs Eric Martins Set 1 Winner",
+   "conditionId": "0x0137165de083178c49253268ce7810892b000000000000000000000000000000",
+   "wormOutcomes": [
+    "Goncalves",
+    "Martins"
+   ],
+   "polymarketOutcomes": [
+    "Joao Goncalves",
+    "Eric Martins"
+   ]
+  },
+  {
+   "wormChildId": "Hmb4pf4SGP1XhxTTR3uLQQXPxaPtU1TrFwMEctWtFsdL",
+   "reason": "no_book",
+   "title": "Rio de Janeiro: Joao Goncalves vs Eric Martins Match O/U 22.5"
+  },
+  {
+   "wormChildId": "B2jnUqqqRR2Yn8K6e3Dyzyf6ecYN4Z5PofCwHxGCVijR",
+   "reason": "no_book",
+   "title": "Rio de Janeiro: Joao Goncalves vs Eric Martins Match O/U 21.5"
+  }
+ ]
+}
