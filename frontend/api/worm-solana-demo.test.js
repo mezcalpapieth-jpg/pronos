@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { Keypair, PublicKey, SystemProgram, Transaction, TransactionInstruction } from '@solana/web3.js';
 import { AccountLayout, MintLayout, TOKEN_PROGRAM_ID } from '@solana/spl-token';
-import { createWormSolanaDemoHandler } from './worm-solana-demo.js';
+import { createWormSolanaDemoHandler, openCatalogMarkets } from './worm-solana-demo.js';
+import { catalogDigest, devnetCatalog } from './_lib/worm-devnet-catalog.js';
 import { createWormSolanaDemoStore } from './_lib/worm-solana-demo-store.js';
 import { DEVNET_GENESIS, PROGRAM_ID, loadWormSolanaDemoConfig, readWormSolanaDeployment } from './_lib/worm-solana-demo-config.js';
 import { marketKey, marketRecordDigest, UNIT } from './_lib/worm-solana-quote.js';
@@ -175,6 +176,21 @@ test('requires branch and feature gates, an allowlisted wallet and same-origin J
   assert.equal((await request(handler, { query: `view=config&wallet=${wallet}` })).value.data.wallet, wallet);
   assert.equal(result.value.data.marketId, WORM_SOLANA_DEMO.marketId);
   assert.deepEqual(result.value.data.ticketShares, ['10', '50', '100']);
+});
+
+test('localizes every reviewed title on the frozen Devnet shelf and excludes unlisted IDs', async () => {
+  const catalog = devnetCatalog();
+  const frozen = { ...env, WORM_TOURNAMENT_CATALOG_FROZEN: 'true',
+    WORM_SOLANA_DEMO_DEPLOYMENT: JSON.stringify({ catalog: { cycleId: catalog.cycleId, digest: catalogDigest(catalog) } }) };
+  const handler = createWormSolanaDemoHandler({ env: frozen, now: () => now,
+    loadConfig: () => assert.fail('Discovery must not read wallet config') });
+  const list = await request(handler, { query: 'view=markets' });
+  assert.equal(list.code, 200);
+  const { markets } = list.value.data;
+  assert.equal(markets.length, Object.keys(catalog.markets).length);
+  assert.ok(markets.every(row => row.titleEs && row.titleEs !== row.title));
+  const first = markets[0].marketId;
+  assert.deepEqual(openCatalogMarkets(frozen, { catalog, marketIds: new Set([first]), now }).markets.map(row => row.marketId), [first]);
 });
 
 test('server validates reviewed fixture, stable child, roles, signer, and Devnet genesis', async () => {
