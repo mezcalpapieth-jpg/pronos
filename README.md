@@ -1,5 +1,7 @@
 # PRONOS
 
+> **Solana hackathon judges:** start with [HACKATHON.md](HACKATHON.md) (Worm markets with execution on Solana Devnet).
+
 Prediction markets for LATAM, with the MVP protocol running on Arbitrum One and MXNB collateral.
 
 ## Current Architecture
