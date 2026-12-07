@@ -1,7 +1,7 @@
 # Pronos × Worm on Solana Devnet
 
 Submission for the Solana **Perps & Prediction Markets** hackathon (build window December 1–8, 2026).
-Everything below was built on the `worm-tournament` branch during that window.
+The Solana Devnet work is on the `worm-tournament` branch.
 
 ## In one paragraph
 
@@ -9,9 +9,10 @@ Pronos is a Spanish-first prediction market for Latin America. Users sign in wit
 get an embedded Turnkey wallet, and trade in pesos (test MXNP here, MXNB in production)
 instead of USDC. During the hackathon we brought the live market catalog of
 [Worm](https://worm.wtf), a Solana prediction market, into Pronos, and built a Solana program that lets
-Pronos users take positions on those markets. Prices mirror Worm's live order book. Every
-buy, settlement and claim executes on **Solana Devnet** against a Pronos-owned vault. **211
-Worm markets** are live on Devnet today. A full buy → settle → claim cycle is recorded on-chain below.
+Pronos users take positions on those markets. Live quotes mirror Worm's order book. Buys,
+settlement and claims execute on **Solana Devnet** against a Pronos-owned vault. We provisioned
+**211 Devnet market accounts** for the catalog. The on-chain evidence below covers a complete
+$50 SOL rehearsal through the operator CLI, with a simulated settlement.
 
 ## The model: mirror pricing, Solana execution
 
@@ -19,9 +20,9 @@ Worm markets** are live on Devnet today. A full buy → settle → claim cycle i
 Worm order book (api.worm.wtf)          Pronos API                          Solana Devnet
   live asks, at most 5 s old   ──►  quote: price + 5% fee,   ──►  buy: buyer AND Pronos quote key sign
                                     signed by the quote key,       one tx; quote ID becomes a receipt
-                                    pinned to the market record    PDA, so a quote fills exactly once
+                                    pinned to the market record    PDA, so a quote fills at most once
                                                                          │
-                         Polymarket resolution (the source Worm uses) ─► finalize ─► claim from vault
+                            Verified settlement input ─► finalize ─► claim from vault
 ```
 
 - **Pricing is mirrored.** A quote reads the live Worm book for the requested side and size.
@@ -46,13 +47,14 @@ Worm order book (api.worm.wtf)          Pronos API                          Sola
 
 ### Full loop: SOL $50 market, cycle 1051 (December 5)
 
-Two wallets buy opposite sides with Pronos-co-signed quotes. The market is then finalized and both claim.
-Settlement is a **simulated** YES result, because the real market was still open. Receipts are in
+Two wallets bought opposite sides using synthetic replay quotes co-signed by Pronos and then
+claimed after finalization. The operator CLI submitted the buys and claims. Settlement used a
+**simulated** YES result because the source market was still open. Receipts are in
 [`solana/rehearsal/runs/devnet-sol50-cycle1051-2026-12-05.json`](solana/rehearsal/runs/devnet-sol50-cycle1051-2026-12-05.json).
 
 | Step | Detail | Transaction |
 | --- | --- | --- |
-| Create market | Worm child `FMNY1DZr…` (SOL above $50) | [`GnmaHq2n…`](https://explorer.solana.com/tx/GnmaHq2ncYoX7eSV3rwg29wnT1Hzj83pGMbX7grUqVuNPgHBTnnLc86NTDz2XAzb5Hg8sCBxyEd2x9G7svMktKh?cluster=devnet) |
+| Create market | Worm child `FMNY1DZr…` (will SOL dip to $50?) | [`GnmaHq2n…`](https://explorer.solana.com/tx/GnmaHq2ncYoX7eSV3rwg29wnT1Hzj83pGMbX7grUqVuNPgHBTnnLc86NTDz2XAzb5Hg8sCBxyEd2x9G7svMktKh?cluster=devnet) |
 | Buy A | 100 YES for 77.70 test MXNP | [`4DKykmZY…`](https://explorer.solana.com/tx/4DKykmZYwpNvzmBtqbAsZCH7XLNPgpQzHTKUzJoJT77if2AhhFBEtSWQFxPqgUbjMduarazXsbWcqAsebYrfmznt?cluster=devnet) |
 | Buy B | 100 NO for 28.35 test MXNP | [`4DGjamzk…`](https://explorer.solana.com/tx/4DGjamzkB5K7fmBGCjM7PkRrirDw53b5jaTxiPu8JTeu9bPV9wnGbRqdpefAFc5As9XKEHch8GWXxk82Kpf46LNc?cluster=devnet) |
 | Finalize | Payout [1, 0], YES wins (simulated) | [`i2SwYT1J…`](https://explorer.solana.com/tx/i2SwYT1J8victZtN6Yv61MZQYTmP4B2ri9XeEqkzkjqLjHdGqXrS4nJgn2F8GRJST5cb1fcd1pY3vtL7naczT76?cluster=devnet) |
@@ -61,9 +63,10 @@ Settlement is a **simulated** YES result, because the real market was still open
 
 Reconciliation passed. Positions and payouts rebuilt from finalized transactions match the chain state.
 
-### Catalog: 211 Worm markets on Devnet (cycle 3000, December 7)
+### Catalog: 211 provisioned market accounts (cycle 3000, December 7)
 
-Each binary Worm market that settles through Polymarket became its own market account on the same program and vault.
+Each selected binary Worm market mapped to Polymarket has its own Devnet account on the same
+program and vault. The account history shows provisioning. A full catalog buy-to-claim run remains unverified.
 The full list, with each record's digest, is committed in
 [`frontend/api/_lib/worm-devnet-catalog.data.js`](frontend/api/_lib/worm-devnet-catalog.data.js).
 Markets were skipped when they had no Polymarket settlement venue, no live book, an unclear YES/NO mapping,
@@ -71,7 +74,7 @@ or too little time before cutoff, or when Worm's API did not return them
 ([`devnet-catalog-excluded.json`](solana/rehearsal/runs/devnet-catalog-excluded.json)).
 The **History** tab of each account shows its `create_market` transaction. A few examples:
 
-| Market | Trading cutoff (UTC) | Devnet market account |
+| Market | Recorded Devnet cutoff (UTC) | Devnet market account |
 | --- | --- | --- |
 | Will Broadcom (AVGO) beat quarterly earnings? | Dec 9, 21:45 | [`LSSGpD2q…`](https://explorer.solana.com/address/LSSGpD2qhz9pRe7FYtJjxnUbUzRVibSMaxLs225JVC2?cluster=devnet) |
 | Rangers vs. Red Wings | Dec 11, 23:45 | [`GrECgL6E…`](https://explorer.solana.com/address/GrECgL6Ey9WfSUrkjK2QB468Paq7wMymw6S1sW9RCurj?cluster=devnet) |
@@ -109,21 +112,22 @@ Arbitrum MXNB protocol. Open-source dependencies: Anchor, `@solana/web3.js`, `@s
 Run each line from the repository root.
 
 ```bash
-cd solana && cargo test -p pronos_tournament        # program flow tests
-cd solana/client && npm ci && npm test               # quote math + encoding vectors
-cd frontend && npm install && cd .. && node --test frontend/api/_lib/worm-devnet-catalog.test.js   # catalog checks
+(cd solana && cargo test -p pronos_tournament)   # program flow tests
+(cd solana/client && npm ci && npm test)          # quote math and encoding vectors
+(cd frontend && npm install && node --test api/_lib/worm-devnet-catalog.test.js)   # catalog checks
 ```
 
 Build and deployment notes (Agave 4.4.2, `cargo build-sbf --arch v3`, because Devnet only accepts sBPF v3),
 rehearsal commands and the hosted Preview setup are in [`solana/README.md`](solana/README.md).
 
-The hosted Preview is private during the hackathon. Only allowlisted Devnet wallets can buy,
-and all funds are test tokens. The demo video shows the in-app flow.
+The [tournament Preview](https://pronos-git-worm-tournament-mezcalpapieth-jpgs-projects.vercel.app)
+is private during the hackathon. Only allowlisted Devnet wallets can buy, and all funds are test tokens.
+A fresh hosted Turnkey buy and claim remains unverified.
 
 ## Limits, stated plainly
 
 - Devnet and test MXNP only. No real money moves and no orders reach Worm.
 - The Pronos vault is the counterparty, so the program caps exposure per wallet and per side,
   and rejects any buy the vault could not pay in the worst case.
-- The cycle 1051 result was simulated so the full loop could be shown before the real market closed.
-  Catalog markets settle from their Polymarket result with `devnet-catalog.mjs settle`.
+- Catalog settlement remains experimental. It needs verified final Polymarket payouts, reliable
+  event-start cutoffs and a claim path for markets that resolve 50/50.
