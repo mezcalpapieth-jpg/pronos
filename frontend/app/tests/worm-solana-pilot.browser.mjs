@@ -263,6 +263,21 @@ async function run(browser, origin) {
   await see(review);
   assert.equal(await count(button('Review claim')), 0);
 
+  // Sandbox on-ramp: simulated Apple Pay deposit, no API call or signature.
+  await button('Add pesos with Apple Pay').click();
+  const onRamp = page.getByRole('dialog');
+  await onRamp.getByRole('button', { name: 'Pay with Apple Pay' }).click();
+  await Promise.all([
+    page.waitForResponse(item => new URL(item.url()).searchParams.get('view') === 'position'),
+    onRamp.getByRole('button', { name: 'Confirm with Face ID' }).click(),
+  ]);
+  await see(onRamp.getByText(/ready to trade/));
+  await onRamp.getByText('What happened on Solana').click();
+  await see(onRamp.getByText(wallet, { exact: true }));
+  await onRamp.getByRole('button', { name: 'Start trading' }).click();
+  assert.equal(await page.getByRole('dialog').count(), 0);
+  assert.equal(signatures, 0);
+
   for (const tamper of ['metas', 'signature']) {
     tamperQuote = tamper;
     await review.click();
