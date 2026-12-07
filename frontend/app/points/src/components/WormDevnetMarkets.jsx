@@ -5,6 +5,9 @@ import { wormMarketPath } from '@app/lib/wormRoutes.js';
 // Worm markets that trade on Solana Devnet in the tournament Preview. The
 // endpoint answers only when the Devnet demo is enabled, so the section stays
 // hidden everywhere else.
+// Esports titles from the catalog, kept out of the Deportes shelf.
+export const isEsportsDevnetMarket = row => /^(Counter-Strike|Dota 2|League of Legends|LoL|Valorant)\b/i.test(row.title);
+
 export default function WormDevnetMarkets({ lang = 'es', limit = 12, filter = null }) {
   const en = lang === 'en';
   const [data, setData] = useState(null);
@@ -34,8 +37,8 @@ export default function WormDevnetMarkets({ lang = 'es', limit = 12, filter = nu
           {en ? 'Trade on Solana Devnet' : 'Opera en Solana Devnet'}
         </h2>
         <span style={{ fontSize: 13, opacity: 0.75 }}>
-          {en ? `${data.open} open markets · live Worm prices · test MXNP`
-            : `${data.open} mercados abiertos · precios en vivo de Worm · MXNP de prueba`}
+          {en ? `${filter ? markets.length : data.open} open markets · live Worm prices · test MXNP`
+            : `${filter ? markets.length : data.open} mercados abiertos · precios en vivo de Worm · MXNP de prueba`}
         </span>
       </div>
       <ul style={{ listStyle: 'none', margin: '12px 0 0', padding: 0, display: 'grid', gap: 8,

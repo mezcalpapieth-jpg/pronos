@@ -40,7 +40,7 @@ function getInput(req) {
 
 // Open catalog markets, soonest cutoff first, only when the Preview manifest
 // pins this exact catalog. Public data: titles, IDs and cutoffs.
-export function openCatalogMarkets(env, { catalog = devnetCatalog(), now = Date.now(), limit = 60 } = {}) {
+export function openCatalogMarkets(env, { catalog = devnetCatalog(), now = Date.now(), limit = 300 } = {}) {
   let pinned;
   try { pinned = JSON.parse(env.WORM_SOLANA_DEMO_DEPLOYMENT)?.catalog; } catch { pinned = null; }
   if (!pinned || pinned.cycleId !== catalog.cycleId || pinned.digest !== catalogDigest(catalog)) {
