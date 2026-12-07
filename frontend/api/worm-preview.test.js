@@ -656,6 +656,26 @@ test('soccer card data is optional read-only metadata scoped to a single verifie
   assert.deepEqual(calls, [ID]);
 });
 
+test('frozen soccer cards retain approved match results when Worm returns incomplete or unavailable detail', async () => {
+  const eventId = 'G4qq8uDwY1XRYGa3mAivk6fqY3mWvmZePtbNvABv9KDL';
+  const query = `view=soccer_card&eventId=${eventId}`;
+  const buildHandler = soccerCard => createWormPreviewHandler({
+    env: { ...ENABLED, VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'worm-tournament', WORM_TOURNAMENT_CATALOG_FROZEN: 'true' },
+    sharedStore: null, now: () => Date.UTC(2026, 11, 7, 22), soccerCard,
+  });
+  const available = buildHandler(async () => ({ eventId, outcomes: [] }));
+  const unavailable = buildHandler(async () => { throw new Error('Worm is unavailable'); });
+  const first = await request(available, query);
+  assert.equal(first.code, 200);
+  assert.deepEqual(first.body.data.outcomes.map(({ role, title }) => [role, title]), [
+    ['home', 'CF Cruz Azul'], ['draw', 'Draw'], ['away', 'CD Guadalajara'],
+  ]);
+  assert.deepEqual((await request(unavailable, query)).body, first.body);
+  const liveOutcomes = first.body.data.outcomes.map(row => ({ ...row, yesPrice: 0.32 }));
+  const live = buildHandler(async () => ({ eventId, outcomes: liveOutcomes }));
+  assert.deepEqual((await request(live, query)).body.data.outcomes, liveOutcomes);
+});
+
 test('Worm preview forwards selected geography and rejects arbitrary or ambiguous scopes', async () => {
   const calls = [];
   const handler = createWormPreviewHandler({ env: ENABLED, markets: async input => {

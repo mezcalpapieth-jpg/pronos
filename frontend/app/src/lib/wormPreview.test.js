@@ -64,6 +64,23 @@ test('resolved market pages retain the cursor and require all rows to be resolve
   ]);
 });
 
+test('frozen archive pages count parent events and require contextual winners to belong to the page', async () => {
+  const eventId = '8e1uQHd6GeXbcdDgLnii2ojp5dUiyzHERH2B6c1fTBAp';
+  const first = { ...market, state: 'resolved', eventId };
+  const second = { ...first, id: '2'.repeat(43) };
+  const winner = { ...first, id: '3'.repeat(43), provider: 'polymarket',
+    venues: [{ venue: 'polymarket', settlement: { state: 'settled', outcome: 'yes' } }] };
+  const data = { source: 'worm', readOnly: true, pageUnit: 'event', markets: [first, second], archiveWinners: [winner] };
+  const input = { resolved: true, limit: 1 };
+  const clientFor = result => createWormPreviewClient({ fetchImpl: async () => response(result) });
+  assert.deepEqual(await clientFor(data).markets(input), data);
+  for (const invalid of [
+    { ...data, markets: [first, { ...second, eventId: '4'.repeat(43) }] },
+    { ...data, archiveWinners: [{ ...winner, eventId: '4'.repeat(43) }] },
+    { ...data, archiveWinners: [{ ...winner, venues: [] }] },
+  ]) await assert.rejects(clientFor(invalid).markets(input), /lista de mercados está incompleta/);
+});
+
 test('catalog supports server-side search, weather filters and opaque paginated continuation with public requests', async () => {
   const calls = [];
   const cursor = 'opaque.Token+/=?&';

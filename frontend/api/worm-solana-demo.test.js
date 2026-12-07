@@ -4,6 +4,7 @@ import test from 'node:test';
 import { Keypair, PublicKey, SystemProgram, Transaction, TransactionInstruction } from '@solana/web3.js';
 import { AccountLayout, MintLayout, TOKEN_PROGRAM_ID } from '@solana/spl-token';
 import { createWormSolanaDemoHandler, openCatalogMarkets } from './worm-solana-demo.js';
+import { createSessionToken } from './_lib/session.js';
 import { catalogDigest, devnetCatalog } from './_lib/worm-devnet-catalog.js';
 import { createWormSolanaDemoStore } from './_lib/worm-solana-demo-store.js';
 import { DEVNET_GENESIS, PROGRAM_ID, loadWormSolanaDemoConfig, readWormSolanaDeployment } from './_lib/worm-solana-demo-config.js';
@@ -178,13 +179,35 @@ test('requires branch and feature gates, an allowlisted wallet and same-origin J
   assert.deepEqual(result.value.data.ticketShares, ['10', '50', '100']);
 });
 
-test('localizes every reviewed title on the frozen Devnet shelf and excludes unlisted IDs', async () => {
+test('requires a Points admin session for the localized frozen Devnet catalog', async t => {
+  const values = {
+    POINTS_SESSION_SECRET: 'test-devnet-admin-session-secret',
+    POINTS_ADMIN_USERNAMES: 'reviewer',
+    VERCEL_GIT_COMMIT_REF: 'catalog-guard-test',
+    WORM_REDIS_NAMESPACE: 'catalog-guard-test',
+    WORM_TOURNAMENT_TURNKEY_TEST_ACCOUNTS: '',
+  };
+  for (const [key, value] of Object.entries(values)) {
+    const previous = process.env[key];
+    t.after(() => {
+      if (previous === undefined) delete process.env[key];
+      else process.env[key] = previous;
+    });
+    process.env[key] = value;
+  }
+  const cookie = username => 'pronos_points_session=' + createSessionToken({ suborgId: 'test-suborg', username });
   const catalog = devnetCatalog();
   const frozen = { ...env, WORM_TOURNAMENT_CATALOG_FROZEN: 'true',
     WORM_SOLANA_DEMO_DEPLOYMENT: JSON.stringify({ catalog: { cycleId: catalog.cycleId, digest: catalogDigest(catalog) } }) };
   const handler = createWormSolanaDemoHandler({ env: frozen, now: () => now,
     loadConfig: () => assert.fail('Discovery must not read wallet config') });
-  const list = await request(handler, { query: 'view=markets' });
+  const anonymous = await request(handler, { query: 'view=markets' });
+  assert.equal(anonymous.code, 401);
+  assert.equal(anonymous.value.error, 'not_authenticated');
+  const visitor = await request(handler, { query: 'view=markets', headers: { cookie: cookie('visitor') } });
+  assert.equal(visitor.code, 403);
+  assert.equal(visitor.value.error, 'not_admin');
+  const list = await request(handler, { query: 'view=markets', headers: { cookie: cookie('reviewer') } });
   assert.equal(list.code, 200);
   const { markets } = list.value.data;
   assert.equal(markets.length, Object.keys(catalog.markets).length);

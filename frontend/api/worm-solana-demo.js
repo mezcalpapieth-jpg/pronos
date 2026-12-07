@@ -1,4 +1,5 @@
 import { applyCors } from './_lib/cors.js';
+import { requirePointsAdmin } from './_lib/points-admin.js';
 import { isWormSolanaDemoEnabled } from '../shared/worm-solana-demo.js';
 import { demoError, WormSolanaDemoError, loadWormSolanaDemoConfig, publicWormSolanaDemoConfig,
   readWormSolanaDeployment } from './_lib/worm-solana-demo-config.js';
@@ -42,7 +43,7 @@ function getInput(req) {
 }
 
 // Open catalog markets, soonest cutoff first, only when the Preview manifest
-// pins this exact catalog. Public data: titles, IDs and cutoffs.
+// pins this exact catalog.
 export function openCatalogMarkets(env, { catalog = devnetCatalog(), now = Date.now(), limit = 300, marketIds } = {}) {
   let pinned;
   try { pinned = JSON.parse(env.WORM_SOLANA_DEMO_DEPLOYMENT)?.catalog; } catch { pinned = null; }
@@ -90,6 +91,7 @@ export function createWormSolanaDemoHandler({ env = process.env, loadConfig = lo
     try {
       const input = req.method === 'GET' ? getInput(req) : postInput(req);
       if (input.view === 'markets') {
+        if (!requirePointsAdmin(req, res)) return;
         if (input.marketId) throw demoError('invalid_request');
         const catalog = openCatalogMarkets(env, { now: now(), marketIds: frozenMarketIds });
         const localizedMarkets = await localize(catalog.markets);

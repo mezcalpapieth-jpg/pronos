@@ -1,7 +1,7 @@
 // Public Worm data only. No wallet, key, draft, order or execution endpoints.
 import { validWormGeoFilter, wormGeoSearchTags, WORM_LATAM_SOCCER_LEAGUES } from '../../shared/worm-geography.js';
 import { WORM_HISTORY_RANGES } from '../../shared/worm-history.js';
-import { wormSoccerArtworkScope, wormSoccerFixtureNames } from '../../shared/worm-soccer-artwork.js';
+import { wormSoccerArtworkScope, wormSoccerFixtureNames, wormSoccerFixtureRole } from '../../shared/worm-soccer-artwork.js';
 import { validWormTopicCutoff, wormTopicFilter } from '../../shared/worm-topic-filters.js';
 import { publicJson } from './mxn-checkout-data.js';
 import { readWormOddsHistory } from './worm-odds-history.js';
@@ -421,11 +421,7 @@ async function readWormEvent({ eventId, fetchImpl = globalThis.fetch } = {}) {
   return data;
 }
 
-function fixtureName(value) {
-  return typeof value === 'string' ? value.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLowerCase() : '';
-}
-
-function fixtureOutcomePrice(value) {
+export function wormSoccerFixtureOutcomePrice(value) {
   if (typeof value !== 'string' || !/^(?:0(?:\.\d{1,12})?|1(?:\.0{1,12})?)$/.test(value)) {
     return { yesPrice: null, noPrice: null };
   }
@@ -437,17 +433,12 @@ function fixtureOutcomes(event, parent) {
   const sport = catalogMetadata(event).sport ?? event.live?.sports_event?.sport?.slug;
   // The event detail often omits sport. Use known Worm soccer league assets only when taxonomy is absent.
   if (event.category !== 'sports' || (sport ?? wormSoccerArtworkScope(parent.logo)?.sport) !== 'soccer') return [];
-  const names = wormSoccerFixtureNames(parent.title).map(fixtureName);
-  if (names.length !== 2 || names[0] === names[1]) return [];
-  const [home, away] = names;
+  const names = wormSoccerFixtureNames(parent.title);
+  if (names.length !== 2) return [];
   const result = new Map();
   for (const row of event.markets) {
-    const name = fixtureName(row?.title);
-    const role = name === home ? 'home' : name === away ? 'away' : ['draw', 'tie'].includes(name) ? 'draw' : null;
-    const labels = row?.outcomes;
-    if (!role || row.category !== 'sports' || !Array.isArray(labels) || labels.length !== 2
-      || !labels.some(item => item?.is_yes === true && fixtureName(item.text) === 'yes')
-      || !labels.some(item => item?.is_yes === false && fixtureName(item.text) === 'no')) continue;
+    const role = row?.category === 'sports' && wormSoccerFixtureRole(names, row.title, row.outcomes);
+    if (!role) continue;
     // The main fixture contracts lead the event collection, optionally interleaved with a total.
     // A repeated exact title before all three roles appear makes the result ambiguous.
     if (result.has(role) || (row.event?.condition_id != null && row.event.condition_id !== parent.condition_id)) return [];
@@ -456,7 +447,8 @@ function fixtureOutcomes(event, parent) {
       && /\b(?:first half|second half|first 45 minutes|second 45 minutes|double chance)\b/i.test(rule))) return [];
     const logo = text(row.logo, 2000);
     result.set(role, { role, marketId: id(row.condition_id), title: row.title,
-      logo: logo === parent.logo ? null : logo, state: text(row.state, 64), ...fixtureOutcomePrice(row.last_trade_price) });
+      logo: logo === parent.logo ? null : logo, state: text(row.state, 64),
+      ...wormSoccerFixtureOutcomePrice(row.last_trade_price) });
     if (result.size === 3) break;
   }
   if (result.size !== 3 || new Set([...result.values()].map(item => item.marketId)).size !== 3) return [];

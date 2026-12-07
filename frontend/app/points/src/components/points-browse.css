@@ -173,3 +173,20 @@
   color: var(--text-primary);
   font: 600 12px/1.35 var(--font-body);
 }
+
+.worm-archive-winners {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.worm-archive-winners li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--text-primary);
+  font: 600 12px/1.35 var(--font-body);
+  overflow-wrap: anywhere;
+}

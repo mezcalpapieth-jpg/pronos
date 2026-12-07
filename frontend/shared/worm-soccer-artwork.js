@@ -25,7 +25,7 @@ const leagueByArtwork = new Map(WORM_SOCCER_LEAGUES
   .map(([league, key]) => [key, league]));
 for (const [key, league] of Object.entries({
   soccer: null, laliga: 'esp.1', 'serie-a': 'ita.1', 'ligue-1': 'fra.1',
-  bundesliga: 'ger.1', 'liga-mx': 'mex.1',
+  bundesliga: 'ger.1', 'liga-mx': 'mex.1', mex: 'mex.1', col1: 'col.1',
 })) leagueByArtwork.set(key, league);
 
 export function wormSoccerArtworkScope(logo) {
@@ -37,4 +37,18 @@ export function wormSoccerFixtureNames(title) {
   if (typeof title !== 'string') return [];
   const names = title.split(/\s+v(?:s)?\.?\s+/iu).map(name => name.trim());
   return names.length === 2 && names.every(Boolean) && names[0].toLowerCase() !== names[1].toLowerCase() ? names : [];
+}
+
+const fixtureName = value => typeof value === 'string'
+  ? value.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLowerCase() : '';
+
+export function wormSoccerFixtureRole(names, title, labels) {
+  const [home, away] = names.map(fixtureName);
+  if (!home || !away || home === away || !Array.isArray(labels) || labels.length !== 2
+    || !labels.some(item => item?.is_yes === true && fixtureName(item.text) === 'yes')
+    || !labels.some(item => item?.is_yes === false && fixtureName(item.text) === 'no')) return null;
+  const name = fixtureName(title);
+  if (name === home) return 'home';
+  if (name === away) return 'away';
+  return name === 'draw' || name === 'tie' ? 'draw' : null;
 }

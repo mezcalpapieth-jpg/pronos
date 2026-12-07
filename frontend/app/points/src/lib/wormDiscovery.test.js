@@ -49,6 +49,21 @@ test('resolved Worm cards verify explicit outcomes at the primary venue', () => 
   assert.equal(toWormPronosCard({ ...market, state: 'canceled', venues: [primary] }).status, null);
 });
 
+test('resolved Worm cards without a primary require exact linked venues and explicit unanimous results', () => {
+  const market = { id: 'settled-test', title: 'Ganador', state: 'resolved',
+    outcomes: [{ is_yes: true, text: 'RISE' }, { is_yes: false, text: 'Team Lynx' }], lastTradePrice: '1' };
+  const first = { venue: 'polymarket', marketKey: 'exact-condition', settlement: { state: 'settled', outcome: 'yes' } };
+  const second = { venue: 'kalshi', marketKey: 'exact-ticker', settlement: { state: 'settled', outcome: 'yes' } };
+  assert.equal(toWormPronosCard({ ...market, venues: [first] }).resolvedOutcome, 'yes');
+  assert.equal(toWormPronosCard({ ...market, venues: [first, second] }).resolvedOutcome, 'yes');
+  for (const venues of [
+    [first, { ...second, settlement: { state: 'settled', outcome: 'no' } }],
+    [first, { ...second, settlement: null }],
+    [first, first],
+    [{ ...first, marketKey: null }],
+  ]) assert.equal(toWormPronosCard({ ...market, venues }).resolvedOutcome, null);
+});
+
 test('uses Pronos categories and preserves weather, Other and raw provider category', () => {
   assert.deepEqual(new Set(WORM_CATEGORIES.map(value => value.providerCategory)),
     new Set(['sports', 'crypto', 'politics', 'finance', 'weather', 'tech', 'wtf']));
@@ -77,7 +92,9 @@ test('recognizes esports by provider metadata or the official league artwork', (
     const card = toWormPronosCard({ id: 'cs2-test', category: 'sports', title: 'CS2 event', ...context });
     assert.equal(card.sport, 'esports');
     assert.equal(card.category, 'esports');
-    assert.ok(marketInCategory(card, 'deportes'));
+    assert.ok(marketInCategory(card, 'esports'));
+    assert.equal(marketInCategory(card, 'deportes'), false);
+    assert.equal(marketInTopic(card, 'deportes'), false);
   }
   assert.equal(classifyWormMarket({ category: 'sports', logo: logo.replace('cdn.worm.wtf', 'cdn.worm.wtf.example.org') }).category, 'deportes');
 });

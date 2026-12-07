@@ -1,5 +1,5 @@
 {
-  "version": "dec07-210706",
+  "version": "dec07-210706-taxonomy",
   "capturedAt": "2026-12-07T21:07:06.110Z",
   "scope": "First pages of selected Pronos catalog lanes plus pre-existing Devnet review IDs and exact featured event",
   "coverage": {
@@ -472,7 +472,7 @@
         },
         {
           "slug": "col.1",
-          "name": "Colombian Primera A"
+          "name": "Liga BetPlay"
         },
         {
           "slug": "col.2",
@@ -19426,7 +19426,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "yes",
             "price": null
           }
         }
@@ -19497,7 +19497,7 @@
           "maxLeverage": "1.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -19568,7 +19568,7 @@
           "maxLeverage": "1.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -19639,7 +19639,7 @@
           "maxLeverage": "1.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -19710,7 +19710,7 @@
           "maxLeverage": "1.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -19781,7 +19781,7 @@
           "maxLeverage": "1.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -19852,7 +19852,7 @@
           "maxLeverage": "1.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -19923,7 +19923,7 @@
           "maxLeverage": "1.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -19994,7 +19994,7 @@
           "maxLeverage": "1.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -20065,7 +20065,7 @@
           "maxLeverage": "1.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -20136,7 +20136,7 @@
           "maxLeverage": "1.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -20207,7 +20207,7 @@
           "maxLeverage": "1.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -20278,7 +20278,7 @@
           "maxLeverage": "1.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -20349,7 +20349,7 @@
           "maxLeverage": "1.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -20420,7 +20420,7 @@
           "maxLeverage": "1.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -20491,7 +20491,7 @@
           "maxLeverage": "1.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -20562,7 +20562,7 @@
           "maxLeverage": "1.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -20633,7 +20633,7 @@
           "maxLeverage": "1.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -20704,7 +20704,7 @@
           "maxLeverage": "1.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -20775,7 +20775,7 @@
           "maxLeverage": "1.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -20846,7 +20846,7 @@
           "maxLeverage": "1.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -20917,7 +20917,7 @@
           "maxLeverage": "1.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -20988,7 +20988,7 @@
           "maxLeverage": "1.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -21059,7 +21059,7 @@
           "maxLeverage": "1.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -21130,7 +21130,7 @@
           "maxLeverage": "1.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -21201,7 +21201,7 @@
           "maxLeverage": "1.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -21272,7 +21272,7 @@
           "maxLeverage": "1.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -21343,7 +21343,7 @@
           "maxLeverage": "1.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -21414,7 +21414,7 @@
           "maxLeverage": "1.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -21485,7 +21485,7 @@
           "maxLeverage": "1.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -21556,7 +21556,7 @@
           "maxLeverage": "1.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -21627,7 +21627,7 @@
           "maxLeverage": "1.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -22397,7 +22397,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "yes",
             "price": null
           }
         }
@@ -22452,7 +22452,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "yes",
             "price": null
           }
         }
@@ -22507,7 +22507,7 @@
           "maxLeverage": "5.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "yes",
             "price": null
           }
         }
@@ -22562,7 +22562,7 @@
           "maxLeverage": "5.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "yes",
             "price": null
           }
         }
@@ -22617,7 +22617,7 @@
           "maxLeverage": "5.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "yes",
             "price": null
           }
         }
@@ -28284,7 +28284,7 @@
           "maxLeverage": "5.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         },
@@ -32170,7 +32170,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -33080,7 +33080,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "yes",
             "price": null
           }
         }
@@ -33135,7 +33135,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "yes",
             "price": null
           }
         }
@@ -33190,7 +33190,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "yes",
             "price": null
           }
         },
@@ -33261,7 +33261,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -33316,7 +33316,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "yes",
             "price": null
           }
         }
@@ -33371,7 +33371,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "yes",
             "price": null
           }
         }
@@ -33426,7 +33426,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "yes",
             "price": null
           }
         }
@@ -33552,7 +33552,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "yes",
             "price": null
           }
         }
@@ -34576,7 +34576,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "yes",
             "price": null
           }
         }
@@ -35258,7 +35258,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "yes",
             "price": null
           }
         }
@@ -35313,7 +35313,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -36451,7 +36451,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -36506,7 +36506,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "yes",
             "price": null
           }
         }
@@ -36797,7 +36797,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -37308,7 +37308,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "yes",
             "price": null
           }
         }
@@ -37363,7 +37363,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -37599,7 +37599,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -37654,7 +37654,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -37709,7 +37709,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "yes",
             "price": null
           }
         }
@@ -37819,7 +37819,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -37874,7 +37874,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "yes",
             "price": null
           }
         }
@@ -37929,7 +37929,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "yes",
             "price": null
           }
         },
@@ -38635,7 +38635,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -38690,7 +38690,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -38745,7 +38745,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         },
@@ -38816,7 +38816,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -38871,7 +38871,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -38981,7 +38981,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -39799,7 +39799,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "yes",
             "price": null
           }
         }
@@ -40153,7 +40153,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -40208,7 +40208,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -40263,7 +40263,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         },
@@ -40334,7 +40334,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -40389,7 +40389,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "yes",
             "price": null
           }
         }
@@ -40444,7 +40444,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "yes",
             "price": null
           }
         },
@@ -40515,7 +40515,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -40570,7 +40570,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "yes",
             "price": null
           }
         }
@@ -40680,7 +40680,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "yes",
             "price": null
           }
         }
@@ -41655,7 +41655,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "yes",
             "price": null
           }
         }
@@ -41710,7 +41710,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -41765,7 +41765,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "yes",
             "price": null
           }
         },
@@ -41836,7 +41836,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "yes",
             "price": null
           }
         }
@@ -41891,7 +41891,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "yes",
             "price": null
           }
         }
@@ -41946,7 +41946,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "yes",
             "price": null
           }
         },
@@ -42017,7 +42017,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -42072,7 +42072,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "yes",
             "price": null
           }
         }
@@ -42127,7 +42127,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "yes",
             "price": null
           }
         },
@@ -42269,7 +42269,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -42324,7 +42324,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "yes",
             "price": null
           }
         }
@@ -42379,7 +42379,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -42434,7 +42434,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "yes",
             "price": null
           }
         }
@@ -42560,7 +42560,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -42670,7 +42670,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         },
@@ -42906,7 +42906,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "yes",
             "price": null
           }
         },
@@ -42977,7 +42977,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -43087,7 +43087,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         },
@@ -43158,7 +43158,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -43394,7 +43394,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -43449,7 +43449,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -43742,7 +43742,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "yes",
             "price": null
           }
         }
@@ -43868,7 +43868,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -43923,7 +43923,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "yes",
             "price": null
           }
         }
@@ -43978,7 +43978,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         },
@@ -44120,7 +44120,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "no",
             "price": null
           }
         }
@@ -44301,7 +44301,7 @@
           "maxLeverage": "3.00",
           "settlement": {
             "state": "settled",
-            "outcome": null,
+            "outcome": "yes",
             "price": null
           }
         }

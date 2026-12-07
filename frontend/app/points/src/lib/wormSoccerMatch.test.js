@@ -38,6 +38,21 @@ test('Worm Liga MX names resolve to the existing Pronos crests', () => {
   }
 });
 
+test('Worm Liga BetPlay names resolve to the existing Pronos crests', () => {
+  const selections = [
+    ['Atletico Nacional Medellin', 5264], ['CD Once Caldas', 2919],
+    ['Independiente Santa Fe', 5488], ['Independiente Medellin', 2690],
+    ['America de Cali', 8109], ['CA Bucaramanga', 6137],
+    ['Millonarios FC', 5484], ['Deportivo Cali', 2672],
+  ];
+  for (const [title, espnId] of selections) {
+    const row = { ...arsenal, title };
+    const team = wormSoccerTeamProfile(row, 'col.1');
+    assert.equal(wormSoccerCrest(row, team, {}, leagueLogo),
+      `https://a.espncdn.com/i/teamlogos/soccer/500/${espnId}.png`, title);
+  }
+});
+
 test('full Worm club names find the native crest and team route', () => {
   const teams = [
     ['PSG', 'fra.1', 'psg', 160],

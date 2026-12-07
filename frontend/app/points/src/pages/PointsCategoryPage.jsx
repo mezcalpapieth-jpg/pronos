@@ -37,12 +37,12 @@ import { AICM_HUB_PATH, isAicmDelayMarket } from '../lib/aicmMarkets.js';
 import PointsMarketCard from '../components/PointsMarketCard.jsx';
 import WormCatalogPager from '../components/WormCatalogPager.jsx';
 import WormEventCard from '../components/WormEventCard.jsx';
+import WormResolvedEventCard from '../components/WormResolvedEventCard.jsx';
 import WormWeatherCityCard from '../components/WormWeatherCityCard.jsx';
-import { groupWormEventCards } from '../lib/wormEvents.js';
+import { groupResolvedWormEventCards, groupWormEventCards } from '../lib/wormEvents.js';
 import { groupWormWeatherCards } from '../lib/wormWeatherCities.js';
 import { useWormCatalog, wormClient } from '../lib/useWormCatalog.js';
 import { interleaveWormMarkets, toWormPronosCard, WORM_CATEGORIES } from '../lib/wormDiscovery.js';
-import WormDevnetMarkets, { isEsportsDevnetMarket, isSportsDevnetMarket } from '../components/WormDevnetMarkets.jsx';
 import { groupSoccerLeagues, mergeWormSoccerLeagues } from '../lib/wormSoccerLeagues.js';
 import PointsLeaguePicker from '../components/PointsLeaguePicker.jsx';
 import PointsMarketSort from '../components/PointsMarketSort.jsx';
@@ -400,6 +400,7 @@ export default function PointsCategoryPage() {
     return [...byId.values()].map(market => {
       const card = toWormPronosCard(market, { lang });
       if (!card) return null;
+      if (market.archiveEvent === true) card.archiveEvent = true;
       if (!wormSport) return market.crypto5min === true ? { ...card, crypto5min: true } : card;
       if (market.sport !== wormSport || (wormLeague && market.league !== wormLeague)) return null;
       return { ...card, sport: isEsports ? 'esports' : sport, league: isBoxing ? 'boxing' : selectedWormLeague ?? card.league };
@@ -551,11 +552,14 @@ export default function PointsCategoryPage() {
     geo, topic, supportsGeoFilters, supportsTopicFilters, selectedWormTopic, searchQuery, wormSearch, featuredTeamKeys, sort]);
 
   const browseCards = useMemo(() => {
-    if (isResueltos) return filtered;
+    if (isResueltos) {
+      const archiveContext = (wormCatalog.archiveWinners ?? []).map(market => toWormPronosCard(market, { lang })).filter(Boolean);
+      return groupResolvedWormEventCards(filtered, [...wormCards, ...archiveContext]);
+    }
     const cards = groupWormEventCards(groupWormWeatherCards(filtered, lang));
     if (!weatherShelf) return cards;
     return [...cards.filter(card => card.weatherCity), ...cards.filter(card => !card.weatherCity)];
-  }, [filtered, isResueltos, lang, weatherShelf]);
+  }, [filtered, isResueltos, lang, weatherShelf, wormCards, wormCatalog.archiveWinners]);
   const resolvedWormCount = isResueltos ? filtered.filter(market => market.source === 'worm').length : 0;
   const wormCatalogs = [wormCatalog, entertainmentCatalog, weatherCatalog, regionalSoccerCatalog, latamSoccerCatalog];
   const wormPending = leaguePending || wormCatalogs.some(page => page.pending);
@@ -685,14 +689,11 @@ export default function PointsCategoryPage() {
         {t('points.catpage.eyebrow', { n: browseCards.length })}
         {isResueltos && wormEnabled && (resolvedWormCount > 0 || (!wormCatalog.pending && !wormCatalog.error)) && (
           <span aria-live="polite">{lang === 'en'
-            ? ` · ${resolvedWormCount} resolved Worm markets shown`
-            : ` · ${resolvedWormCount} mercados resueltos de Worm en pantalla`}</span>
+            ? ` · ${resolvedWormCount} resolved Worm markets loaded`
+            : ` · ${resolvedWormCount} mercados resueltos de Worm cargados`}</span>
         )}
         {showAicmHubCard && ' · Hub AICM'}
       </p>
-
-      {wormPreview && slug === 'deportes' && <WormDevnetMarkets lang={lang} filter={isSportsDevnetMarket} />}
-      {wormPreview && isEsports && <WormDevnetMarkets lang={lang} filter={isEsportsDevnetMarket} />}
 
       {/* Top-level category chips — only on /c/resueltos. Lets users
           scope an otherwise-huge resolved list to one category before
@@ -1090,9 +1091,11 @@ function MarketGridResults({ loading, error, browseCards, wormLeagueName, positi
       {before}
       {browseCards.map(m => m.weatherCity
         ? <WormWeatherCityCard key={m.id} market={m} />
-        : m.wormEventId
-          ? <WormEventCard key={m.id} market={m} leagueName={wormLeagueName} />
-          : <PointsMarketCard key={m.id} market={m} userPosition={m.source === 'worm' ? undefined : positionByMarket[m.id]} />
+        : m.wormEventId && m.archiveEvent
+          ? <WormResolvedEventCard key={m.id} market={m} leagueName={wormLeagueName} />
+          : m.wormEventId
+            ? <WormEventCard key={m.id} market={m} leagueName={wormLeagueName} />
+            : <PointsMarketCard key={m.id} market={m} userPosition={m.source === 'worm' ? undefined : positionByMarket[m.id]} />
       )}
     </div>
   );

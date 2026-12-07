@@ -2,8 +2,10 @@ import React, { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { wormMarketPath } from '@app/lib/wormRoutes.js';
 import { wormCardDateLabel } from '../lib/wormCardDate.js';
-import { localizeWormMarket } from '../lib/wormDiscovery.js';
+import { localizeWormMarket, toWormPronosCard } from '../lib/wormDiscovery.js';
 import WormCardBook from './WormCardBook.jsx';
+import WormMarketVolume from './WormMarketVolume.jsx';
+import WormResolvedResult from './WormResolvedResult.jsx';
 
 const STATES = {
   closed: { en: 'Closed', es: 'Cerrado' },
@@ -15,6 +17,7 @@ const STATES = {
 export default function WormEventContract({ market, lang, returnState, volume }) {
   const ref = useRef(null);
   const localized = localizeWormMarket(market, lang);
+  const resolved = market.state === 'resolved' ? toWormPronosCard(market, { lang }) : null;
   const state = STATES[market.state]?.[lang];
   const date = wormCardDateLabel({ ...market, source: 'worm' }, lang);
 
@@ -26,8 +29,15 @@ export default function WormEventContract({ market, lang, returnState, volume })
             <strong>{localized.title}</strong><span aria-hidden="true">→</span>
           </Link>
           {(state || date) && <span className="worm-event-contract-meta">{[state, date].filter(Boolean).join(' · ')}</span>}
-          <WormCardBook marketId={market.id} cardRef={ref} lang={lang} market={localized}
-            live={market.state === 'open'} returnState={returnState} volume={volume} linkOutcomes />
+          {resolved ? (
+            <>
+              <WormResolvedResult market={resolved} lang={lang} className="worm-event-contract-meta" />
+              <WormMarketVolume marketId={market.id} cardRef={ref} row={volume} lang={lang} />
+            </>
+          ) : (
+            <WormCardBook marketId={market.id} cardRef={ref} lang={lang} market={localized}
+              live={market.state === 'open'} returnState={returnState} volume={volume} linkOutcomes />
+          )}
         </div>
       </div>
     </li>

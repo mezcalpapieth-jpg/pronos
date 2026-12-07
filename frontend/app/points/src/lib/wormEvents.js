@@ -40,6 +40,35 @@ export function groupWormEventCards(markets, { parentEventIds } = {}) {
   });
 }
 
+export function groupResolvedWormEventCards(markets, archive = markets) {
+  const contractsByEvent = new Map();
+  for (const market of archive) {
+    if (market.source !== 'worm' || market.status !== 'resolved' || !validWormEventId(market.eventId)) continue;
+    if (!contractsByEvent.has(market.eventId)) contractsByEvent.set(market.eventId, []);
+    contractsByEvent.get(market.eventId).push(market);
+  }
+
+  const displayedEvents = new Set();
+  return markets.flatMap(market => {
+    const contracts = market.source === 'worm' && contractsByEvent.get(market.eventId);
+    const title = market.eventLabel || market.eventTitle;
+    if (!title || !contracts?.length || (contracts.length === 1 && !market.archiveEvent)) return [market];
+    if (displayedEvents.has(market.eventId)) return [];
+    displayedEvents.add(market.eventId);
+    return [{
+      id: `worm-resolved-event-${market.eventId}`,
+      wormEventId: market.eventId,
+      archiveEvent: true,
+      source: 'worm',
+      category: market.category,
+      categoryLabel: market.categoryLabel,
+      displayTitle: title,
+      contracts,
+      winners: contracts.filter(contract => contract.resolvedOutcome === 'yes'),
+    }];
+  });
+}
+
 export function wormEventSchedule(contracts) {
   const startDates = new Set(contracts.map(market => market.startAt).filter(value => Number.isFinite(Date.parse(value))));
   const startAt = startDates.size === 1 ? [...startDates][0] : null;

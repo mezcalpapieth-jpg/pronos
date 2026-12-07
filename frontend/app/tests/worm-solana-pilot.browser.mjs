@@ -113,6 +113,8 @@ async function run(browser, origin) {
   let submits = 0;
   let signatures = 0;
   let pilotReads = 0;
+  let catalogReads = 0;
+  let adminSignedIn = false;
 
   await context.exposeBinding('mockSolanaConnect', () => walletMode === 'wrong-wallet' ? wrongBuyer.publicKey.toBase58() : wallet);
   await context.exposeBinding('mockSolanaSign', (_, wire) => {
@@ -153,7 +155,10 @@ async function run(browser, origin) {
       const view = url.searchParams.get('view');
       if (request.method() === 'GET') {
         if (view === 'markets') {
-          return success({ open: 1, markets: [{ marketId, title: 'SOL drops to $50', tradingCutoff: '2027-01-01T04:59:00Z' }] });
+          catalogReads++;
+          if (!adminSignedIn) return error(401, 'not_authenticated');
+          return success({ open: 1, markets: [{ marketId, title: 'SOL drops to $50',
+            titleEs: 'SOL cae a $50', tradingCutoff: '2027-01-01T04:59:00Z' }] });
         }
         pilotReads++;
         if (view === 'config') {
@@ -215,7 +220,11 @@ async function run(browser, origin) {
     }
 
     if (url.pathname === '/api/points/auth/me') {
-      return route.fulfill({ json: { authenticated: false } });
+      return route.fulfill({ json: adminSignedIn
+        ? { authenticated: true, username: 'mezcal', suborgId: 'test-suborg' } : { authenticated: false } });
+    }
+    if (url.pathname === '/api/points/admin/markets') {
+      return route.fulfill({ json: { markets: [] } });
     }
     if (url.pathname === '/api/worm-preview') {
       const view = url.searchParams.get('view');
@@ -250,11 +259,13 @@ async function run(browser, origin) {
   });
 
   if (buildTarget === 'solana') {
-    const document = await page.goto(origin + basePath + '/');
-    assert.equal(document?.status(), 200, 'Could not load the tournament home');
-    const devnetLink = page.locator(`[data-worm-devnet-market="${marketId}"]`);
-    await see(devnetLink);
-    assert.equal(await devnetLink.getAttribute('href'), marketPath(marketId));
+    for (const path of ['/c/deportes', '/c/esports', '/']) {
+      const document = await page.goto(origin + basePath + path);
+      assert.equal(document?.status(), 200, `Could not load ${path}`);
+      await see(page.getByRole('button', { name: 'Crypto', exact: true }));
+      assert.equal(await page.locator('[data-worm-devnet-market]').count(), 0);
+    }
+    assert.equal(catalogReads, 0, 'Public pages requested the Devnet catalog');
     await page.getByRole('button', { name: 'Crypto', exact: true }).click();
     await page.waitForURL(origin + basePath + '/c/crypto');
     await page.locator(`[data-worm-event="${eventId}"] .worm-event-card-link`).first().click();
@@ -349,12 +360,27 @@ async function run(browser, origin) {
   ]);
   await see(panel.getByRole('heading', { name: 'Solana Devnet demo' }));
   assert.equal(await count(connect), 0);
+  if (buildTarget === 'solana') {
+    adminSignedIn = true;
+    await page.goto(origin + basePath + '/admin?tab=markets&provider=worm');
+    const catalogButton = page.getByRole('button', { name: 'Solana Devnet', exact: true });
+    await see(catalogButton);
+    assert.equal(catalogReads, 0, 'The Devnet catalog needs to load on demand');
+    await catalogButton.click();
+    await see(page.getByRole('heading', { name: 'Mercados de Solana Devnet' }));
+    const devnetLink = page.locator(`[data-worm-devnet-market="${marketId}"]`);
+    await see(devnetLink);
+    assert.equal(await devnetLink.getAttribute('href'), marketPath(marketId));
+    assert.match(await devnetLink.innerText(), /SOL cae a \$50/);
+    assert.equal(catalogReads, 1);
+  }
   assert.deepEqual(pageErrors, []);
   await context.close();
 }
 
 process.env.BUILD_TARGET = buildTarget;
 process.env.VITE_WORM_PREVIEW_ENABLED = 'true';
+process.env.VITE_POINTS_ADMIN_USERNAMES = 'mezcal';
 process.env.VITE_VERCEL_ENV = 'preview';
 const configFile = appDir + 'vite.config.js';
 const listen = { host: '127.0.0.1', port: 0 };
@@ -368,7 +394,7 @@ try {
   const port = server.httpServer.address().port;
   browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || undefined });
   await run(browser, 'http://127.0.0.1:' + port);
-  console.log('Passed localhost SOL pilot smoke: full event, gated wallets, tamper/cancel, buy recovery and finalized claim.');
+  console.log('Passed localhost SOL pilot smoke: full event, gated wallets, tamper/cancel, buy recovery, finalized claim and admin catalog visibility.');
 } finally {
   await browser?.close();
   if (outDir) await new Promise(resolve => server.httpServer.close(resolve));

@@ -1,6 +1,7 @@
 import { WORM_CARD_BOOK_BATCH_SIZE, WORM_MARKET_VOLUME_BATCH_SIZE } from '../../../shared/worm-card-books.js';
 import { validWormGeoFilter } from '../../../shared/worm-geography.js';
 import { WORM_HISTORY_RANGES } from '../../../shared/worm-history.js';
+import { verifiedWormSettlement } from '../../../shared/worm-settlement.js';
 import { validWormTopicCutoff, wormTopicFilter } from '../../../shared/worm-topic-filters.js';
 import { validWormEventId } from './wormRoutes.js';
 
@@ -138,10 +139,22 @@ export function createWormPreviewClient({ fetchImpl = globalThis.fetch, timeoutM
         ...(sport ? { sport } : {}), ...(league ? { league } : {}), ...(tag ? { tag } : {}), ...(group ? { group } : {}),
         ...(geo ? { geo } : {}),
         ...(resolutionAfter != null ? { resolutionAfter } : {}), ...(lang === 'es' ? { lang } : {}) }, signal);
-      const maximum = !resolved && (tag || group || (geo && !sport)) ? limit * 2 : limit;
+      const eventPage = resolved && result.pageUnit === 'event';
+      const maximum = eventPage ? Infinity : !resolved && (tag || group || (geo && !sport)) ? limit * 2 : limit;
       if (!validMarketPage(result, maximum) || (resolved && (result.source !== 'worm' || result.readOnly !== true
-        || !result.markets.every(market => market.state === 'resolved')))) {
+        || !result.markets.every(market => market.state === 'resolved')))
+        || (eventPage && new Set(result.markets.map(market => validWormEventId(market.eventId)
+          ? `event:${market.eventId}` : `market:${market.id}`)).size > limit)) {
         throw new Error('La lista de mercados está incompleta. Actualiza la consulta.');
+      }
+      if (eventPage && result.archiveWinners != null) {
+        const eventIds = new Set(result.markets.map(market => market.eventId).filter(validWormEventId));
+        const marketIds = new Set(result.markets.map(market => market.id));
+        if (!Array.isArray(result.archiveWinners) || !result.archiveWinners.every(market => validMarket(market)
+          && eventIds.has(market.eventId) && !marketIds.has(market.id) && verifiedWormSettlement(market)?.outcome === 'yes')
+          || new Set(result.archiveWinners.map(market => market.id)).size !== result.archiveWinners.length) {
+          throw new Error('La lista de mercados está incompleta. Actualiza la consulta.');
+        }
       }
       return result;
     },

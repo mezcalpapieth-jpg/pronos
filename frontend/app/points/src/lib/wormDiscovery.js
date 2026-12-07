@@ -1,5 +1,7 @@
 import { extractNewsLocations, normalizeGeoLocationToCountry } from '../../../src/lib/newsGeo.js';
+import { wormEsportsArtworkLeague } from '../../../../shared/worm-esports-artwork.js';
 import { wormRegionalSubject } from '../../../../shared/worm-geography.js';
+import { verifiedWormSettlement } from '../../../../shared/worm-settlement.js';
 import { isWormOscarsMarket } from './wormOscars.js';
 
 // Reuse Pronos category slugs and translation keys. Technology/science are not
@@ -78,18 +80,6 @@ function unknown(reason = 'location_not_provided') {
   return { status: 'unknown', reason, location: null };
 }
 
-function isWormEsports(market) {
-  return market.sport === 'esports' || [market.logo, market.eventLogo, market.event?.logo].some(value => {
-    try {
-      const url = new URL(value);
-      return url.origin === 'https://cdn.worm.wtf' && !url.username && !url.password
-        && /^\/events\/logos\/esports\/[a-z0-9-]+\.png$/i.test(url.pathname);
-    } catch {
-      return false;
-    }
-  });
-}
-
 function isAlbumFeatureMarket(eventTitle, artist, description) {
   const album = normalized(text(eventTitle).match(/^(.+?)\s*[·:]\s*features$/i)?.[1]);
   if (!album || !artist) return false;
@@ -111,8 +101,8 @@ function entertainmentTopic(market) {
 
 export function classifyWormMarket(market = {}, { lang = 'es' } = {}) {
   const providerCategory = text(market?.providerCategory ?? market?.category, 128).toLowerCase();
-  if (providerCategory === 'sports' && isWormEsports(market)) {
-    return { providerCategory, category: 'esports', categoryTags: ['esports', 'deportes'], topicTags: ['esports', 'deportes'],
+  if (providerCategory === 'sports' && (market.sport === 'esports' || wormEsportsArtworkLeague(market))) {
+    return { providerCategory, category: 'esports', categoryTags: ['esports'], topicTags: ['esports'],
       categoryLabel: 'Esports', providerCategoryLabel: lang === 'en' ? 'Sports' : 'Deportes', categoryTranslationKey: 'points.cat.esports' };
   }
   const mapped = CATEGORY_BY_PROVIDER.get(providerCategory) ?? OTHER;
@@ -306,14 +296,6 @@ export function localizeWormMarket(market, lang) {
   };
 }
 
-function verifiedWormResult(market) {
-  if (market.state !== 'resolved' || !market.provider || !Array.isArray(market.venues)) return null;
-  const matches = market.venues.filter(venue => venue?.venue === market.provider);
-  if (matches.length !== 1) return null;
-  const { state, outcome } = matches[0].settlement ?? {};
-  return state === 'settled' && ['yes', 'no', 'half', 'void'].includes(outcome) ? outcome : null;
-}
-
 export function toWormPronosCard(market = {}, { lang = 'es' } = {}) {
   if (!object(market)) return null;
   const id = text(market.id ?? market.condition_id, 128);
@@ -354,7 +336,7 @@ export function toWormPronosCard(market = {}, { lang = 'es' } = {}) {
     startAt: text(market.startAt, 64) || null, startAtSource: text(market.startAtSource, 64) || null,
     endTime: endAt, endAt,
     status: market.state === 'open' ? 'active' : market.state === 'resolved' ? 'resolved' : null,
-    resolvedOutcome: verifiedWormResult(market),
+    resolvedOutcome: verifiedWormSettlement(market)?.outcome ?? null,
     outcomes, outcomeOptions: localized.outcomes,
     yesOutcome: outcomes[localized.outcomes.findIndex(outcome => outcome.is_yes)] ?? null,
     geoLocations: location ? [location] : [], geoStatus: geography.status, geoReason: geography.reason,

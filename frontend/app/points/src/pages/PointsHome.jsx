@@ -41,7 +41,6 @@ import { enrichNewsItemsWithGeo } from '@app/lib/newsGeo.js';
 import NewsMapView from '@app/components/NewsMapView.jsx';
 import PointsMarketCard from '../components/PointsMarketCard.jsx';
 import WormCatalogPager from '../components/WormCatalogPager.jsx';
-import WormDevnetMarkets from '../components/WormDevnetMarkets.jsx';
 import WormEventCard from '../components/WormEventCard.jsx';
 import WormWeatherCityCard from '../components/WormWeatherCityCard.jsx';
 import { groupWormEventCards } from '../lib/wormEvents.js';
@@ -487,12 +486,6 @@ export default function PointsHome({ onOpenLogin }) {
         loading
           ? <ActivityCarouselSkeleton isMobile={isMobile} />
           : <PointsActivityCarousel markets={carouselMarkets} count={7} />
-      )}
-
-      {wormDiscovery && !searchQuery && trendingView === 'markets' && (
-        <div style={{ padding: isMobile ? '0 16px' : '0 48px', maxWidth: 1280, margin: '0 auto' }}>
-          <WormDevnetMarkets lang={lang} />
-        </div>
       )}
 
       {!onchain && cycleCountdown && (

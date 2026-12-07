@@ -268,7 +268,10 @@ export function createWormPreviewHandler({
     const data = await event({ fetchImpl, eventId });
     return filterEvent(data, await getFrozenCatalog());
   }
-  const cacheKeyFor = query => `${freezeEnabled ? `frozen:${catalogSnapshot.version}:` : ''}${publicReadKey(query)}`;
+  const cacheKeyFor = query => {
+    const format = ['resolved_markets', 'event', 'market'].includes(query.view) ? ':archive-v1' : '';
+    return `${freezeEnabled ? `frozen:${catalogSnapshot.version}${format}:` : ''}${publicReadKey(query)}`;
+  };
   async function loadSharedEvent(eventId, fetchImpl) {
     const load = () => loadEvent(eventId, fetchImpl);
     const query = { view: 'event', eventId };
@@ -322,14 +325,23 @@ export function createWormPreviewHandler({
       case 'sports_catalog':
         return catalog ? { source: 'worm', readOnly: true, sports: catalogSnapshot.sports ?? [] }
           : sportsCatalog({ fetchImpl: pagesFetch });
-      case 'soccer_card':
-        return filterEvent(await soccerCard({ eventId, fetchImpl: pagesFetch, now }), catalog);
+      case 'soccer_card': {
+        const frozenCard = catalog?.soccerCard(eventId);
+        const liveCard = await soccerCard({ eventId, fetchImpl: pagesFetch, now }).catch(error => {
+          if (!frozenCard) throw error;
+          return null;
+        });
+        const eligible = liveCard && filterEvent(liveCard, catalog);
+        return eligible?.outcomes?.length ? eligible : frozenCard ?? eligible;
+      }
       case 'sports_events':
         return sportsEvents({ fetchImpl: pagesFetch, now, limit, cursor, sport, league, sort, resolutionAfter });
       case 'sports_event':
         return filterEvent(await sportsEvent({ fetchImpl: pagesFetch, eventId }), catalog);
-      case 'market':
-        return market({ marketId, fetchImpl: pagesFetch });
+      case 'market': {
+        const detail = await market({ marketId, fetchImpl: pagesFetch });
+        return catalog ? catalog.withCapturedSettlement(detail) : detail;
+      }
       case 'history':
         return history({ marketId, range, fetchImpl: pagesFetch, now });
       case 'book':

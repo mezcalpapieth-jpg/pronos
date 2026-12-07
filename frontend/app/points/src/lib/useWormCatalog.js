@@ -54,7 +54,9 @@ export function useWormCatalog({ category, q, limit = 24, sort, sport, league, t
       setPage(previous => {
         const byId = new Map(previous.markets.map(market => [market.id, market]));
         for (const market of data.markets) byId.set(market.id, market);
-        return { ...data, markets: [...byId.values()], queryKey, nextCursor, pending: false, error: '' };
+        const archiveWinners = [...(previous.archiveWinners ?? []), ...(data.archiveWinners ?? [])];
+        return { ...data, markets: [...byId.values()], ...(archiveWinners.length ? { archiveWinners } : {}),
+          queryKey, nextCursor, pending: false, error: '' };
       });
     } catch (error) {
       if (request.current === controller) setPage(previous => ({ ...previous, pending: false, error: error.message }));

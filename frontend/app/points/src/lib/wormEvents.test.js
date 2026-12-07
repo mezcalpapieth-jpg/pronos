@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { toWormPronosCard } from './wormDiscovery.js';
-import { groupWormEventCards, wormEventSchedule } from './wormEvents.js';
+import { groupResolvedWormEventCards, groupWormEventCards, wormEventSchedule } from './wormEvents.js';
 import { isWormOscarsMarket, wormOscarsCatalogYear, wormOscarsYear } from './wormOscars.js';
 
 const EVENT = '79xjtUL7Z9b5kq6KNhjJykFsrRvbhqZZdFc4DZEjY2XL';
@@ -56,6 +56,24 @@ test('a featured event keeps its parent link with a single identically titled ch
   assert.equal(event.wormEventId, EVENT);
   assert.equal(event.linkToEvent, true);
   assert.deepEqual(event.contracts, [singleton]);
+});
+
+test('the archive groups verified Yes children by Worm parent and preserves standalone and native cards', () => {
+  const internal = { id: 'native', source: 'points', eventId: EVENT, status: 'resolved' };
+  const settled = (id, fields = {}) => ({ ...card(id, { state: 'resolved' }), ...fields });
+  const loss = settled('loss', { resolvedOutcome: 'no', archiveEvent: true });
+  const winner = settled('winner', { resolvedOutcome: 'yes', contractTitle: 'Equipo A' });
+  const secondWinner = settled('second-winner', { resolvedOutcome: 'yes', contractTitle: 'Equipo B' });
+  const unverified = settled('unverified', { lastTradePrice: 1 });
+  const standalone = settled('single', { eventId: OTHER_EVENT });
+  const matching = [loss, internal, standalone, unverified, winner];
+  const [event, ...rest] = groupResolvedWormEventCards(matching, [...matching, secondWinner]);
+  assert.equal(event.archiveEvent, true);
+  assert.equal(event.wormEventId, EVENT);
+  assert.equal(event.displayTitle, 'Al Hilal contra Al Diraiyah');
+  assert.deepEqual(event.winners, [winner, secondWinner]);
+  assert.deepEqual(rest, [internal, standalone]);
+  assert.deepEqual(groupResolvedWormEventCards([loss], [loss, secondWinner])[0].winners, [secondWinner]);
 });
 
 test('Oscar cards combine different provider events by ceremony and preserve their child contracts', () => {
