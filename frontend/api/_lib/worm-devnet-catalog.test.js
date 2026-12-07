@@ -54,3 +54,19 @@ test('catalog records must be live, binary and on the catalog cycle', () => {
   const replay = { ...catalog, markets: { [childId]: { ...record, mode: 'replay' } } };
   assert.throws(() => catalogRecord(childId, replay), { message: 'invalid_catalog_record' });
 });
+
+test('open catalog listing needs the pinned digest and hides closed markets', async () => {
+  const { openCatalogMarkets } = await import('../worm-solana-demo.js');
+  const { catalogDigest, devnetCatalog } = await import('./worm-devnet-catalog.js');
+  const catalog = devnetCatalog();
+  const env = digest => ({ WORM_SOLANA_DEMO_DEPLOYMENT: JSON.stringify({ catalog: { cycleId: catalog.cycleId, digest } }) });
+  assert.throws(() => openCatalogMarkets(env('0'.repeat(64)), { catalog }), /demo_configuration_unavailable/);
+  const records = Object.values(catalog.markets);
+  const cutoffs = records.map(record => Date.parse(record.tradingCutoff)).sort((a, b) => a - b);
+  const now = cutoffs[Math.floor(cutoffs.length / 2)];
+  const listed = openCatalogMarkets(env(catalogDigest(catalog)), { catalog, now, limit: 500 });
+  assert.equal(listed.open, records.filter(record => Date.parse(record.tradingCutoff) > now + 60_000).length);
+  assert.ok(listed.markets.every(row => Date.parse(row.tradingCutoff) > now && catalog.markets[row.marketId]));
+  assert.ok(listed.markets.every((row, i, rows) => i === 0 || rows[i - 1].tradingCutoff <= row.tradingCutoff));
+  assert.ok(listed.markets.every(row => !/^(.+?): \1: /.test(row.title)));
+});
