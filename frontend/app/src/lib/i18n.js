@@ -611,6 +611,8 @@ const STRINGS = {
   'points.home.partners.mxnb.desc':        { es: 'Moneda digital vinculada al valor del peso mexicano.', en: 'A digital currency tied to the value of the Mexican peso.' },
   'points.home.partners.chainlink.role':   { es: 'Precios y datos', en: 'Prices and data' },
   'points.home.partners.chainlink.desc':   { es: 'Proporciona datos verificados para resolver mercados.', en: 'Provides verified data for market resolution.' },
+  'points.home.partners.dynerox.role':     { es: 'Infraestructura de pagos', en: 'Payments infrastructure' },
+  'points.home.partners.dynerox.desc':     { es: 'Infraestructura para convertir pesos mexicanos a stablecoins.', en: 'Infrastructure for converting Mexican pesos to stablecoins.' },
 
   'points.share.action': { es: 'Compartir', en: 'Share' },
   'points.share.market': { es: 'Compartir mercado', en: 'Share market' },
