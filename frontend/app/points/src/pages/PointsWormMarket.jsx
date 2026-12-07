@@ -374,7 +374,7 @@ function WormMarketDetail({ id, lang, onOpenLogin }) {
           {card.status === 'resolved' && (
             <WormResolvedResult market={card} lang={lang} className="external-original-title" showStatus />
           )}
-          <div className="worm-event-volume"><WormMarketVolume marketId={id} lang={lang} /></div>
+          <WormMarketVolume marketId={id} lang={lang} detail />
           {parent && !backToEvent && <Link className="external-market-back worm-detail-parent" to={parent}>
             {en ? 'View all event markets' : 'Ver mercados del evento'} →
           </Link>}

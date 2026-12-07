@@ -7,6 +7,10 @@ export function wormLastTradeReference(market, side) {
   return { price: side === 'yes' ? price : 1 - price, implied: side === 'no' };
 }
 
+export function hasWormMarketVolume(amount) {
+  return Number.isFinite(amount) && amount > 0;
+}
+
 export function wormEventVolume(markets, rows) {
   const ids = new Set(markets.map(market => market.id));
   let total = 0;
@@ -14,7 +18,7 @@ export function wormEventVolume(markets, rows) {
   let stale = false;
   for (const id of ids) {
     const row = rows?.get(id);
-    if (row?.totalVolume == null) continue;
+    if (!hasWormMarketVolume(row?.totalVolume)) continue;
     total += row.totalVolume;
     known += 1;
     stale ||= row.stale === true;
