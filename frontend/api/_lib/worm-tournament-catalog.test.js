@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createWormTournamentCatalog } from './worm-tournament-catalog.js';
+import { createWormTranslator } from './worm-translation.js';
 import tournamentSnapshot from './worm-tournament-catalog.data.json' with { type: 'json' };
+import reviewedCopy from './worm-tournament-spanish.json' with { type: 'json' };
 
 const NOW = Date.UTC(2026, 11, 7, 12);
 const FUTURE = new Date(NOW + 86_400_000).toISOString();
@@ -70,6 +72,32 @@ test('frozen NFL includes the retained Tyreek Hill futures contract by exact chi
     now: () => NOW });
   assert.deepEqual(list({ view: 'sports_events', sport: 'football', league: 'nfl' }).markets,
     [{ ...futures, sport: 'football', league: 'nfl' }]);
+});
+
+test('the frozen tournament lists the reviewed NBA and NFL games with complete Spanish winner rules', async () => {
+  const freeze = createWormTournamentCatalog({ snapshot: tournamentSnapshot, now: () => NOW });
+  const localize = createWormTranslator({ reviewedCopy, env: {} });
+  const fixtures = [
+    ['basketball', 'nba', [
+      'Atlanta Hawks contra Boston Celtics',
+      'San Antonio Spurs contra Memphis Grizzlies',
+      'Denver Nuggets contra Golden State Warriors',
+    ]],
+    ['football', 'nfl', ['Vikings contra Patriots', 'Buccaneers contra Ravens', 'Chiefs contra Bengals']],
+  ];
+  for (const [sport, league, expectedTitles] of fixtures) {
+    const { markets } = freeze.list({ view: 'sports_events', sport, league });
+    const localized = await localize(markets, { detail: true });
+    for (const title of expectedTitles) {
+      const matching = localized.filter(row => row.translations?.es?.eventTitle === title);
+      assert.equal(matching.length, 1, title);
+      const [row] = matching;
+      assert.match(row.translations.es.rules, /tiempos? extra|prórroga/i);
+      assert.equal(row.outcomes.length, 2);
+      const event = freeze.filterEvent({ eventId: row.eventId, markets: [row, { ...row, id: UNKNOWN }] });
+      assert.deepEqual(event.markets, [row]);
+    }
+  }
 });
 
 test('frozen catalog cursors bind version and filters, and paginate after sorting and grouping', () => {
