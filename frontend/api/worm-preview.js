@@ -21,6 +21,10 @@ import { getWormTournamentFeature } from '../shared/worm-solana-demo.js';
 import { isCatalogMarket } from './_lib/worm-devnet-catalog.js';
 import { orderWormMarketsByContest, wormContractIsOpen } from './_lib/worm-contest.js';
 import { createWormEventVolumes, createWormMarketVolumes, WORM_EVENT_VOLUME_BATCH_SIZE } from './_lib/worm-event-volumes.js';
+import { createWormTournamentCatalog } from './_lib/worm-tournament-catalog.js';
+import tournamentSnapshot from './_lib/worm-tournament-catalog.data.json' with { type: 'json' };
+import tournamentSpanish from './_lib/worm-tournament-spanish.json' with { type: 'json' };
+import tournamentSpanishReference from './_lib/worm-tournament-spanish-reference.json' with { type: 'json' };
 
 const POLICY = Object.freeze({
   mode: 'read_only', tradingEnabled: false, fundingEnabled: false, leverage: 1,
@@ -53,6 +57,7 @@ const KEYS = {
 const MARKET_ID = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const AMOUNTS = TICKETS_MXN.map(String);
 const MARKET_LIST_VIEWS = ['markets', 'resolved_markets', 'featured', 'event', 'ranked_event', 'weather_events', 'weather_event', 'sports_events', 'sports_event'];
+const FROZEN_LIST_VIEWS = ['markets', 'resolved_markets', 'weather_events', 'sports_events'];
 const CATALOG_CACHE_SECONDS = Object.fromEntries([
   ...[...MARKET_LIST_VIEWS, 'market'].map(view => [view, 30]),
   ['ranked_event', 180],
@@ -224,7 +229,21 @@ export function createWormPreviewHandler({
   stream,
   sharedStore,
   featuredPins,
+  catalogSnapshot = tournamentSnapshot,
 } = {}) {
+  const freezeEnabled = env.VERCEL_ENV === 'preview' && env.VERCEL_GIT_COMMIT_REF === 'worm-tournament'
+    && env.WORM_TOURNAMENT_CATALOG_FROZEN === 'true';
+  const localize = freezeEnabled ? createWormTranslator({
+    env: {}, now, reviewedCopy: tournamentSpanish, referenceCopy: tournamentSpanishReference,
+  }) : localizeMarkets;
+  let frozenCatalog;
+  function getFrozenCatalog() {
+    if (!freezeEnabled) return null;
+    frozenCatalog ??= localize(catalogSnapshot.markets).then(markets => createWormTournamentCatalog({
+      snapshot: { ...catalogSnapshot, markets }, now,
+    }));
+    return frozenCatalog;
+  }
   let store = sharedStore;
   let requiresStore = env.VERCEL === '1';
   if (store === undefined && env.WORM_PREVIEW_ENABLED === 'true') {
@@ -239,21 +258,37 @@ export function createWormPreviewHandler({
   const cardsFetch = budgetFetch ? budgetFetch('cards') : fetchImpl;
   const readShared = store && createWormSharedReads({ store, now });
   const cardBooks = createWormCardBooks({ book, fetchImpl: cardsFetch, now, readShared });
-  const loadEvent = (eventId, fetchImpl = pagesFetch) => event({ fetchImpl, eventId });
+  function filterEvent(data, catalog) {
+    if (!catalog) return data;
+    const eligible = catalog.filterEvent(data);
+    if (!eligible) throw checkoutError('market_not_found');
+    return eligible;
+  }
+  async function loadEvent(eventId, fetchImpl = pagesFetch) {
+    const data = await event({ fetchImpl, eventId });
+    return filterEvent(data, await getFrozenCatalog());
+  }
+  const cacheKeyFor = query => `${freezeEnabled ? `frozen:${catalogSnapshot.version}:` : ''}${publicReadKey(query)}`;
   async function loadSharedEvent(eventId, fetchImpl) {
     const load = () => loadEvent(eventId, fetchImpl);
     const query = { view: 'event', eventId };
-    return readShared ? (await readShared(publicReadKey(query), load, sharedReadPolicy(query))).data : load();
+    return readShared ? (await readShared(cacheKeyFor(query), load, sharedReadPolicy(query))).data : load();
   }
   const eventVolumes = createWormEventVolumes({
     event: loadSharedEvent, fetchImpl: cardsFetch, now, readShared,
   });
   const marketVolumes = createWormMarketVolumes({ fetchImpl: cardsFetch, now, readShared });
   const loadSnapshot = snapshot ?? createWormSnapshotService({ market, book, fetchImpl: pagesFetch, now });
-  const loadStream = stream ?? createWormStreamService({ snapshot: loadSnapshot, now });
+  const loadStream = stream ?? createWormStreamService({ snapshot: async args => {
+    const catalog = await getFrozenCatalog();
+    if (catalog && !catalog.hasMarket(args.marketId)) throw checkoutError('market_not_found');
+    return loadSnapshot(args);
+  }, now });
 
-  async function readView({ view, marketId, marketIds, eventId, outcome, side, direction, mxnAmount, usdcAmount,
-    cursor, limit, category, q, sort, sport, league, tag, group, geo, resolutionAfter, range, depth, live, only, offset }, req, res) {
+  async function readView(query, req, res, catalog) {
+    const { view, marketId, marketIds, eventId, outcome, side, direction, mxnAmount, usdcAmount,
+      cursor, limit, category, q, sort, sport, league, tag, group, geo, resolutionAfter, range, depth, live, only, offset } = query;
+    if (catalog && FROZEN_LIST_VIEWS.includes(view)) return catalog.list(query);
     switch (view) {
       case 'markets':
         return markets({ fetchImpl: pagesFetch, now, limit, cursor, category, q, sort, sport, league,
@@ -261,8 +296,12 @@ export function createWormPreviewHandler({
           ...(resolutionAfter != null ? { resolutionAfter } : {}) });
       case 'resolved_markets':
         return resolvedMarkets({ fetchImpl: pagesFetch, now, limit, cursor, category, q, sort, sport, league, geo });
-      case 'featured':
-        return getWormFeaturedFeed({ env, featuredPins, market, event, fetchImpl: pagesFetch, readShared, now });
+      case 'featured': {
+        const data = await getWormFeaturedFeed({ env, featuredPins, market,
+          event: catalog ? args => loadEvent(args.eventId, args.fetchImpl) : event,
+          fetchImpl: pagesFetch, readShared, now, catalog });
+        return catalog ? catalog.filterFeatured(data) : data;
+      }
       case 'event':
         return loadEvent(eventId);
       case 'ranked_event': {
@@ -279,15 +318,16 @@ export function createWormPreviewHandler({
       case 'weather_events':
         return weatherEvents({ fetchImpl: pagesFetch, now, limit, cursor, resolutionAfter });
       case 'weather_event':
-        return weatherEvent({ fetchImpl: pagesFetch, eventId });
+        return filterEvent(await weatherEvent({ fetchImpl: pagesFetch, eventId }), catalog);
       case 'sports_catalog':
-        return sportsCatalog({ fetchImpl: pagesFetch });
+        return catalog ? { source: 'worm', readOnly: true, sports: catalogSnapshot.sports ?? [] }
+          : sportsCatalog({ fetchImpl: pagesFetch });
       case 'soccer_card':
-        return soccerCard({ eventId, fetchImpl: pagesFetch, now });
+        return filterEvent(await soccerCard({ eventId, fetchImpl: pagesFetch, now }), catalog);
       case 'sports_events':
         return sportsEvents({ fetchImpl: pagesFetch, now, limit, cursor, sport, league, sort, resolutionAfter });
       case 'sports_event':
-        return sportsEvent({ fetchImpl: pagesFetch, eventId });
+        return filterEvent(await sportsEvent({ fetchImpl: pagesFetch, eventId }), catalog);
       case 'market':
         return market({ marketId, fetchImpl: pagesFetch });
       case 'history':
@@ -301,8 +341,10 @@ export function createWormPreviewHandler({
           throw checkoutError('invalid_query');
         }
         return loadSnapshot({ marketId });
-      case 'stream':
-        return loadStream({ only });
+      case 'stream': {
+        const data = await loadStream({ only });
+        return catalog ? catalog.filterStream(data) : data;
+      }
       case 'trade': {
         const conversion = tradeFx(await fx(), side, BigInt(mxnAmount), now());
         const estimate = await trade({ marketId, outcome, side, usdcAmount: conversion.usdcAmount, fetchImpl: pagesFetch });
@@ -327,18 +369,24 @@ export function createWormPreviewHandler({
     try {
       const query = readQuery(req);
       const { view, lang, range } = query;
+      const catalog = await getFrozenCatalog();
+      if (catalog && ((query.marketId && !catalog.hasMarket(query.marketId))
+        || query.marketIds?.some(id => !catalog.hasMarket(id))
+        || (query.eventId && !catalog.hasEvent(query.eventId)))) {
+        return res.status(404).json({ ok: false, error: 'market_not_found' });
+      }
       if (requiresStore && !store && view !== 'funding') throw wormSharedStoreUnavailable();
       const demo = getWormTournamentFeature(env);
       const policy = sharedReadPolicy(query);
-      const cacheKey = publicReadKey(query);
+      const cacheKey = cacheKeyFor(query);
       const scopedKey = demo && view === 'featured' ? `${cacheKey}:tournament-feature:${demo.eventId}` : cacheKey;
       const result = readShared && policy
-        ? await readShared(scopedKey, () => readView(query, req, res), policy)
-        : { data: await readView(query, req, res) };
+        ? await readShared(scopedKey, () => readView(query, req, res, catalog), policy)
+        : { data: await readView(query, req, res, catalog) };
       let { data } = result;
-      if (lang === 'es' && view === 'market') [data] = await localizeMarkets([data], { detail: true });
+      if (lang === 'es' && view === 'market') [data] = await localize([data], { detail: true });
       if (lang === 'es' && MARKET_LIST_VIEWS.includes(view) && Array.isArray(data.markets)) {
-        const localizedMarkets = await localizeMarkets(data.markets);
+        const localizedMarkets = await localize(data.markets);
         const localizedTitle = view === 'event' || view === 'ranked_event'
           ? localizedMarkets.find(market => market.translations?.es?.eventTitle)?.translations.es.eventTitle
           : null;

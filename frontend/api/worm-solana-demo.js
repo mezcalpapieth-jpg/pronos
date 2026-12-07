@@ -3,6 +3,8 @@ import { isWormSolanaDemoEnabled } from '../shared/worm-solana-demo.js';
 import { demoError, WormSolanaDemoError, loadWormSolanaDemoConfig, publicWormSolanaDemoConfig,
   readWormSolanaDeployment } from './_lib/worm-solana-demo-config.js';
 import { catalogDigest, devnetCatalog } from './_lib/worm-devnet-catalog.js';
+import { createWormTranslator } from './_lib/worm-translation.js';
+import tournamentSpanish from './_lib/worm-tournament-spanish.json' with { type: 'json' };
 import { createWormSolanaDemoStore } from './_lib/worm-solana-demo-store.js';
 import { OPERATION_ID, createWormSolanaDemoRuntime } from './_lib/worm-solana-demo-runtime.js';
 
@@ -70,6 +72,7 @@ function postInput(req) {
 
 export function createWormSolanaDemoHandler({ env = process.env, loadConfig = loadWormSolanaDemoConfig,
   readDeployment = readWormSolanaDeployment, openStore = createWormSolanaDemoStore, now = Date.now } = {}) {
+  const localize = createWormTranslator({ env: {}, now, reviewedCopy: tournamentSpanish });
   return async function handler(req, res) {
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -85,7 +88,12 @@ export function createWormSolanaDemoHandler({ env = process.env, loadConfig = lo
       const input = req.method === 'GET' ? getInput(req) : postInput(req);
       if (input.view === 'markets') {
         if (input.marketId) throw demoError('invalid_request');
-        return res.status(200).json({ ok: true, data: openCatalogMarkets(env, { now: now() }) });
+        const catalog = openCatalogMarkets(env, { now: now() });
+        const localizedMarkets = await localize(catalog.markets);
+        const markets = localizedMarkets.map(({ translations, ...market }) => ({
+          ...market, ...(translations?.es?.title ? { titleEs: translations.es.title } : {}),
+        }));
+        return res.status(200).json({ ok: true, data: { ...catalog, markets } });
       }
       if ((input.view === 'status' || input.action === 'submit')
         && (typeof input.operationId !== 'string' || !OPERATION_ID.test(input.operationId))) throw demoError('invalid_request');

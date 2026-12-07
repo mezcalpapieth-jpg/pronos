@@ -229,7 +229,7 @@ async function requestTranslations(items, { env, fetchImpl }) {
   return Array.isArray(translations) && translations.length === items.length ? translations : null;
 }
 
-export function createWormTranslator({ env = process.env, fetchImpl = globalThis.fetch, now = Date.now } = {}) {
+export function createWormTranslator({ env = process.env, fetchImpl = globalThis.fetch, now = Date.now, reviewedCopy, referenceCopy } = {}) {
   const cache = new Map();
   const active = new Map();
   let requests = 0;
@@ -281,11 +281,16 @@ export function createWormTranslator({ env = process.env, fetchImpl = globalThis
     await attempt;
   }
 
+  function catalogTranslation(dictionary, text) {
+    const copy = text && dictionary && Object.hasOwn(dictionary, text) ? dictionary[text] : null;
+    return copy !== text && verifiedCopy(text, copy) ? copy : null;
+  }
+
   return async function localizeMarkets(markets, { detail = false } = {}) {
     const candidates = new Set();
     function lookup(text, field, category) {
       const known = field === 'rules' && category === 'weather' ? weatherRuleGlossary(text) : glossary(text, field, category);
-      if (typeof text === 'string' && text.trim() && !known && !NUMBER.test(text)) candidates.add(text);
+      if (typeof text === 'string' && text.trim() && !known && !catalogTranslation(reviewedCopy, text) && !NUMBER.test(text)) candidates.add(text);
     }
     for (const market of markets) {
       lookup(market.title, 'title', market.category);
@@ -303,10 +308,23 @@ export function createWormTranslator({ env = process.env, fetchImpl = globalThis
 
     return markets.map(market => {
       let machine = false;
-      function translated(text, field) {
+      let manual = false;
+      let referenceUsed = false;
+      function translated(text, field, metadata) {
+        const copy = catalogTranslation(reviewedCopy, text);
+        if (copy) {
+          manual = true;
+          return copy;
+        }
         const known = field === 'rules' && market.category === 'weather'
           ? weatherRuleGlossary(text) : glossary(text, field, market.category);
         if (known && known !== text) return known;
+        const reference = catalogTranslation(referenceCopy, text);
+        if (reference) {
+          referenceUsed = true;
+          if (metadata) metadata.reference = true;
+          return reference;
+        }
         const cached = cache.get(text);
         if (cached?.expiresAt > now() && cached.value !== text) {
           machine = true;
@@ -316,19 +334,22 @@ export function createWormTranslator({ env = process.env, fetchImpl = globalThis
       }
       function localizedRules(source) {
         const paragraphs = ruleParagraphs(source);
-        const localized = paragraphs.map(rule => translated(rule, 'rules'));
-        if (localized.length && localized.every(Boolean)) return { rules: localized.join('\n\n') };
+        const metadata = {};
+        const localized = paragraphs.map(rule => translated(rule, 'rules', metadata));
+        const reference = metadata.reference ? { rulesReference: true } : {};
+        if (localized.length && localized.every(Boolean)) {
+          return { rules: localized.join('\n\n'), ...reference };
+        }
         const excerpt = paragraphs.map((paragraph, index) => (
           localized[index] ?? (market.category === 'sports' ? sportRuleExcerpt(paragraph) : '')
         )).filter(Boolean).join('\n\n');
-        return excerpt ? { rulesExcerpt: excerpt } : null;
+        return excerpt ? { rulesExcerpt: excerpt, ...reference } : null;
       }
       const title = translated(market.title, 'title');
       const eventTitle = translated(market.eventTitle, 'eventTitle');
       const labels = (market.outcomes ?? []).map(outcome => translated(outcome.text, 'outcome'));
       const description = detail ? translated(market.description, 'description') : null;
       const rules = detail ? localizedRules(market.rules) : null;
-      const source = machine ? 'machine' : 'glossary';
       const originalRules = detail ? ruleCopy(market.rules) : null;
       const venues = detail && market.venues?.map(venue => {
         if (ruleCopy(venue.rules) === originalRules) return venue;
@@ -349,7 +370,7 @@ export function createWormTranslator({ env = process.env, fetchImpl = globalThis
           })) } : {}),
           ...(description ? { description } : {}),
           ...rules,
-          source,
+          source: machine ? 'machine' : referenceUsed ? 'reference' : manual ? 'manual' : 'glossary',
         } },
       };
     });

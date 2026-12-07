@@ -19,6 +19,49 @@ async function request(handler, query, method = 'GET') {
   return res;
 }
 
+test('the frozen tournament serves its Spanish catalog and rejects unlisted children before fetching Worm', async () => {
+  const eventId = WORM_SOLANA_DEMO.eventId;
+  const allowedId = WORM_SOLANA_DEMO.marketId;
+  const allowed = { id: allowedId, eventId, category: 'politics', title: 'Mexico Legislative Election Winner', state: 'open',
+    outcomes: [{ is_yes: true, text: 'Yes' }, { is_yes: false, text: 'No' }] };
+  const foreign = { ...allowed, id: ID };
+  const liveCalls = [];
+  const handler = createWormPreviewHandler({
+    env: { ...ENABLED, VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'worm-tournament', WORM_TOURNAMENT_CATALOG_FROZEN: 'true' },
+    sharedStore: null,
+    catalogSnapshot: { version: 'test-v1', markets: [allowed] },
+    markets: () => assert.fail('Frozen lists must not discover upstream markets'),
+    event: async () => ({ eventId, markets: [foreign, allowed] }),
+    market: async ({ marketId }) => { liveCalls.push(marketId); return { ...allowed, lastTradePrice: '0.44' }; },
+    now: () => NOW,
+  });
+  const list = await request(handler, 'view=markets&lang=es&q=elecciones%20legislativas');
+  assert.equal(list.code, 200);
+  assert.deepEqual(list.body.data.markets.map(row => row.id), [allowedId]);
+  assert.equal(list.body.data.markets[0].translations.es.title, '¿Qué partido ganará las elecciones legislativas de México?');
+  const parent = await request(handler, `view=event&eventId=${eventId}`);
+  assert.deepEqual(parent.body.data.markets.map(row => row.id), [allowedId]);
+  for (const query of [`view=market&marketId=${ID}`, `view=book&marketId=${ID}&outcome=yes`,
+    `view=market_volumes&marketIds=${allowedId},${ID}`, `view=event&eventId=${ID}`]) {
+    assert.equal((await request(handler, query)).code, 404);
+  }
+  assert.deepEqual(liveCalls, []);
+  const detail = await request(handler, `view=market&marketId=${allowedId}&lang=es`);
+  assert.equal(detail.body.data.lastTradePrice, '0.44');
+  assert.deepEqual(liveCalls, [allowedId]);
+});
+
+test('the freeze flag leaves live discovery active outside the tournament Preview', async () => {
+  for (const [environment, branch] of [['preview', 'worm'], ['production', 'worm-tournament']]) {
+    const handler = createWormPreviewHandler({
+      env: { ...ENABLED, VERCEL_ENV: environment, VERCEL_GIT_COMMIT_REF: branch, WORM_TOURNAMENT_CATALOG_FROZEN: 'true' },
+      sharedStore: null,
+      markets: async () => ({ markets: [{ id: ID }] }),
+    });
+    assert.deepEqual((await request(handler, 'view=markets')).body.data.markets, [{ id: ID }]);
+  }
+});
+
 test('resolved Worm feed uses a dedicated read-only view with cursor and closed-state filters', async () => {
   const data = { source: 'worm', readOnly: true, markets: [], nextCursor: 'next', hasMore: true, pageSize: 64 };
   const calls = [];

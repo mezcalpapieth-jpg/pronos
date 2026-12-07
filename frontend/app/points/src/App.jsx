@@ -83,6 +83,7 @@ const Ris26Page = lazy(() => import('./pages/Ris26Page.jsx'));
 const VideoDemoGate = lazy(() => import('./demo/VideoDemoGate.jsx'));
 const PointsDemoGate = lazy(() => import('./demo/PointsDemoGate.jsx'));
 const DemoControlPanel = lazy(() => import('./demo/DemoControlPanel.jsx'));
+const IS_SOLANA_BUILD = import.meta.env.BASE_URL === '/solana/';
 
 const IS_VIDEO_GATE = typeof window !== 'undefined'
   && /\/points\/video\/?$/.test(window.location.pathname);
@@ -98,7 +99,9 @@ const IS_RIS26_ROUTE = typeof window !== 'undefined'
   && /^\/(?:points\/)?ris26(?:\/|$)/.test(window.location.pathname);
 
 export function isWormStreamPath(pathname) {
-  return Boolean(PointsWormStream && /^\/points\/stream\/?$/.test(pathname));
+  const prefix = IS_SOLANA_BUILD ? '/solana' : '/points';
+  const streamPath = `${prefix}/stream`;
+  return Boolean(PointsWormStream && (pathname === streamPath || pathname === `${streamPath}/`));
 }
 
 // Admin usernames live in env var VITE_POINTS_ADMIN_USERNAMES so the client
@@ -250,9 +253,10 @@ export default function App() {
   // Keep the event route completely outside the normal Points chrome and
   // account flow. It is a public summit surface, not a trading session.
   const pathname = typeof window !== 'undefined' ? window.location.pathname : '';
-  const basename = pathname === '/points' || pathname.startsWith('/points/')
+  const pointsBasename = pathname === '/points' || pathname.startsWith('/points/')
     ? '/points'
     : '/';
+  const basename = IS_SOLANA_BUILD ? '/solana' : pointsBasename;
 
   if (isWormStreamPath(pathname)) {
     return (
@@ -307,7 +311,7 @@ function PointsAppChrome({ pathname, basename }) {
     if (!shouldOpenSignupFromSearch(window.location.search)) return;
     if (!authenticated) setLoginOpen(true);
     const cleanUrl = cleanSignupUrl(window.location.pathname, window.location.search);
-    window.history.replaceState(null, '', cleanUrl || '/points/');
+    window.history.replaceState(null, '', cleanUrl || import.meta.env.BASE_URL);
   }, [loading, authenticated]);
 
   // Track whether we saw `needsUsername: true` in this session so we know
@@ -357,7 +361,7 @@ function PointsAppChrome({ pathname, basename }) {
     if (!source) return;
     trackPublicityLanding(source).catch(() => {});
     const cleanUrl = cleanPublicityUrl(window.location.pathname, window.location.search);
-    window.history.replaceState(null, '', cleanUrl || '/points/');
+    window.history.replaceState(null, '', cleanUrl || import.meta.env.BASE_URL);
   }, []);
 
   // Standalone page — no nav, ticker, footer, modals or trackers, none of
@@ -403,7 +407,7 @@ function PointsAppChrome({ pathname, basename }) {
         onClose={() => setIntroOpen(false)}
         onCreateAccount={() => setLoginOpen(true)}
       />}
-      {isVideoDemoActive() && (
+      {!IS_SOLANA_BUILD && isVideoDemoActive() && (
         <Suspense fallback={null}>
           <DemoControlPanel />
         </Suspense>
@@ -422,7 +426,7 @@ function Shell({ onOpenLogin, isAdmin }) {
   const pointsOnly = execution.mode === 'onchain' && (path === '/earn' || (path === '/torneo' && !execution.tournamentSeason) || path === '/stocks' || path.startsWith('/stocks/'));
   const isAdminWorkspace = isAdmin && path.replace(/\/+$/, '') === '/admin';
   const showBottomNav = !/^\/(admin|deck|investors|c\/tradingfestival)(\/|$)/.test(path)
-    && !isVideoDemoActive();
+    && (IS_SOLANA_BUILD || !isVideoDemoActive());
 
   // CategoryBar is the universal browsing affordance — show it on home,
   // category pages, AND market detail so users can always jump to

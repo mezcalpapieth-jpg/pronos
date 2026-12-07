@@ -983,27 +983,37 @@ export function turnkeyBrowserNodecryptoStub() {
   };
 }
 
-// Two build targets share this Vite project:
-//   - MVP    (Privy, on-chain, USDC)     — default, outputs to ../mvp/    served at /mvp/
-//   - Points (Turnkey, off-chain, MXNP)  — BUILD_TARGET=points, outputs to ../points/ served at /points/
-//
-// Both apps live under sub-paths; pronos.io/ now redirects to /points/
-// and /mvp remains the gated preview. Both builds get isolated output
-// folders that we can safely empty on each build (no shared siblings).
-const isPoints = process.env.BUILD_TARGET === 'points';
+function solanaPreviewHtml() {
+  return {
+    name: 'solana-preview-html',
+    transformIndexHtml(html) {
+      const tournamentHtml = html.replace('    <link rel="manifest" href="/points/site.webmanifest" />\n', '')
+        .replaceAll('href="/points/', 'href="/solana/');
+      return {
+        html: tournamentHtml,
+        tags: [{ tag: 'meta', attrs: { name: 'robots', content: 'noindex, nofollow' } }],
+      };
+    },
+  };
+}
+
+const target = ['points', 'solana'].includes(process.env.BUILD_TARGET) ? process.env.BUILD_TARGET : 'mvp';
+const isSolana = target === 'solana';
+if (isSolana && process.env.VERCEL_ENV
+  && (process.env.VERCEL_ENV !== 'preview' || process.env.VERCEL_GIT_COMMIT_REF !== 'worm-tournament')) {
+  throw new Error('The Solana build requires the worm-tournament Preview.');
+}
 
 export default defineConfig({
-  plugins: [pointsRootDeckDevMiddleware(), sharedCssDevMiddleware(), mvpAccessDevGate(), videoAccessDevGate(), demoAccessDevGate(), ris26DevApiMiddleware(), deckDevApiMiddleware(), turnkeyBrowserNodecryptoStub(), react()],
-  base: isPoints ? '/points/' : '/mvp/',
-  root: isPoints ? path.resolve(__dirname, 'points') : __dirname,
+  plugins: [pointsRootDeckDevMiddleware(), sharedCssDevMiddleware(), mvpAccessDevGate(), videoAccessDevGate(), demoAccessDevGate(), ris26DevApiMiddleware(), deckDevApiMiddleware(), turnkeyBrowserNodecryptoStub(), isSolana && solanaPreviewHtml(), react()],
+  base: `/${target}/`,
+  root: target === 'mvp' ? __dirname : path.resolve(__dirname, 'points'),
   define: {
     'import.meta.env.VITE_VERCEL_ENV': JSON.stringify(process.env.VERCEL_ENV || process.env.VITE_VERCEL_ENV || ''),
   },
   build: {
-    outDir: isPoints
-      ? path.resolve(__dirname, '../points')   // → frontend/points/
-      : path.resolve(__dirname, '../mvp'),     // → frontend/mvp/
-    emptyOutDir: true,                          // safe on both — own folder
+    outDir: path.resolve(__dirname, '..', target),
+    emptyOutDir: true,
     rollupOptions: {
       output: {
         manualChunks,

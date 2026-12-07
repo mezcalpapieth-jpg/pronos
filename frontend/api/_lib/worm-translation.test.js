@@ -185,3 +185,26 @@ test('invalid literals, markup, and outages fall back to the original', async ()
   });
   assert.equal((await missing([market], { detail: true }))[0], market);
 });
+
+test('frozen catalog marks reference rules and falls back when settlement literals change', async () => {
+  const title = 'Will SOL reach $50?';
+  const settlement = 'The market resolves at 11:59 PM ET.';
+  const obsolete = 'The market resolves at 10:59 PM ET.';
+  const localize = createWormTranslator({
+    env: {},
+    reviewedCopy: { [title]: '¿SOL llegará a $50?' },
+    referenceCopy: {
+      [title]: '¿Alcanzará SOL los $50?',
+      [settlement]: 'El mercado se resuelve a las 11:59 PM ET.',
+      [obsolete]: 'El mercado se resuelve a las 11:59 PM ET.',
+    },
+  });
+  const [present, modified] = await localize([{ title, rules: settlement }, { title, rules: obsolete }], { detail: true });
+  assert.equal(present.translations.es.title, '¿SOL llegará a $50?');
+  assert.equal(present.translations.es.rules, 'El mercado se resuelve a las 11:59 PM ET.');
+  assert.equal(present.translations.es.rulesReference, true);
+  assert.equal(present.translations.es.source, 'reference');
+  assert.equal(present.rules, settlement);
+  assert.equal(modified.translations.es.rules, undefined);
+  assert.equal(modified.rules, obsolete);
+});

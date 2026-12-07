@@ -87,6 +87,7 @@ export function MarketRules({ market, lang = 'es', inline = false }) {
     ? market.translations.es.rules : null;
   const excerpt = !en && market.translations?.es?.rulesExcerpt;
   const hasTranslation = Boolean(translatedRules || excerpt);
+  const reference = !en && market.translations?.es?.rulesReference;
   const sourceUrl = safeUrl(market.sourceUrl);
   const heading = en ? 'Rules and resolution' : 'Reglas y resolución';
   const content = (
@@ -101,7 +102,9 @@ export function MarketRules({ market, lang = 'es', inline = false }) {
       {market.venues?.length > 0 && <p>{en ? 'Listed venues' : 'Plataformas publicadas'} · {market.venues.map(venue => venue.venue).join(', ')}</p>}
       {hasTranslation && (
         <p className="external-panel-note">
-          {translatedRules ? 'Traducción de las reglas publicadas por Worm.' : 'Extracto traducido de las reglas de Worm.'}
+          {reference
+            ? (translatedRules ? 'Traducción de referencia. Consulta las reglas originales de Worm.' : 'Extracto traducido. Consulta las reglas completas de Worm.')
+            : (translatedRules ? 'Traducción de las reglas publicadas por Worm.' : 'Extracto traducido de las reglas de Worm.')}
         </p>
       )}
       <p className="worm-rule-copy">
@@ -121,7 +124,7 @@ export function MarketRules({ market, lang = 'es', inline = false }) {
         const venueCopy = translated?.rules || translated?.rulesExcerpt;
         return (
           <div key={`${venue.venue}:${venue.marketKey}`}>
-            <p><strong>{venue.venue}</strong>{venueCopy && (translated.rules ? ' · Traducción' : ' · Extracto traducido')}</p>
+            <p><strong>{venue.venue}</strong>{venueCopy && (translated.rulesReference ? ' · Traducción de referencia' : translated.rules ? ' · Traducción' : ' · Extracto traducido')}</p>
             <p className="worm-rule-copy">{venueCopy || original}</p>
             {venueCopy && (
               <details className="worm-original-rules">

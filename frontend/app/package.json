@@ -6,7 +6,8 @@
     "dev": "vite",
     "build:mvp": "vite build",
     "build:points": "BUILD_TARGET=points vite build",
-    "build": "npm run build:mvp && npm run build:points",
+    "build:solana": "BUILD_TARGET=solana vite build",
+    "build": "npm run build:mvp && npm run build:points && if [ \"$VERCEL_ENV\" = preview ] && [ \"$VERCEL_GIT_COMMIT_REF\" = worm-tournament ]; then npm run build:solana; fi",
     "preview": "vite preview",
     "test:worm-solana-browser": "node tests/worm-solana-pilot.browser.mjs"
   },

@@ -50,7 +50,7 @@ export default function WormDevnetMarkets({ lang = 'es', limit = 12, filter = nu
             <Link to={wormMarketPath(row.marketId)} data-worm-devnet-market={row.marketId}
               style={{ display: 'block', padding: '10px 12px', borderRadius: 8, background: 'rgba(153, 69, 255, 0.08)',
                 color: 'inherit', textDecoration: 'none' }}>
-              <span style={{ display: 'block', fontWeight: 600, fontSize: 14 }}>{row.title}</span>
+              <span style={{ display: 'block', fontWeight: 600, fontSize: 14 }}>{en ? row.title : row.titleEs ?? row.title}</span>
               <span style={{ display: 'block', fontSize: 12, opacity: 0.7 }}>
                 {en ? 'Closes ' : 'Cierra '}{closes(row.tradingCutoff)}
               </span>

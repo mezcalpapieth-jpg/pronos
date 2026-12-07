@@ -7,7 +7,7 @@ const MAX_CONTRACTS_PER_EVENT = 8;
 const MAX_SCHEDULE_LOOKUPS = 2;
 const PIN_CACHE_POLICY = { freshMs: 180_000, retentionMs: 900_000 };
 
-export async function getWormFeaturedFeed({ env, featuredPins = loadWormFeaturedPins, market, event, fetchImpl, readShared, now }) {
+export async function getWormFeaturedFeed({ env, featuredPins = loadWormFeaturedPins, market, event, fetchImpl, readShared, now, catalog }) {
   const tournament = getWormTournamentFeature(env);
   let storedPins = [];
   try {
@@ -15,10 +15,11 @@ export async function getWormFeaturedFeed({ env, featuredPins = loadWormFeatured
   } catch (error) {
     if (!tournament) throw error;
   }
-  const pins = tournament
+  const allPins = tournament
     ? [{ kind: 'event', id: tournament.eventId, updatedAt: null, linkToEvent: true },
       ...storedPins.filter(pin => pin.kind !== 'event' || pin.id !== tournament.eventId)]
     : storedPins;
+  const pins = catalog ? allPins.filter(pin => pin.kind === 'event' ? catalog.hasEvent(pin.id) : catalog.hasMarket(pin.id)) : allPins;
   const rows = new Map();
   const hydrated = await Promise.allSettled(pins.slice(0, MAX_HYDRATED_PINS).map(async pin => {
     const load = async () => {
@@ -40,7 +41,7 @@ export async function getWormFeaturedFeed({ env, featuredPins = loadWormFeatured
       }));
       return { markets: [...scheduled, ...markets.slice(MAX_SCHEDULE_LOOKUPS)] };
     };
-    const cacheKey = `featured:v2:${pin.linkToEvent ? 'tournament-event' : pin.kind}:${pin.id}`;
+    const cacheKey = `featured:v2:${catalog ? `${catalog.version}:` : ''}${pin.linkToEvent ? 'tournament-event' : pin.kind}:${pin.id}`;
     return readShared
       ? (await readShared(cacheKey, load, PIN_CACHE_POLICY)).data.markets
       : (await load()).markets;

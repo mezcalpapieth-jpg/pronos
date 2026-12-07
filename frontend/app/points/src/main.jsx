@@ -61,7 +61,7 @@ async function bootstrap() {
 
   // Must run before anything renders or pre-warms: once installed, every
   // /api/points/* call in the app resolves from fabricated in-browser data.
-  if (needsPointsSession && videoDemoRequested()) {
+  if (needsPointsSession && import.meta.env.BASE_URL !== '/solana/' && videoDemoRequested()) {
     const { installDemoBackend } = await import('./demo/installDemoBackend.js');
     // The presentation demo snapshots the real market board first, while
     // fetch is still the real one, so it runs on Pronos's actual questions
