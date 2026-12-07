@@ -42,7 +42,7 @@ import { groupWormEventCards } from '../lib/wormEvents.js';
 import { groupWormWeatherCards } from '../lib/wormWeatherCities.js';
 import { useWormCatalog, wormClient } from '../lib/useWormCatalog.js';
 import { interleaveWormMarkets, toWormPronosCard, WORM_CATEGORIES } from '../lib/wormDiscovery.js';
-import WormDevnetMarkets, { isEsportsDevnetMarket } from '../components/WormDevnetMarkets.jsx';
+import WormDevnetMarkets, { isEsportsDevnetMarket, isSportsDevnetMarket } from '../components/WormDevnetMarkets.jsx';
 import { groupSoccerLeagues, mergeWormSoccerLeagues } from '../lib/wormSoccerLeagues.js';
 import PointsLeaguePicker from '../components/PointsLeaguePicker.jsx';
 import PointsMarketSort from '../components/PointsMarketSort.jsx';
@@ -691,7 +691,7 @@ export default function PointsCategoryPage() {
         {showAicmHubCard && ' · Hub AICM'}
       </p>
 
-      {wormPreview && slug === 'deportes' && <WormDevnetMarkets lang={lang} filter={row => !isEsportsDevnetMarket(row)} />}
+      {wormPreview && slug === 'deportes' && <WormDevnetMarkets lang={lang} filter={isSportsDevnetMarket} />}
       {wormPreview && isEsports && <WormDevnetMarkets lang={lang} filter={isEsportsDevnetMarket} />}
 
       {/* Top-level category chips — only on /c/resueltos. Lets users

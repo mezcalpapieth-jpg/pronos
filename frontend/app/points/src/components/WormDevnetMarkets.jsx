@@ -5,8 +5,10 @@ import { wormMarketPath } from '@app/lib/wormRoutes.js';
 // Worm markets that trade on Solana Devnet in the tournament Preview. The
 // endpoint answers only when the Devnet demo is enabled, so the section stays
 // hidden everywhere else.
-// Esports titles from the catalog, kept out of the Deportes shelf.
+// Catalog records carry no category, so shelves match on the title. Every
+// head-to-head market in the catalog names its matchup as "A vs B".
 export const isEsportsDevnetMarket = row => /^(Counter-Strike|Dota 2|League of Legends|LoL|Valorant)\b/i.test(row.title);
+export const isSportsDevnetMarket = row => / vs\.? /i.test(row.title) && !isEsportsDevnetMarket(row);
 
 export default function WormDevnetMarkets({ lang = 'es', limit = 12, filter = null }) {
   const en = lang === 'en';
