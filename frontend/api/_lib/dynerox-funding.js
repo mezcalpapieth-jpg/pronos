@@ -124,3 +124,25 @@ export async function requestDyneroxOffRampRate({ apiKey, fetchImpl }) {
   if (!Number.isFinite(rate) || rate <= 0) throw unavailable();
   return { provider: 'dynerox', environment: 'stage', mxnPerUsdc: rate.toFixed(4), executable: false };
 }
+
+// On-ramp direction for the Solana recording demo: USDC on Solana that Dynerox
+// Stage quotes for a peso amount paid by SPEI. Read-only, never executed.
+export async function requestDyneroxOnRampUsdc({ apiKey, fetchImpl, mxnAmount }) {
+  if (!/^sk_dev_[\x21-\x7e]{1,512}$/.test(apiKey ?? '')) throw demoError('dynerox_not_configured', 503);
+  let response;
+  try {
+    response = await fetchImpl(QUOTE_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey },
+      body: JSON.stringify({ from_currency: 'MXN', from_network: 'spei', to_currency: 'USDC',
+        to_network: 'solana', from_amount: mxnAmount }),
+      cache: 'no-store', credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(4_000),
+    });
+  } catch { throw unavailable(); }
+  if (response.status !== 201) {
+    void response.body?.cancel().catch(() => {});
+    throw unavailable();
+  }
+  try { return validateQuote(await readQuote(response), mxnAmount).netUsdc; }
+  catch { throw unavailable(); }
+}

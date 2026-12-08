@@ -4,6 +4,8 @@ import { useLang } from '@app/lib/i18n.js';
 import { WORM_CATALOG_PATH } from '@app/lib/wormRoutes.js';
 import { WORM_SOLANA_DEMO } from '../../../../shared/worm-solana-demo.js';
 import { Button, Input, Modal, Tabs } from '../ui/index.jsx';
+import { RECORDING_REFERENCE_MXN_PER_USDC } from '../lib/solanaRecordingDemo.js';
+import { setWormMxnRate } from '../lib/wormProbability.js';
 import './SolanaRecordingDemo.css';
 
 const SESSION_API = '/api/solana-recording-session';
@@ -61,6 +63,11 @@ export default function SolanaRecordingDemo({ open, onOpen, onClose, initialSide
     });
     return () => controller.abort();
   }, []);
+
+  // Markets show pesos at the session's rate (Dynerox Stage when it answered).
+  useEffect(() => {
+    setWormMxnRate(session?.fx?.mxnPerUsdc ?? RECORDING_REFERENCE_MXN_PER_USDC);
+  }, [session?.fx?.mxnPerUsdc]);
 
   useEffect(() => {
     if (open && (initialSide === 'yes' || initialSide === 'no')) setSide(initialSide);
@@ -125,6 +132,11 @@ export default function SolanaRecordingDemo({ open, onOpen, onClose, initialSide
   const selectedOutcome = value => value === 'no' ? 'No' : text('Sí', 'Yes');
   const mode = text('Modo demo', 'Demo mode');
   const trade = session?.trade;
+  const fx = session?.fx;
+  const rateLine = rate => rate && <div>
+    <dt>{rate.source === 'dynerox' ? text('Tipo de cambio Dynerox Stage', 'Dynerox Stage rate') : text('Tipo de cambio de referencia', 'Reference rate')}</dt>
+    <dd>1 USDC = {Number(rate.mxnPerUsdc).toFixed(2)} MXN</dd>
+  </div>;
   const withdrawal = session?.withdrawal;
   const withdrawalOptions = SPEI_WITHDRAWAL_AMOUNTS.filter(option => option <= session?.balanceMinor);
   const marketPath = `${WORM_CATALOG_PATH}/${WORM_SOLANA_DEMO.marketId}`;
@@ -208,6 +220,9 @@ export default function SolanaRecordingDemo({ open, onOpen, onClose, initialSide
               <dl className="solana-recording-account">
                 <div><dt>{role}</dt><dd>{session.email}</dd></div>
                 <div><dt>{text('Saldo de demo', 'Demo balance')}</dt><dd role="status">{mxn(session.balanceMinor)}</dd></div>
+                {session.usdcBalance && <div>
+                  <dt>{text('En tu cartera Solana', 'In your Solana wallet')}</dt><dd>{session.usdcBalance} USDC</dd>
+                </div>}
               </dl>
               <section className="solana-recording-actions" aria-label={text('Cartera de demo', 'Demo wallet')}>
                 {session.walletApproved
@@ -217,10 +232,20 @@ export default function SolanaRecordingDemo({ open, onOpen, onClose, initialSide
                   </Button>}
                 {admin && session.walletApproved && !trade && session.balanceMinor === 0 && (
                   <Button onClick={() => act('add_demo_funds')} disabled={pending}>
-                    {text('Agregar 250 MXN de demo', 'Add MXN 250 in demo funds')}
+                    {text('Pagar 250 MXN y comprar USDC', 'Pay MXN 250 and buy USDC')}
                   </Button>
                 )}
               </section>
+              {session.deposit && (
+                <div className="solana-recording-receipt" role="status">
+                  <strong>{text('Depósito simulado', 'Simulated deposit')}</strong>
+                  <dl>
+                    <div><dt>{text('Pagaste', 'You paid')}</dt><dd>{mxn(session.deposit.amountMinor)}</dd></div>
+                    <div><dt>{text('Compraste', 'You bought')}</dt><dd>{session.deposit.usdc} USDC</dd></div>
+                    {rateLine(fx)}
+                  </dl>
+                </div>
+              )}
               {admin && session.walletApproved && (
                 <section className="solana-recording-trade" aria-labelledby="solana-recording-market">
                   <h3 id="solana-recording-market">
@@ -273,6 +298,8 @@ export default function SolanaRecordingDemo({ open, onOpen, onClose, initialSide
                       <strong>{text('Comprobante de retiro simulado', 'Simulated withdrawal receipt')}</strong>
                       <dl>
                         <div><dt>{text('Importe', 'Amount')}</dt><dd>{mxn(withdrawal.amountMinor)}</dd></div>
+                        {withdrawal.usdc && <div><dt>{text('USDC vendidos', 'USDC sold')}</dt><dd>{withdrawal.usdc} USDC</dd></div>}
+                        {rateLine(withdrawal.fx)}
                         <div><dt>{text('Folio de demo', 'Demo reference')}</dt><dd>{withdrawal.id}</dd></div>
                       </dl>
                     </div>

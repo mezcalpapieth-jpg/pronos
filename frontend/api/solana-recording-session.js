@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { requestDyneroxOffRampRate, requestDyneroxOnRampUsdc } from './_lib/dynerox-funding.js';
 import { WORM_SOLANA_DEMO } from '../shared/worm-solana-demo.js';
 import { readCookie } from './_lib/mvp-access-gate.js';
 import { clientIp, rateLimit } from './_lib/rate-limit.js';
@@ -9,6 +10,10 @@ const COOKIE = 'pronos_sol_recording';
 const SESSION_SECONDS = 8 * 60 * 60;
 const FUNDS_MINOR = 25_000;
 const SHARE_PRICE_MINOR = 50;
+// Pesos per USDC used when Dynerox Stage is not configured or does not answer
+// (market rate on 2026-12-05, about 19.65). The balance is held as USDC and
+// always shown as its peso equivalent.
+const REFERENCE_MXN_PER_USDC = 19.65;
 const WITHDRAWAL_AMOUNTS_MINOR = [10_000, 20_000];
 const HEX_32 = /^[a-f0-9]{64}$/;
 const EMAIL = /^(?=.{1,254}$)(?=.{1,64}@)[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
@@ -85,6 +90,7 @@ function sendSession(res, state, secret, origin, writeCookie = false) {
   const session = state && {
     role: state.role, email: state.email, balanceMinor: state.balanceMinor, walletApproved: state.walletApproved,
     trade: state.trade, withdrawal: state.withdrawal ?? null,
+    deposit: state.deposit ?? null, fx: state.fx ?? null, usdcBalance: state.fx ? usdc(state.balanceMinor, state.fx.mxnPerUsdc) : null,
   };
   return res.status(200).json({ enabled: true, session });
 }
@@ -138,13 +144,39 @@ function buy(res, state, input, config, origin) {
   return sendSession(res, { ...state, balanceMinor: state.balanceMinor - amountMinor, trade }, config.secret, origin, true);
 }
 
-function withdrawSpei(res, state, amountMinor, config, origin) {
+function usdc(amountMinor, mxnPerUsdc) {
+  return (amountMinor / 100 / Number(mxnPerUsdc)).toFixed(2);
+}
+
+// Without a Dynerox key everything stays synchronous and offline. With one, a
+// failed quote falls back to the reference rate so the recording never stalls.
+function withRate(env, quote, fallback, done) {
+  const apiKey = env.DYNEROX_API_KEY?.trim();
+  if (!apiKey) return done(fallback);
+  return quote(apiKey).then(done, () => done(fallback));
+}
+
+function deposit(res, state, env, config, origin) {
+  const mxnAmount = String(FUNDS_MINOR / 100);
+  const reference = { mxnPerUsdc: REFERENCE_MXN_PER_USDC.toFixed(4), source: 'reference' };
+  return withRate(env, apiKey => requestDyneroxOnRampUsdc({ apiKey, fetchImpl: globalThis.fetch, mxnAmount })
+    .then(netUsdc => ({ mxnPerUsdc: (Number(mxnAmount) / Number(netUsdc)).toFixed(4), source: 'dynerox' })), reference, fx => {
+    const next = { ...state, balanceMinor: FUNDS_MINOR, fx, deposit: { amountMinor: FUNDS_MINOR, usdc: usdc(FUNDS_MINOR, fx.mxnPerUsdc) } };
+    return sendSession(res, next, config.secret, origin, true);
+  });
+}
+
+function withdrawSpei(res, state, amountMinor, config, origin, env = {}) {
   if (!WITHDRAWAL_AMOUNTS_MINOR.includes(amountMinor)) return fail(res, 400, 'recording_invalid_withdrawal_amount');
   if (!state.walletApproved) return fail(res, 409, 'recording_wallet_approval_required');
   if (state.withdrawal) return fail(res, 409, 'recording_withdrawal_completed');
   if (amountMinor > state.balanceMinor) return fail(res, 409, 'recording_insufficient_demo_funds');
-  const withdrawal = { id: `sim-spei-${randomUUID()}`, amountMinor };
-  return sendSession(res, { ...state, balanceMinor: state.balanceMinor - amountMinor, withdrawal }, config.secret, origin, true);
+  const session = state.fx ?? { mxnPerUsdc: REFERENCE_MXN_PER_USDC.toFixed(4), source: 'reference' };
+  return withRate(env, apiKey => requestDyneroxOffRampRate({ apiKey, fetchImpl: globalThis.fetch })
+    .then(quote => ({ mxnPerUsdc: quote.mxnPerUsdc, source: 'dynerox' })), session, fx => {
+    const withdrawal = { id: `sim-spei-${randomUUID()}`, amountMinor, usdc: usdc(amountMinor, fx.mxnPerUsdc), fx };
+    return sendSession(res, { ...state, balanceMinor: state.balanceMinor - amountMinor, withdrawal }, config.secret, origin, true);
+  });
 }
 
 export default function recordingSession(req, res, env = process.env) {
@@ -186,11 +218,11 @@ export default function recordingSession(req, res, env = process.env) {
       if (!state.walletApproved) return fail(res, 409, 'recording_wallet_approval_required');
       if (state.withdrawal) return fail(res, 409, 'recording_withdrawal_completed');
       if (state.trade) return fail(res, 409, 'recording_trade_completed');
-      return sendSession(res, { ...state, balanceMinor: FUNDS_MINOR }, config.secret, origin, true);
+      return deposit(res, state, env, config, origin);
     case 'buy':
       return buy(res, state, body, config, origin);
     case 'withdraw_spei':
-      return withdrawSpei(res, state, body.amountMinor, config, origin);
+      return withdrawSpei(res, state, body.amountMinor, config, origin, env);
     default:
       return fail(res, 400, 'recording_invalid_input');
   }

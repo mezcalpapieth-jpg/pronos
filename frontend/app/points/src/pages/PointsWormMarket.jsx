@@ -14,6 +14,7 @@ import { wormLastYesTrade } from '../lib/wormMarketDisplay.js';
 import { wormOutcomeOptions } from '../lib/wormOutcomePreview.js';
 import { Button, Card, Tabs } from '../ui/index.jsx';
 import { solanaRecordingDemoEnabled } from '../lib/solanaRecordingDemo.js';
+import { wormDollars, wormShowsPesos } from '../lib/wormProbability.js';
 import '@app/pages/WormPreviewPage.css';
 import './PointsExternalMarkets.css';
 import { WormMarketTeams } from '../components/WormSoccerRows.jsx';
@@ -168,7 +169,7 @@ function SnapshotPanel({ id, market, lang }) {
   const number = new Intl.NumberFormat(en ? 'en-US' : 'es-MX', { maximumFractionDigits: 2 });
   const signed = new Intl.NumberFormat(en ? 'en-US' : 'es-MX', { maximumFractionDigits: 2, signDisplay: 'exceptZero' });
   const points = (value, formatter = number) => value == null ? '—' : `${formatter.format(value)} pp`;
-  const depth = value => value == null ? '—' : `${number.format(value)} USDC`;
+  const depth = value => value == null ? '—' : wormShowsPesos() ? wormDollars(value, lang) : `${number.format(value)} USDC`;
   const { price, liquidity, movement } = snapshot ?? {};
   const status = price?.quality === 'ok'
     ? (liquidity.sufficient ? null : en ? 'Low liquidity' : 'Poca liquidez')
