@@ -12,7 +12,7 @@ function WormVolume({ row, lang, label, event = false, detail = false }) {
   const stale = row?.stale === true;
   const title = stale ? (en ? 'Last reported cumulative volume from Worm' : 'Último volumen acumulado reportado por Worm')
     : (en ? 'Cumulative volume reported by Worm' : 'Volumen acumulado reportado por Worm');
-  const number = amount < 0.01 ? '<$0.01' : wormDollars(amount, lang);
+  const number = amount < 0.01 ? `<${wormDollars(0.01, lang)}` : wormDollars(amount, lang);
   const volume = (
     <span className="worm-market-volume" title={title}
       data-worm-market-volume={event ? undefined : amount}

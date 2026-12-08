@@ -1,5 +1,6 @@
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { SOLANA_RECORDING_FUNDING, SOLANA_RECORDING_PURCHASE_MAX_MINOR, WORM_SOLANA_DEMO } from '../shared/worm-solana-demo.js';
+import { requestDyneroxOffRampRate, requestDyneroxOnRampUsdc } from './_lib/dynerox-funding.js';
 import { readCookie } from './_lib/mvp-access-gate.js';
 import { clientIp, rateLimit } from './_lib/rate-limit.js';
 import { appendResponseCookie } from './_lib/response-cookies.js';
@@ -11,6 +12,10 @@ const ADMIN_EMAILS = ['fran@pronos.io', 'simon@pronos.io'];
 const COOKIE = 'pronos_sol_recording';
 const SESSION_SECONDS = 8 * 60 * 60;
 const SHARE_PRICE_MINOR = 50;
+// Pesos per USDC used when Dynerox Stage is not configured or does not answer
+// (market rate on 2026-12-05, about 19.65). Deposits buy USDC; the balance is
+// always shown as its peso equivalent.
+const REFERENCE_FX = Object.freeze({ mxnPerUsdc: '19.6500', source: 'reference' });
 const PRICE_BPS_SCALE = 10_000;
 const POSITION_LIMIT = 6;
 const frozenMarkets = new Map(tournamentSnapshot.markets.map(market => [market.id, market]));
@@ -92,6 +97,8 @@ function sendSession(res, state, secret, origin, writeCookie = false) {
   const session = state && {
     role: state.role, email: state.email, balanceMinor: state.balanceMinor, walletApproved: state.walletApproved,
     funded: state.funded, trade: state.trade, withdrawal: state.withdrawal ?? null, lastTrade: state.lastTrade,
+    deposit: state.deposit ?? null, fx: state.fx ?? null,
+    usdcBalance: state.fx ? usdc(state.balanceMinor, state.fx.mxnPerUsdc) : null,
     positions: state.positions.map(position => {
       const { title } = frozenMarkets.get(position.marketId) ?? { title: '' };
       return { ...position, title: tournamentSpanish[title] ?? (title || position.marketId) };
@@ -223,13 +230,37 @@ function tradeMarket(res, state, input, config, origin) {
   return action === 'trade_buy' ? buyPosition(res, state, input, config, origin) : sellPosition(res, state, input, config, origin);
 }
 
-function withdrawSpei(res, state, amountMinor, config, origin) {
+function usdc(amountMinor, mxnPerUsdc) {
+  return (amountMinor / 100 / Number(mxnPerUsdc)).toFixed(2);
+}
+
+// Without a Dynerox key everything stays synchronous and offline. With one, a
+// failed quote falls back so the recording never stalls.
+function withRate(env, quote, fallback, done) {
+  const apiKey = env.DYNEROX_API_KEY?.trim();
+  if (!apiKey) return done(fallback);
+  return quote(apiKey).then(done, () => done(fallback));
+}
+
+function deposit(res, state, amountMinor, env, config, origin) {
+  const mxnAmount = (amountMinor / 100).toFixed(2).replace(/\.?0+$/, '');
+  return withRate(env, apiKey => requestDyneroxOnRampUsdc({ apiKey, fetchImpl: globalThis.fetch, mxnAmount })
+    .then(netUsdc => ({ mxnPerUsdc: (Number(mxnAmount) / Number(netUsdc)).toFixed(4), source: 'dynerox' })), REFERENCE_FX, fx => {
+    const next = { ...state, balanceMinor: amountMinor, funded: true, fx, deposit: { amountMinor, usdc: usdc(amountMinor, fx.mxnPerUsdc) } };
+    return sendSession(res, next, config.secret, origin, true);
+  });
+}
+
+function withdrawSpei(res, state, amountMinor, config, origin, env = {}) {
   if (!WITHDRAWAL_AMOUNTS_MINOR.includes(amountMinor)) return fail(res, 400, 'recording_invalid_withdrawal_amount');
   if (!state.walletApproved) return fail(res, 409, 'recording_wallet_approval_required');
   if (state.withdrawal) return fail(res, 409, 'recording_withdrawal_completed');
   if (amountMinor > state.balanceMinor) return fail(res, 409, 'recording_insufficient_demo_funds');
-  const withdrawal = { id: `sim-spei-${randomUUID()}`, amountMinor };
-  return sendSession(res, { ...state, balanceMinor: state.balanceMinor - amountMinor, withdrawal }, config.secret, origin, true);
+  return withRate(env, apiKey => requestDyneroxOffRampRate({ apiKey, fetchImpl: globalThis.fetch })
+    .then(quote => ({ mxnPerUsdc: quote.mxnPerUsdc, source: 'dynerox' })), state.fx ?? REFERENCE_FX, fx => {
+    const withdrawal = { id: `sim-spei-${randomUUID()}`, amountMinor, usdc: usdc(amountMinor, fx.mxnPerUsdc), fx };
+    return sendSession(res, { ...state, balanceMinor: state.balanceMinor - amountMinor, withdrawal }, config.secret, origin, true);
+  });
 }
 
 export default function recordingSession(req, res, env = process.env) {
@@ -280,7 +311,7 @@ export default function recordingSession(req, res, env = process.env) {
         || amountMinor > SOLANA_RECORDING_FUNDING.maxMinor) {
         return fail(res, 400, 'recording_invalid_funding_amount');
       }
-      return sendSession(res, { ...state, balanceMinor: amountMinor, funded: true }, config.secret, origin, true);
+      return deposit(res, state, amountMinor, env, config, origin);
     }
     case 'buy':
       return buyLegacy(res, state, body, config, origin);
@@ -288,7 +319,7 @@ export default function recordingSession(req, res, env = process.env) {
     case 'trade_sell':
       return tradeMarket(res, state, body, config, origin);
     case 'withdraw_spei':
-      return withdrawSpei(res, state, body.amountMinor, config, origin);
+      return withdrawSpei(res, state, body.amountMinor, config, origin, env);
     default:
       return fail(res, 400, 'recording_invalid_input');
   }
