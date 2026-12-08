@@ -4,6 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import { useIsMobile } from '@app/lib/useIsMobile.js';
 import { wormEventPath, wormMarketPath } from '@app/lib/wormRoutes.js';
 import { localizeWormMarket } from '../lib/wormDiscovery.js';
+import { wormClient } from '../lib/useWormCatalog.js';
+import { wormLastTradeReference } from '../lib/wormMarketDisplay.js';
 import WormEventChart, { loadWormHistory, topWormMarketsByVolume, WORM_EVENT_LINE_COLORS } from './WormEventChart.jsx';
 import { wormBinaryProbability } from '../lib/wormProbability.js';
 import './WormHotCarousel.css';
@@ -16,7 +18,7 @@ const SLIDE_MS = 8000;
 const SLIDES = 8;
 // Worm reads share a small per-minute budget: rank by each candidate's leading contract,
 // using the same 24h history the slide chart reads, so the server cache serves both.
-const CANDIDATE_EVENTS = 12;
+const CANDIDATE_EVENTS = 16;
 const MARKETS_PER_EVENT = 1;
 const CONCURRENCY = 2;
 
@@ -116,20 +118,35 @@ export default function WormHotCarousel({ markets, lang }) {
   }, [candidateKey]);
 
   const current = hourly?.key === candidateKey ? hourly : null;
-  const volumes = current?.volumes ?? null;
   const slides = useMemo(() => {
     const rows = candidates.map((event, index) => {
       const sum = key => event.markets.reduce((total, market) => total + (current?.metrics.get(market.id)?.[key] ?? 0), 0);
       const move = Math.max(0, ...event.markets.map(market => current?.metrics.get(market.id)?.move ?? 0));
       return { ...event, index, hourVolume: sum('hour'), dayVolume: sum('day'), move };
     });
-    return (current ? rankWormHotEvents(rows) : rows).slice(0, SLIDES);
+    if (!current) return rows.slice(0, SLIDES);
+    // Quiet events (no trades and a flat price all day) only fill in when there are too few active ones.
+    const active = rows.filter(row => row.dayVolume > 0 || row.move >= 0.5);
+    const quiet = rows.filter(row => !active.includes(row));
+    return [...rankWormHotEvents(active), ...quiet].slice(0, SLIDES);
   }, [candidates, current]);
 
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const touchStartX = useRef(null);
   const count = slides.length;
+  // The home list carries one contract per event; the visible slide loads the whole event
+  // so the card shows the event's title and its leading options, Polymarket style.
+  const [fullEvents, setFullEvents] = useState(() => new Map());
+  const activeEventId = slides[index]?.eventId;
+  useEffect(() => {
+    if (!activeEventId || fullEvents.has(activeEventId)) return undefined;
+    const controller = new AbortController();
+    wormClient.event(activeEventId, { lang, signal: controller.signal })
+      .then(detail => setFullEvents(map => new Map(map).set(activeEventId, detail)))
+      .catch(() => {});
+    return () => controller.abort();
+  }, [activeEventId, fullEvents, lang]);
   const go = next => setIndex(((next % count) + count) % count);
   useEffect(() => { if (index >= count) setIndex(0); }, [count, index]);
   useEffect(() => {
@@ -139,8 +156,9 @@ export default function WormHotCarousel({ markets, lang }) {
   }, [paused, count, index]);
 
   if (!count) return null;
-  const pathFor = event => (event.eventId && event.markets.length > 1
-    ? wormEventPath(event.eventId) : wormMarketPath(event.markets[0].id));
+  const pathFor = event => (event.eventId ? wormEventPath(event.eventId) : wormMarketPath(event.markets[0].id));
+  // Leading options first: order an event's contracts by their current chance.
+  const chances = markets => new Map(markets.map(market => [market.id, wormLastTradeReference(market, 'yes')?.price ?? -1]));
 
   return (
     <section
@@ -190,8 +208,11 @@ export default function WormHotCarousel({ markets, lang }) {
         <div className="points-activity-stack">
           {slides.map((event, i) => {
             const isActive = i === index;
+            const full = event.eventId ? fullEvents.get(event.eventId) : null;
+            const eventMarkets = full?.markets?.length ? full.markets.filter(market => market.state !== 'resolved') : event.markets;
+            const order = chances(eventMarkets);
             const lead = localizeWormMarket(event.markets[0], lang);
-            const title = (event.markets.length > 1 ? lead.eventTitle : lead.title) || lead.title;
+            const title = (lang === 'es' ? full?.localizedTitle : null) || full?.title || lead.eventTitle || lead.title;
             const logo = event.markets[0].eventThumbnail || event.markets[0].eventLogo || event.markets[0].logo;
             const path = pathFor(event);
             return (
@@ -211,7 +232,7 @@ export default function WormHotCarousel({ markets, lang }) {
                     <h3>{title}</h3>
                   </button>
                   <ul className="worm-hot-options">
-                    {topWormMarketsByVolume(event.markets, volumes).map((market, index) => {
+                    {topWormMarketsByVolume(eventMarkets, order).map((market, index) => {
                       const probability = wormBinaryProbability(null, market);
                       return (
                         <li key={market.id}>
@@ -226,8 +247,8 @@ export default function WormHotCarousel({ markets, lang }) {
                     {/* Only the visible slide loads history, so eight charts never fetch at once. */}
                     {isActive && (
                       <WormEventChart
-                        markets={event.markets}
-                        volumes={volumes}
+                        markets={eventMarkets}
+                        volumes={order}
                         lang={lang}
                         height={isMobile ? 180 : 220}
                         initialRange="24h"
@@ -242,7 +263,7 @@ export default function WormHotCarousel({ markets, lang }) {
                       {en ? 'Vol 24h' : 'Vol 24 h'} <strong>${money.format(event.dayVolume)}</strong>
                       {' · '}{en ? '1h' : '1 h'} <strong>${money.format(event.hourVolume)}</strong>
                       {event.move >= 1 && <>{' · '}{en ? 'Moved' : 'Movió'} <strong>{Math.round(event.move)} pts</strong></>}
-                      {' · '}{event.markets.length} {en ? (event.markets.length === 1 ? 'market' : 'markets') : (event.markets.length === 1 ? 'mercado' : 'mercados')}
+                      {' · '}{eventMarkets.length} {en ? (eventMarkets.length === 1 ? 'market' : 'markets') : (eventMarkets.length === 1 ? 'mercado' : 'mercados')}
                     </span>
                     <button type="button" className="points-activity-open" tabIndex={isActive ? 0 : -1} onClick={() => navigate(path)}>
                       {en ? 'Open' : 'Abrir'} <ArrowRight aria-hidden="true" size={14} />
