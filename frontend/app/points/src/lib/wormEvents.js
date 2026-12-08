@@ -1,6 +1,36 @@
 import { validWormEventId } from '../../../src/lib/wormRoutes.js';
 import { wormOscarsCatalogYear, wormOscarsTitle, wormOscarsYear } from './wormOscars.js';
 
+function comparableQuestion(title) {
+  return title.trim().replace(/\s+/gu, ' ').replace(/[?!]+$/u, '').toLowerCase();
+}
+
+function canChartWormParent(markets, title) {
+  return markets.length > 1 || (markets.length === 1 && typeof markets[0].title === 'string'
+    && comparableQuestion(markets[0].title) === comparableQuestion(title));
+}
+
+export function groupWormTrendingEvents(markets) {
+  const events = new Map();
+  for (const market of markets) {
+    const { id, eventId, eventTitle, state, translations } = market ?? {};
+    if (!id || state !== 'open' || !validWormEventId(eventId) || typeof eventTitle !== 'string' || !eventTitle.trim()) continue;
+    if (!events.has(eventId)) {
+      events.set(eventId, { key: eventId, eventId, title: eventTitle, localizedTitle: translations?.es?.eventTitle, markets: [] });
+    }
+    events.get(eventId).markets.push(market);
+  }
+  // The home page may only have one option from an event. Chart it only if it represents the full question.
+  return [...events.values()].filter(event => canChartWormParent(event.markets, event.title));
+}
+
+export function wormTrendingChartMarkets(event, detail) {
+  if (!detail) return event.markets;
+  const open = detail.markets.filter(market => market.state === 'open');
+  // Live detail can lose options when a contract closes or the tournament catalog excludes it.
+  return canChartWormParent(open, event.title) ? open : [];
+}
+
 export function groupWormEventCards(markets, { parentEventIds } = {}) {
   const events = new Map();
   const cards = [];

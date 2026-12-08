@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { toWormPronosCard } from './wormDiscovery.js';
-import { groupResolvedWormEventCards, groupWormEventCards, wormEventSchedule } from './wormEvents.js';
+import { groupResolvedWormEventCards, groupWormEventCards, groupWormTrendingEvents, wormEventSchedule, wormTrendingChartMarkets } from './wormEvents.js';
 import { isWormOscarsMarket, wormOscarsCatalogYear, wormOscarsYear } from './wormOscars.js';
 
 const EVENT = '79xjtUL7Z9b5kq6KNhjJykFsrRvbhqZZdFc4DZEjY2XL';
@@ -11,6 +11,30 @@ const card = (id, fields = {}) => toWormPronosCard({
   eventId: EVENT, state: 'open', outcomes: [{ is_yes: false, text: 'No' }, { is_yes: true, text: 'Yes' }],
   translations: { es: { title: 'Empate', eventTitle: 'Al Hilal contra Al Diraiyah', outcomes: [{ is_yes: true, text: 'Sí' }] } },
   ...fields,
+});
+
+test('Trending charts use the parent identity and keep a lone child option out of the rotation', () => {
+  const maxMartin = { id: 'max-martin', eventId: '33Cj37CMPV6gRC2vjW7CJjXvSNoES17fQCQRTkT5tnCe',
+    state: 'open', title: 'Max Martin', eventTitle: "Will Max Martin attend Taylor Swift's wedding?" };
+  const openAi = { id: 'openai-ipo', eventId: '8sf43L37ncUBmtDujVFKugqstDmmarGTrujMDVedmdzq',
+    state: 'open', title: 'December 31, 2026', eventTitle: 'OpenAI IPO by...?' };
+  const winner = { id: 'winner', eventId: EVENT, state: 'open', title: 'Team A', eventTitle: 'Team A vs. Team B',
+    translations: { es: { title: 'Equipo A', eventTitle: 'Equipo A contra Equipo B' } } };
+  const draw = { ...winner, id: 'draw', title: 'Draw', translations: undefined };
+  const standalone = { id: 'standalone', eventId: OTHER_EVENT, state: 'open', title: 'Will it rain tomorrow',
+    eventTitle: 'Will it rain tomorrow?' };
+  const events = groupWormTrendingEvents([maxMartin, winner, openAi, standalone, draw,
+    { ...openAi, id: 'resolved', state: 'resolved' }, { ...standalone, id: 'invalid-event', eventId: 'invalid' }]);
+
+  assert.deepEqual(events.map(event => event.eventId), [EVENT, OTHER_EVENT]);
+  assert.equal(events[0].title, 'Team A vs. Team B');
+  assert.equal(events[0].localizedTitle, 'Equipo A contra Equipo B');
+  assert.deepEqual(wormTrendingChartMarkets(events[0]), [winner, draw]);
+  assert.deepEqual(wormTrendingChartMarkets(events[0], { title: winner.eventTitle, markets: [winner, draw] }), [winner, draw]);
+  assert.deepEqual(wormTrendingChartMarkets(events[0], {
+    title: winner.title, markets: [winner, { ...draw, state: 'resolved' }],
+  }), []);
+  assert.deepEqual(wormTrendingChartMarkets(events[1], { title: standalone.eventTitle, markets: [standalone] }), [standalone]);
 });
 
 test('soccer markets share an event card only when their provider IDs agree', () => {

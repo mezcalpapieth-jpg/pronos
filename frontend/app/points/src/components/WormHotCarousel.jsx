@@ -2,9 +2,10 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useIsMobile } from '@app/lib/useIsMobile.js';
-import { wormEventPath, wormMarketPath } from '@app/lib/wormRoutes.js';
+import { wormEventPath } from '@app/lib/wormRoutes.js';
 import { localizeWormMarket } from '../lib/wormDiscovery.js';
 import { wormClient } from '../lib/useWormCatalog.js';
+import { groupWormTrendingEvents, wormTrendingChartMarkets } from '../lib/wormEvents.js';
 import { wormLastYesTrade } from '../lib/wormMarketDisplay.js';
 import WormEventChart, { loadWormHistory, topWormMarketsByVolume, WORM_EVENT_LINE_COLORS } from './WormEventChart.jsx';
 import './WormHotCarousel.css';
@@ -20,17 +21,6 @@ const SLIDES = 8;
 const CANDIDATE_EVENTS = 16;
 const MARKETS_PER_EVENT = 1;
 const CONCURRENCY = 2;
-
-export function groupWormEvents(markets) {
-  const events = new Map();
-  for (const market of markets) {
-    if (!market?.id || market.state === 'resolved') continue;
-    const key = market.eventId || market.id;
-    if (!events.has(key)) events.set(key, { key, eventId: market.eventId ?? null, markets: [] });
-    events.get(key).markets.push(market);
-  }
-  return [...events.values()];
-}
 
 // Hour and day notional plus how far the price moved (in points) over the day.
 export function wormHotMetrics(history) {
@@ -97,9 +87,10 @@ export default function WormHotCarousel({ markets, lang }) {
   const en = lang === 'en';
   const isMobile = useIsMobile();
   const navigate = useNavigate();
-  const candidates = useMemo(() => groupWormEvents(markets ?? []).slice(0, CANDIDATE_EVENTS), [markets]);
+  const candidates = useMemo(() => groupWormTrendingEvents(markets ?? []).slice(0, CANDIDATE_EVENTS), [markets]);
   const candidateKey = candidates.map(event => event.key).join('|');
   const [hourly, setHourly] = useState(null);
+  const [fullEvents, setFullEvents] = useState(() => new Map());
 
   useEffect(() => {
     if (!candidates.length) return undefined;
@@ -118,25 +109,26 @@ export default function WormHotCarousel({ markets, lang }) {
 
   const current = hourly?.key === candidateKey ? hourly : null;
   const slides = useMemo(() => {
-    const rows = candidates.map((event, index) => {
+    const rows = candidates.flatMap((event, index) => {
+      const detail = fullEvents.get(`${lang}:${event.eventId}`);
+      const chartMarkets = wormTrendingChartMarkets(event, detail);
+      if (!chartMarkets.length) return [];
       const sum = key => event.markets.reduce((total, market) => total + (current?.metrics.get(market.id)?.[key] ?? 0), 0);
       const move = Math.max(0, ...event.markets.map(market => current?.metrics.get(market.id)?.move ?? 0));
-      return { ...event, index, hourVolume: sum('hour'), dayVolume: sum('day'), move };
+      return [{ ...event, chartMarkets, index, hourVolume: sum('hour'), dayVolume: sum('day'), move }];
     });
     if (!current) return rows.slice(0, SLIDES);
     // Quiet events (no trades and a flat price all day) only fill in when there are too few active ones.
     const active = rows.filter(row => row.dayVolume > 0 || row.move >= 0.5);
     const quiet = rows.filter(row => !active.includes(row));
     return [...rankWormHotEvents(active), ...quiet].slice(0, SLIDES);
-  }, [candidates, current]);
+  }, [candidates, current, fullEvents, lang]);
 
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const touchStartX = useRef(null);
   const count = slides.length;
-  // The home list carries one contract per event; the visible slide loads the whole event
-  // so the card shows the event's title and its leading options, Polymarket style.
-  const [fullEvents, setFullEvents] = useState(() => new Map());
+  // Only the visible parent loads detail for its latest options and prices.
   const activeEventId = slides[index]?.eventId;
   const activeEventKey = `${lang}:${activeEventId}`;
   useEffect(() => {
@@ -158,7 +150,6 @@ export default function WormHotCarousel({ markets, lang }) {
   }, [paused, count, index]);
 
   if (!count) return null;
-  const pathFor = event => (event.eventId ? wormEventPath(event.eventId) : wormMarketPath(event.markets[0].id));
   // Leading options first: order an event's contracts by their current chance.
   const chances = markets => new Map(markets.map(market => [market.id, wormLastYesTrade(market) ?? -1]));
 
@@ -210,14 +201,11 @@ export default function WormHotCarousel({ markets, lang }) {
         <div className="points-activity-stack">
           {slides.map((event, i) => {
             const isActive = i === index;
-            const full = fullEvents.get(`${lang}:${event.eventId}`);
-            const openMarkets = full?.markets?.filter(market => market.state !== 'resolved');
-            const eventMarkets = openMarkets?.length ? openMarkets : event.markets;
+            const eventMarkets = event.chartMarkets;
             const order = chances(eventMarkets);
-            const lead = localizeWormMarket(event.markets[0], lang);
-            const title = (lang === 'es' ? full?.localizedTitle : null) || full?.title || lead.eventTitle || lead.title;
+            const title = (lang === 'es' ? event.localizedTitle : null) || event.title;
             const logo = event.markets[0].eventThumbnail || event.markets[0].eventLogo || event.markets[0].logo;
-            const path = pathFor(event);
+            const path = wormEventPath(event.eventId);
             return (
               <div
                 key={event.key}
