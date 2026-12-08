@@ -28,7 +28,7 @@ export default function WormEventRow({ market, lang, volume, selected, onPick, r
           {localized.title}
         </Link>
         <span className="worm-event-row-volume">
-          {Number.isFinite(amount) && amount > 0 ? `${wormDollars(amount, lang)} Vol.` : (en ? 'No volume yet' : 'Sin volumen aún')}
+          {Number.isFinite(amount) ? `${wormDollars(amount, lang)} Vol.` : (en ? 'Loading volume…' : 'Cargando volumen…')}
         </span>
       </div>
       <strong className="worm-event-row-percent points-ui-number" aria-label={en ? 'Chance' : 'Probabilidad'}>{percent}</strong>
