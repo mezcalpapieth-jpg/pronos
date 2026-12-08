@@ -110,7 +110,7 @@ export default function WormHotCarousel({ markets, lang }) {
       .then(histories => {
         if (controller.signal.aborted) return;
         const metrics = new Map(ids.map((id, index) => [id, wormHotMetrics(histories[index])]));
-        setHourly({ key: candidateKey, metrics, volumes: new Map([...metrics].map(([id, row]) => [id, row.day])) });
+        setHourly({ key: candidateKey, metrics });
       });
     return () => controller.abort();
     // candidateKey captures the candidate set; the array identity changes every render.
@@ -139,14 +139,17 @@ export default function WormHotCarousel({ markets, lang }) {
   // so the card shows the event's title and its leading options, Polymarket style.
   const [fullEvents, setFullEvents] = useState(() => new Map());
   const activeEventId = slides[index]?.eventId;
+  const activeEventKey = `${lang}:${activeEventId}`;
   useEffect(() => {
-    if (!activeEventId || fullEvents.has(activeEventId)) return undefined;
+    if (!activeEventId || fullEvents.has(activeEventKey)) return undefined;
     const controller = new AbortController();
     wormClient.event(activeEventId, { lang, signal: controller.signal })
-      .then(detail => setFullEvents(map => new Map(map).set(activeEventId, detail)))
+      .then(detail => {
+        if (!controller.signal.aborted) setFullEvents(map => new Map(map).set(activeEventKey, detail));
+      })
       .catch(() => {});
     return () => controller.abort();
-  }, [activeEventId, fullEvents, lang]);
+  }, [activeEventId, activeEventKey, fullEvents, lang]);
   const go = next => setIndex(((next % count) + count) % count);
   useEffect(() => { if (index >= count) setIndex(0); }, [count, index]);
   useEffect(() => {
@@ -208,8 +211,9 @@ export default function WormHotCarousel({ markets, lang }) {
         <div className="points-activity-stack">
           {slides.map((event, i) => {
             const isActive = i === index;
-            const full = event.eventId ? fullEvents.get(event.eventId) : null;
-            const eventMarkets = full?.markets?.length ? full.markets.filter(market => market.state !== 'resolved') : event.markets;
+            const full = fullEvents.get(`${lang}:${event.eventId}`);
+            const openMarkets = full?.markets?.filter(market => market.state !== 'resolved');
+            const eventMarkets = openMarkets?.length ? openMarkets : event.markets;
             const order = chances(eventMarkets);
             const lead = localizeWormMarket(event.markets[0], lang);
             const title = (lang === 'es' ? full?.localizedTitle : null) || full?.title || lead.eventTitle || lead.title;
@@ -260,10 +264,10 @@ export default function WormHotCarousel({ markets, lang }) {
                   </div>
                   <footer className="worm-hot-footer">
                     <span>
-                      {en ? 'Vol 24h' : 'Vol 24 h'} <strong>${money.format(event.dayVolume)}</strong>
-                      {' · '}{en ? '1h' : '1 h'} <strong>${money.format(event.hourVolume)}</strong>
-                      {event.move >= 1 && <>{' · '}{en ? 'Moved' : 'Movió'} <strong>{Math.round(event.move)} pts</strong></>}
-                      {' · '}{eventMarkets.length} {en ? (eventMarkets.length === 1 ? 'market' : 'markets') : (eventMarkets.length === 1 ? 'mercado' : 'mercados')}
+                      {event.dayVolume > 0 && <>{en ? 'Vol 24h' : 'Vol 24 h'} <strong>${money.format(event.dayVolume)}</strong>{' · '}</>}
+                      {event.hourVolume > 0 && <>{en ? '1h' : '1 h'} <strong>${money.format(event.hourVolume)}</strong>{' · '}</>}
+                      {event.move >= 1 && <>{en ? 'Moved' : 'Movió'} <strong>{Math.round(event.move)} pts</strong>{' · '}</>}
+                      {eventMarkets.length} {en ? (eventMarkets.length === 1 ? 'market' : 'markets') : (eventMarkets.length === 1 ? 'mercado' : 'mercados')}
                     </span>
                     <button type="button" className="points-activity-open" tabIndex={isActive ? 0 : -1} onClick={() => navigate(path)}>
                       {en ? 'Open' : 'Abrir'} <ArrowRight aria-hidden="true" size={14} />

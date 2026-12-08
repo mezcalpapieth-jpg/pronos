@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Button, Input, Modal, Tabs } from '../ui/index.jsx';
+import { Button, Modal, Tabs } from '../ui/index.jsx';
 
 // Sandbox only: shows how a user adds pesos with a card or Apple Pay and lands
 // on a stablecoin balance in their Pronos Solana wallet. Nothing is charged and
@@ -22,9 +22,9 @@ function steps(en) {
 
 function kycSteps(en) {
   return [
-    label(en, 'ID read', 'INE leída'),
-    label(en, 'Selfie matches your ID', 'Tu selfie coincide con tu INE'),
-    label(en, 'Identity verified', 'Identidad verificada'),
+    label(en, 'Test ID read', 'INE de prueba leída'),
+    label(en, 'Test selfie matched', 'Selfie de prueba validada'),
+    label(en, 'Simulation complete', 'Simulación completada'),
   ];
 }
 
@@ -38,7 +38,7 @@ export default function OnRampSandbox({ lang, wallet, onDone }) {
   const [amount, setAmount] = useState(AMOUNTS[1]);
   const [stage, setStage] = useState('amount');
   const [done, setDone] = useState(0);
-  const [kyc, setKyc] = useState({ name: '', curp: '', id: false, selfie: false });
+  const [kyc, setKyc] = useState({ id: false, selfie: false });
   const opener = useRef(null);
   const list = stage === 'checking' ? kycSteps(en) : steps(en);
 
@@ -76,7 +76,7 @@ export default function OnRampSandbox({ lang, wallet, onDone }) {
     setStage('checking');
   }
 
-  const kycReady = kyc.name.trim() && kyc.curp.trim() && kyc.id && kyc.selfie;
+  const kycReady = kyc.id && kyc.selfie;
 
   return (
     <div className="onramp-sandbox">
@@ -93,34 +93,26 @@ export default function OnRampSandbox({ lang, wallet, onDone }) {
 
           {stage === 'kyc' && (
             <form className="onramp-sandbox-kyc" onSubmit={verify}>
-              <strong>{label(en, 'Verify your identity', 'Verifica tu identidad')}</strong>
+              <strong>{label(en, 'Simulate identity verification', 'Simular verificación de identidad')}</strong>
               <p className="onramp-sandbox-note">
-                {label(en, 'Required once before your first deposit. Simulated for this demo.',
-                  'Se pide una sola vez antes de tu primer depósito. Simulado para esta demo.')}
+                {label(en, 'The demo uses a test identity.', 'La demo usa una identidad de prueba.')}
               </p>
-              <label>{label(en, 'Full name', 'Nombre completo')}
-                <Input value={kyc.name} autoComplete="off" onChange={e => setKyc({ ...kyc, name: e.target.value })} />
-              </label>
-              <label>CURP
-                <Input value={kyc.curp} autoComplete="off" maxLength={18}
-                  onChange={e => setKyc({ ...kyc, curp: e.target.value.toUpperCase() })} />
-              </label>
               <div className="onramp-sandbox-kyc-actions">
                 <Button data-state={kyc.id ? 'done' : undefined} onClick={() => setKyc({ ...kyc, id: true })}>
-                  {kyc.id ? '✓ ' + label(en, 'ID scanned', 'INE escaneada') : label(en, 'Scan your ID (INE)', 'Escanear tu INE')}
+                  {kyc.id ? label(en, 'Test ID ready', 'INE de prueba lista') : label(en, 'Use test ID', 'Usar INE de prueba')}
                 </Button>
                 <Button data-state={kyc.selfie ? 'done' : undefined} onClick={() => setKyc({ ...kyc, selfie: true })}>
-                  {kyc.selfie ? '✓ ' + label(en, 'Selfie taken', 'Selfie lista') : label(en, 'Take a selfie', 'Tomar selfie')}
+                  {kyc.selfie ? label(en, 'Test selfie ready', 'Selfie de prueba lista') : label(en, 'Use test selfie', 'Usar selfie de prueba')}
                 </Button>
               </div>
               <Button type="submit" variant="primary" disabled={!kycReady}>
-                {label(en, 'Verify identity', 'Verificar identidad')}
+                {label(en, 'Run simulation', 'Iniciar simulación')}
               </Button>
             </form>
           )}
 
           {stage === 'verified' && <>
-            <p role="status"><strong>{label(en, 'Identity verified. You can add pesos now.', 'Identidad verificada. Ya puedes agregar pesos.')}</strong></p>
+            <p role="status"><strong>{label(en, 'Simulation complete. Continue to the test deposit.', 'Simulación completada. Continúa al depósito de prueba.')}</strong></p>
             <Button variant="primary" onClick={() => setStage('amount')}>{label(en, 'Continue', 'Continuar')}</Button>
           </>}
 

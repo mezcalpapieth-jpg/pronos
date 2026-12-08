@@ -16,6 +16,7 @@ import { WORM_SOLANA_DEMO } from '../../shared/worm-solana-demo.js';
 const appDir = fileURLToPath(new URL('../', import.meta.url));
 const buildTarget = process.env.WORM_PILOT_BUILD_TARGET === 'solana' ? 'solana' : 'points';
 const basePath = `/${buildTarget}`;
+const apiPath = url => new URL(url).pathname.replace(/^\/solana(?=\/api\/)/, '');
 const hash = text => createHash('sha256').update(text).digest('hex');
 const { eventId, marketId } = WORM_SOLANA_DEMO;
 const siblingId = 'Cij9jqo6hJA6DfViZgaRd9iQ3pTHBy737pAgBqTaFfFW';
@@ -149,9 +150,10 @@ async function run(browser, origin) {
     const request = route.request();
     const url = new URL(request.url());
     if (url.origin !== origin) return route.abort();
+    const path = apiPath(request.url());
     const success = data => route.fulfill({ json: { ok: true, data } });
     const error = (status, code) => route.fulfill({ status, json: { ok: false, error: code } });
-    if (url.pathname === '/api/worm-solana-demo') {
+    if (path === '/api/worm-solana-demo') {
       const view = url.searchParams.get('view');
       if (request.method() === 'GET') {
         if (view === 'markets') {
@@ -219,17 +221,19 @@ async function run(browser, origin) {
       return success({ operation: saved.operation });
     }
 
-    if (url.pathname === '/api/points/auth/me') {
+    if (path === '/api/points/auth/me') {
       return route.fulfill({ json: adminSignedIn
         ? { authenticated: true, username: 'mezcal', suborgId: 'test-suborg' } : { authenticated: false } });
     }
-    if (url.pathname === '/api/points/admin/markets') {
+    if (path === '/api/points/admin/markets') {
       return route.fulfill({ json: { markets: [] } });
     }
-    if (url.pathname === '/api/worm-preview') {
+    if (path === '/api/worm-preview') {
       const view = url.searchParams.get('view');
-      if (view === 'markets' && url.searchParams.get('category') === 'crypto') {
-        return success({ source: 'worm', readOnly: true, markets: marketRows, nextCursor: null, hasMore: false });
+      if (view === 'markets') {
+        const category = url.searchParams.get('category');
+        const markets = category === 'crypto' ? marketRows : category ? [] : [marketRows[0]];
+        return success({ source: 'worm', readOnly: true, markets, nextCursor: null, hasMore: false });
       }
       if (view === 'event') return success({ source: 'worm', readOnly: true, eventId, title: marketTitle,
         category: 'crypto', markets: marketRows, solanaDemo: { marketId } });
@@ -239,7 +243,7 @@ async function run(browser, origin) {
       }
       return error(404, 'not_mocked');
     }
-    if (url.pathname.startsWith('/api/')) return route.fulfill({ status: 404, json: {} });
+    if (path.startsWith('/api/')) return route.fulfill({ status: 404, json: {} });
     await route.continue();
   });
 
@@ -270,6 +274,10 @@ async function run(browser, origin) {
       assert.equal(await page.locator('[data-worm-devnet-market]').count(), 0);
     }
     assert.equal(catalogReads, 0, 'Public pages requested the Devnet catalog');
+    const slide = page.locator(`[data-worm-hot-slide="${eventId}"]`);
+    await see(slide.getByRole('heading', { name: marketTitle }));
+    await see(slide.getByText(`${marketRows.length} markets`, { exact: true }));
+    assert.equal(await slide.locator('.worm-hot-options li').count(), 4);
     await page.getByRole('button', { name: 'Crypto', exact: true }).click();
     await page.waitForURL(origin + basePath + '/c/crypto');
     await page.locator(`[data-worm-event="${eventId}"] .worm-event-card-link`).first().click();
@@ -284,7 +292,7 @@ async function run(browser, origin) {
     items.map(row => row.getAttribute('data-worm-event-market')).sort());
   assert.deepEqual(rows, [...marketIds].sort());
   await Promise.all([
-    page.waitForResponse(item => new URL(item.url()).pathname === '/api/worm-solana-demo' && item.status() === 200),
+    page.waitForResponse(item => apiPath(item.url()) === '/api/worm-solana-demo' && item.status() === 200),
     page.locator('a[data-worm-solana-demo="' + marketId + '"]').click(),
   ]);
   assert.equal(new URL(page.url()).pathname, marketPath(marketId));
@@ -305,6 +313,12 @@ async function run(browser, origin) {
   // Sandbox on-ramp: simulated Apple Pay deposit, no API call or signature.
   await button('Add pesos with Apple Pay').click();
   const onRamp = page.getByRole('dialog', { name: 'Add pesos' });
+  await see(onRamp.getByText('The demo uses a test identity.'));
+  assert.equal(await onRamp.locator('input').count(), 0);
+  await onRamp.getByRole('button', { name: 'Use test ID' }).click();
+  await onRamp.getByRole('button', { name: 'Use test selfie' }).click();
+  await onRamp.getByRole('button', { name: 'Run simulation' }).click();
+  await onRamp.getByRole('button', { name: 'Continue', exact: true }).click();
   await onRamp.getByRole('button', { name: 'Pay with Apple Pay' }).click();
   await Promise.all([
     page.waitForResponse(item => new URL(item.url()).searchParams.get('view') === 'position'),
@@ -388,7 +402,7 @@ async function run(browser, origin) {
   assert.equal(pilotReads, previousPilotReads);
   gate = 'disabled';
   await Promise.all([
-    page.waitForResponse(item => new URL(item.url()).pathname === '/api/worm-solana-demo' && item.status() === 404),
+    page.waitForResponse(item => apiPath(item.url()) === '/api/worm-solana-demo' && item.status() === 404),
     page.goto(origin + marketPath(marketId)),
   ]);
   await see(panel.getByRole('heading', { name: 'Pick an outcome' }));
@@ -396,16 +410,8 @@ async function run(browser, origin) {
   if (buildTarget === 'solana') {
     adminSignedIn = true;
     await page.goto(origin + basePath + '/admin?tab=markets&provider=worm');
-    const catalogButton = page.getByRole('button', { name: 'Solana Devnet', exact: true });
-    await see(catalogButton);
-    assert.equal(catalogReads, 0, 'The Devnet catalog needs to load on demand');
-    await catalogButton.click();
-    await see(page.getByRole('heading', { name: 'Mercados de Solana Devnet' }));
-    const devnetLink = page.locator(`[data-worm-devnet-market="${marketId}"]`);
-    await see(devnetLink);
-    assert.equal(await devnetLink.getAttribute('href'), marketPath(marketId));
-    assert.match(await devnetLink.innerText(), /SOL cae a \$50/);
-    assert.equal(catalogReads, 1);
+    await see(page.getByText('No tienes acceso de admin.'));
+    assert.equal(catalogReads, 0, 'The Solana build must not request the admin catalog');
   }
   assert.deepEqual(pageErrors, []);
   await context.close();
@@ -428,7 +434,7 @@ try {
   const port = server.httpServer.address().port;
   browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || undefined });
   await run(browser, 'http://127.0.0.1:' + port);
-  console.log('Passed localhost SOL pilot smoke: full event, gated wallets, tamper/cancel, buy recovery, finalized claim and admin catalog visibility.');
+  console.log('Passed localhost SOL pilot smoke: full event, test deposit, gated wallets, tamper/cancel, buy recovery, finalized claim and Solana admin isolation.');
 } finally {
   await browser?.close();
   if (outDir) await new Promise(resolve => server.httpServer.close(resolve));
