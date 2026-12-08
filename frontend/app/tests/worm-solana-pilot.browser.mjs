@@ -370,6 +370,14 @@ async function run(browser, origin) {
   assert.equal(await count(button('Review claim')), 0);
   assert.equal(submits, 4);
 
+  // Event rows open the same buy sheet in place, without leaving the event page.
+  await page.goto(origin + parentPath);
+  await page.locator('[data-worm-event-market="' + marketId + '"] [data-worm-buy-outcome="yes"]').first().click();
+  await see(page.locator('.worm-pilot-modal'));
+  assert.equal(new URL(page.url()).pathname, parentPath);
+  if (process.env.WORM_PILOT_SCREENSHOT) await page.screenshot({ path: process.env.WORM_PILOT_SCREENSHOT });
+  await page.keyboard.press('Escape');
+
   const previousPilotReads = pilotReads;
   await page.goto(origin + marketPath(siblingId));
   await see(page.getByRole('heading', { level: 1, name: /40/ }));

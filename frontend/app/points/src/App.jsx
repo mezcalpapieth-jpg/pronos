@@ -478,7 +478,7 @@ function Shell({ onOpenLogin, isAdmin }) {
             <Route path={`${WORM_SPORTS_EVENT_PATH}/:eventId`} element={<PointsWormSportsEvent />} />
           )}
           {PointsWormEvent && (
-            <Route path={`${WORM_EVENT_PATH}/:eventId`} element={<PointsWormEvent />} />
+            <Route path={`${WORM_EVENT_PATH}/:eventId`} element={<PointsWormEvent onOpenLogin={onOpenLogin} />} />
           )}
           {PointsWormOscars && (
             <Route path={`${WORM_OSCARS_PATH}/:year`} element={<PointsWormOscars />} />

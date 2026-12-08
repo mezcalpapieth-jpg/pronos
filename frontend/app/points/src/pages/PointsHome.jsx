@@ -51,6 +51,7 @@ import { openWormTrendingMarkets, orderWormTrendingCards } from '../lib/wormTren
 import PointsMarketSort from '../components/PointsMarketSort.jsx';
 import { orderPointsMarkets, resolvePointsMarketSort } from '@app/lib/pointsMarketOrdering.js';
 import PointsActivityCarousel from '../components/PointsActivityCarousel.jsx';
+import WormHotCarousel from '../components/WormHotCarousel.jsx';
 import { ActivityCarouselSkeleton, MarketGridSkeleton } from '../components/PointsSkeleton.jsx';
 import CombinadaMarketPickerDrawer from '../components/CombinadaMarketPickerDrawer.jsx';
 import {
@@ -483,7 +484,11 @@ export default function PointsHome({ onOpenLogin }) {
           the chart + tape batches it fires itself. Hidden while searching:
           a query means the user is hunting for one market, not browsing
           what's hot. */}
-      {!error && !searchQuery && trendingView === 'markets' && (
+      {wormDiscovery && !searchQuery && trendingView === 'markets' && (
+        <WormHotCarousel markets={wormMarkets} lang={lang} />
+      )}
+
+      {!wormDiscovery && !error && !searchQuery && trendingView === 'markets' && (
         loading
           ? <ActivityCarouselSkeleton isMobile={isMobile} />
           : <PointsActivityCarousel markets={carouselMarkets} count={7} />

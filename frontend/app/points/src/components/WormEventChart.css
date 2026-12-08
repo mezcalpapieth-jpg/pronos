@@ -1,0 +1,50 @@
+.worm-event-chart {
+  display: grid;
+  gap: 10px;
+}
+
+.worm-event-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.worm-event-chart-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+}
+
+.worm-event-chart-legend strong {
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.worm-event-chart-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.worm-event-chart-plot {
+  position: relative;
+}
+
+.worm-event-chart-status {
+  display: grid;
+  place-items: center;
+  min-height: inherit;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.worm-event-chart-footer {
+  display: flex;
+  justify-content: flex-end;
+}

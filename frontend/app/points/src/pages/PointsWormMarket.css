@@ -99,6 +99,10 @@
   padding: 14px clamp(8px, 1vw, 14px) 12px;
 }
 
+.worm-chart-plot {
+  position: relative;
+}
+
 .worm-chart-close {
   margin: 4px 0 0;
   color: var(--text-secondary);
