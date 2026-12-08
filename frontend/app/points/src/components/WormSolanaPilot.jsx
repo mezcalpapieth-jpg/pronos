@@ -3,6 +3,7 @@ import {
   enablePointsSolanaWallet, findPointsSolanaWallet, pointsSolanaWalletEnabled, signPointsSolanaTransaction, usePointsAuth,
 } from '@app/lib/pointsAuth.js';
 import { Button, Tabs } from '../ui/index.jsx';
+import OnRampSandbox from './OnRampSandbox.jsx';
 import {
   formatPilotUnits, pilotRequest, pilotWallets, verifiedSignedBytes, verifyPilotConfig,
   verifyPilotOperation, verifyPilotPosition, verifyPilotTransaction, verifyPostedSignature, verifyStoredSignature,
@@ -425,6 +426,10 @@ function Participant({ config: publicConfig, en, identity, authLoading, onOpenLo
   const wallets = provider ? [] : pilotWallets();
   return (
     <div className="worm-pilot" aria-busy={busy}>
+      <OnRampSandbox lang={en ? 'en' : 'es'} wallet={provider ? address : embeddedAddress} onDone={() => {
+        const version = active.current;
+        if (provider) loadPosition().then(fresh => { if (version === active.current) setPosition(fresh); }).catch(() => {});
+      }} />
       {!provider ? <>
         <p>{label(en, 'Connect an approved wallet with test MXNP and Devnet SOL for network fees.',
           'Conecta tu cartera asignada. Necesita MXNP de prueba y SOL de Devnet para las comisiones de red.')}</p>
