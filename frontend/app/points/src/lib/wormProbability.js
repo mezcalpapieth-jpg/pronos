@@ -24,8 +24,9 @@ export function wormBinaryProbability(book, market) {
     if (last) { yes = last.price; reference = true; }
   }
   if (!Number.isFinite(yes)) return null;
-  yes = Math.min(1, Math.max(0, yes));
-  return { yes, no: 1 - yes, reference };
+  // Round once to a tenth of a cent so the two sides shown always add to exactly 100¢.
+  yes = Math.round(Math.min(1, Math.max(0, yes)) * 1000) / 1000;
+  return { yes, no: Math.round((1 - yes) * 1000) / 1000, reference };
 }
 
 // Polymarket-style cents with one decimal: 0.375 -> "37.5¢".

@@ -149,6 +149,8 @@ async function run(browser, origin) {
     const request = route.request();
     const url = new URL(request.url());
     if (url.origin !== origin) return route.abort();
+    // The tournament build serves its API under /solana/api.
+    if (url.pathname.startsWith(basePath + '/api/')) url.pathname = url.pathname.slice(basePath.length);
     const success = data => route.fulfill({ json: { ok: true, data } });
     const error = (status, code) => route.fulfill({ status, json: { ok: false, error: code } });
     if (url.pathname === '/api/worm-solana-demo') {
@@ -284,7 +286,7 @@ async function run(browser, origin) {
     items.map(row => row.getAttribute('data-worm-event-market')).sort());
   assert.deepEqual(rows, [...marketIds].sort());
   await Promise.all([
-    page.waitForResponse(item => new URL(item.url()).pathname === '/api/worm-solana-demo' && item.status() === 200),
+    page.waitForResponse(item => new URL(item.url()).pathname.endsWith('/api/worm-solana-demo') && item.status() === 200),
     page.locator('a[data-worm-solana-demo="' + marketId + '"]').click(),
   ]);
   assert.equal(new URL(page.url()).pathname, marketPath(marketId));
@@ -372,6 +374,10 @@ async function run(browser, origin) {
 
   // Event rows open the same buy sheet in place, without leaving the event page.
   await page.goto(origin + parentPath);
+  // Picking any row's Sí/No loads that contract and side into the trade box.
+  await page.locator('[data-worm-event-market="' + siblingId + '"] [data-worm-buy-outcome="no"]').first().click();
+  await see(page.locator('[data-worm-trade-panel="' + siblingId + '"]'));
+  assert.equal(await page.locator('.worm-event-trade-side.is-no').getAttribute('aria-pressed'), 'true');
   await page.locator('[data-worm-event-market="' + marketId + '"] [data-worm-buy-outcome="yes"]').first().click();
   await see(page.locator('[data-worm-trade-panel="' + marketId + '"]'));
   await page.getByRole('button', { name: '+$10', exact: true }).click();
@@ -388,7 +394,7 @@ async function run(browser, origin) {
   assert.equal(pilotReads, previousPilotReads);
   gate = 'disabled';
   await Promise.all([
-    page.waitForResponse(item => new URL(item.url()).pathname === '/api/worm-solana-demo' && item.status() === 404),
+    page.waitForResponse(item => new URL(item.url()).pathname.endsWith('/api/worm-solana-demo') && item.status() === 404),
     page.goto(origin + marketPath(marketId)),
   ]);
   await see(panel.getByRole('heading', { name: 'Pick an outcome' }));
