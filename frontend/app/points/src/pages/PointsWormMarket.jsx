@@ -295,6 +295,7 @@ function WormMarketDetail({ id, lang, onOpenLogin }) {
   const [error, setError] = useState('');
   const [tradeSide, setTradeSide] = useState('buy');
   const [tradeSelection, setTradeSelection] = useState(null);
+  const [demoBuyRequest, setDemoBuyRequest] = useState(null);
   const titleRef = useRef(null);
   const tradePanelRef = useRef(null);
   useEffect(() => {
@@ -401,13 +402,14 @@ function WormMarketDetail({ id, lang, onOpenLogin }) {
           <aside className="external-detail-secondary worm-market-sidebar" aria-label={en ? 'Market actions and rules' : 'Operaciones y reglas del mercado'}>
             {(open || isDemo) && (
               <section className="external-panel worm-trade-rail" ref={tradePanelRef} tabIndex={-1} aria-label={tradeLabel}>
-                {open && <WormFeeEstimate marketId={id} lang={lang}
+                {open && !isDemo && <WormFeeEstimate marketId={id} lang={lang}
                   side={tradeSide} onSideChange={setTradeSide} outcome={tradeOutcome} onOutcomeChange={chooseTradeOutcome}
                   outcomes={tradeOutcomes} />}
                 {isDemo && (
                   <Suspense fallback={null}>
                     <WormSolanaPilot marketId={id} lang={lang} onOpenLogin={onOpenLogin}
-                      side={tradeOutcome} onSideChange={chooseTradeOutcome} />
+                      side={tradeOutcome} onSideChange={chooseTradeOutcome} outcomes={tradeOutcomes}
+                      title={card?.displayTitle || card?.title} buyRequest={demoBuyRequest} />
                   </Suspense>
                 )}
               </section>
@@ -421,11 +423,11 @@ function WormMarketDetail({ id, lang, onOpenLogin }) {
       )}
       {showMobileBuyBar && (
         <MobileMarketBuyBar tradePanelRef={tradePanelRef}
-          label={en ? 'Estimate a purchase' : 'Estimar una compra'}
+          label={isDemo ? (en ? 'Buy' : 'Comprar') : (en ? 'Estimate a purchase' : 'Estimar una compra')}
           outcomes={tradeOutcomes.map(option => ({
             label: option.label,
             percent: option.buyPrice == null ? null : Math.round(option.buyPrice * 100),
-            onBuy: () => openBuyEstimate(option.side),
+            onBuy: () => isDemo ? setDemoBuyRequest({ side: option.side }) : openBuyEstimate(option.side),
           }))} />
       )}
     </main>

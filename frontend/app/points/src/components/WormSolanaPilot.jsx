@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   enablePointsSolanaWallet, findPointsSolanaWallet, pointsSolanaWalletEnabled, signPointsSolanaTransaction, usePointsAuth,
 } from '@app/lib/pointsAuth.js';
-import { Button, Tabs } from '../ui/index.jsx';
+import { Button, Modal, Tabs } from '../ui/index.jsx';
+import OnRampSandbox from './OnRampSandbox.jsx';
 import {
   formatPilotUnits, pilotRequest, pilotWallets, verifiedSignedBytes, verifyPilotConfig,
   verifyPilotOperation, verifyPilotPosition, verifyPilotTransaction, verifyPostedSignature, verifyStoredSignature,
@@ -95,65 +96,57 @@ function errorText(error, en, operationStarted = false) {
 function Status({ operation, awaitingSubmission, en }) {
   if (!operation) return null;
   const states = {
-    issued: awaitingSubmission ? label(en, 'Awaiting submission confirmation', 'Pendiente de confirmar el envío')
-      : label(en, 'Awaiting signature', 'Pendiente de firma'),
-    pending: label(en, 'Waiting for Devnet finalization', 'Esperando la confirmación final en Devnet'),
-    finalized: label(en, 'Finalized on Devnet', 'Confirmado en Devnet'),
-    failed: label(en, 'Transaction failed on Devnet', 'La transacción falló en Devnet'),
-    expired: label(en, 'Transaction expired', 'La transacción caducó'),
+    issued: awaitingSubmission ? label(en, 'Confirming your purchase…', 'Confirmando tu compra…')
+      : label(en, 'Waiting for your confirmation', 'Esperando tu confirmación'),
+    pending: label(en, 'Confirming on Solana…', 'Confirmando en Solana…'),
+    finalized: label(en, 'Done · confirmed on Solana', 'Listo · confirmado en Solana'),
+    failed: label(en, 'The transaction did not go through', 'La operación no se completó'),
+    expired: label(en, 'The price expired. Try again.', 'El precio caducó. Vuelve a intentarlo.'),
   };
   return (
     <div className="worm-pilot-status" role="status" data-worm-solana-operation={operation.state}>
       <span>{states[operation.state]}</span>
       {operation.signature && (
         <a href={'https://explorer.solana.com/tx/' + operation.signature + '?cluster=devnet'} target="_blank" rel="noreferrer">
-          {label(en, 'View transaction', 'Ver transacción')}
+          {label(en, 'View on Solana Explorer', 'Ver en Solana Explorer')}
         </a>
       )}
     </div>
   );
 }
 
-function Review({ review, config, position, now, en, busy, onSign, onCancel }) {
+function QuoteRow({ name, value, tone }) {
+  return <div className="worm-pilot-quote-row"><dt>{name}</dt><dd data-tone={tone}>{value}</dd></div>;
+}
+
+function Review({ review, position, now, en, busy, onSign, onCancel }) {
   if (!review) return null;
   const { operation, verified } = review;
   const terms = verified.terms;
   const expired = operation.expiresAt <= now;
+  const isBuy = operation.kind === 'buy';
   return (
     <div className="worm-pilot-review">
-      <h3>{operation.kind === 'buy'
-        ? label(en, 'Review test buy', 'Revisa la compra de prueba')
-        : label(en, 'Review test claim', 'Revisa el cobro de prueba')}</h3>
-      <dl className="worm-pilot-facts">
+      <dl className="worm-pilot-quote">
         {terms && <>
-          <div><dt>{label(en, 'Test shares', 'Participaciones de prueba')}</dt>
-            <dd>{formatPilotUnits(terms.shares)} {review.selection.side === 'yes' ? label(en, 'Yes', 'Sí') : 'No'}</dd></div>
-          <div><dt>{label(en, 'Subtotal', 'Subtotal')}</dt><dd>{testAmount(terms.notional)}</dd></div>
-          <div><dt>{label(en, 'Protocol fee', 'Comisión del protocolo')}</dt><dd>{testAmount(terms.fee)}</dd></div>
-          <div><dt>{label(en, 'Total debit', 'Cargo total')}</dt><dd>{testAmount(terms.total)}</dd></div>
-          <div><dt>{label(en, 'Gross payout if correct', 'Pago bruto si aciertas')}</dt><dd>{testAmount(terms.shares)}</dd></div>
-          <div><dt>{label(en, 'Net profit if correct', 'Ganancia neta si aciertas')}</dt>
-            <dd>{signedTestAmount(terms.shares - terms.total)}</dd></div>
+          <QuoteRow name={label(en, 'Shares you receive', 'Acciones que recibes')}
+            value={formatPilotUnits(terms.shares) + ' ' + (review.selection.side === 'yes' ? label(en, 'Yes', 'Sí') : 'No')}
+            tone={review.selection.side} />
+          <QuoteRow name={label(en, 'Fee', 'Comisión')} value={testAmount(terms.fee)} />
+          <QuoteRow name={label(en, 'Total', 'Total')} value={testAmount(terms.total)} />
+          <QuoteRow name={label(en, 'Profit if correct', 'Ganancia si aciertas')}
+            value={(terms.shares >= terms.total ? '+' : '') + signedTestAmount(terms.shares - terms.total)} tone="good" />
         </>}
         {!terms && position.claimablePayout != null &&
-          <div><dt>{label(en, 'Claimable payout', 'Pago por cobrar')}</dt><dd>{testAmount(position.claimablePayout)}</dd></div>}
-        <div><dt>{label(en, 'Estimated Devnet fee', 'Comisión estimada de Devnet')}</dt>
-          <dd>{formatPilotUnits(verified.feeLamports, 9)} SOL</dd></div>
-        {verified.rentalLamports > 0n && <div>
-          <dt>{label(en, 'Devnet account rent', 'Renta de cuentas en Devnet')}</dt>
-          <dd>{formatPilotUnits(verified.rentalLamports, 9)} SOL</dd>
-        </div>}
-        <div><dt>{label(en, 'Expires in', 'Caduca en')}</dt><dd>{Math.max(0, operation.expiresAt - now)} s</dd></div>
+          <QuoteRow name={label(en, 'Claimable payout', 'Pago por cobrar')} value={testAmount(position.claimablePayout)} tone="good" />}
+        <QuoteRow name={label(en, 'Price valid for', 'Precio válido por')} value={Math.max(0, operation.expiresAt - now) + ' s'} />
       </dl>
-      <p className="external-panel-note">
-        {label(en, 'Only sign with the assigned wallet on Solana Devnet.', 'Firma únicamente con la cartera asignada en Solana Devnet.')}
-        {' '}{shortWallet(config.wallet)}
-      </p>
       <div className="worm-pilot-actions">
-        <Button variant="primary" disabled={busy || expired} onClick={onSign}>
+        <Button variant="primary" className="worm-pilot-cta" data-side={isBuy ? review.selection.side : undefined}
+          disabled={busy || expired} onClick={onSign}>
           {review.signedTransaction
-            ? label(en, 'Retry the same Devnet transaction', 'Reintentar la misma transacción de Devnet')
-            : label(en, 'Sign and submit on Devnet', 'Firmar y enviar en Devnet')}
+            ? label(en, 'Retry', 'Reintentar')
+            : isBuy ? label(en, 'Confirm buy', 'Confirmar compra') : label(en, 'Confirm claim', 'Confirmar cobro')}
         </Button>
         {!review.signedTransaction && <Button disabled={busy} onClick={onCancel}>{label(en, 'Cancel', 'Cancelar')}</Button>}
       </div>
@@ -161,7 +154,7 @@ function Review({ review, config, position, now, en, busy, onSign, onCancel }) {
   );
 }
 
-function Participant({ config: publicConfig, en, identity, authLoading, onOpenLogin, side, onSideChange }) {
+function Participant({ config: publicConfig, en, identity, authLoading, onOpenLogin, side, onSideChange, outcomes, title, buyRequest }) {
   // Every request names the Worm child this panel trades.
   const call = (input, options) => request({ ...input, marketId: publicConfig.marketId }, options);
   const [connection, setConnection] = useState(null);
@@ -175,6 +168,9 @@ function Participant({ config: publicConfig, en, identity, authLoading, onOpenLo
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [showLogin, setShowLogin] = useState(false);
+  const [modal, setModal] = useState(null);
+  const opener = useRef(null);
+  const autoConnect = useRef(false);
   const active = useRef(0);
   const lock = useRef(false);
   const provider = connection?.provider;
@@ -421,88 +417,175 @@ function Participant({ config: publicConfig, en, identity, authLoading, onOpenLo
     setError('');
   }
 
+  useEffect(() => {
+    if (!buyRequest) return;
+    onSideChange(buyRequest.side);
+    setError('');
+    setModal('buy');
+  }, [buyRequest]);
+
+  // Signed-in users go straight to their Pronos wallet when the buy sheet opens.
+  useEffect(() => {
+    if (!modal || provider || !identity || needsActivation || autoConnect.current) return;
+    autoConnect.current = true;
+    connectEmbedded();
+  }, [modal, provider, identity, needsActivation]);
+
   const buyOpen = position?.marketStatus === 'open' && !position.buysPaused && now < config.cutoff;
-  const wallets = provider ? [] : pilotWallets();
+  const wallets = provider || pointsSolanaWalletEnabled ? [] : pilotWallets();
+  const canClaim = position?.marketStatus === 'finalized' && position.canClaim && !position.claimed;
+  const idle = position && (!operation || isTerminal(operation.state));
+  const sideLabel = side === 'yes' ? label(en, 'Yes', 'Sí') : 'No';
+  const askPrice = outcomes.find(option => option.side === side)?.buyPrice;
+  const estimatedCost = askPrice == null ? null : Number(shares) * askPrice;
+
+  function openModal(kind, event) {
+    opener.current = event?.currentTarget ?? null;
+    setError('');
+    setModal(kind);
+  }
+
+  function closeModal() {
+    if (busy) return;
+    setModal(null);
+  }
+
+  function signIn() {
+    setModal(null);
+    onOpenLogin?.();
+  }
+
+  function claim(event) {
+    openModal('claim', event);
+    prepare('claim');
+  }
+
   return (
     <div className="worm-pilot" aria-busy={busy}>
-      {!provider ? <>
-        <p>{label(en, 'Connect an approved wallet with test MXNP and Devnet SOL for network fees.',
-          'Conecta tu cartera asignada. Necesita MXNP de prueba y SOL de Devnet para las comisiones de red.')}</p>
-        {pointsSolanaWalletEnabled && !authLoading && (identity
-          ? <Button variant="primary" disabled={busy} onClick={connectEmbedded}>
-            {needsActivation
-              ? label(en, 'Activate Pronos Solana wallet', 'Activar cartera Solana de Pronos')
-              : label(en, 'Connect Pronos wallet', 'Conectar cartera Pronos')}
-          </Button>
-          : <Button variant="primary" onClick={onOpenLogin}>{label(en, 'Sign in to Pronos', 'Iniciar sesión en Pronos')}</Button>)}
-        {embeddedAddress && <div className="worm-pilot-wallet-address">
-          {label(en, 'Pronos Solana address', 'Dirección Solana de Pronos')} <code>{embeddedAddress}</code>
-        </div>}
-        {wallets.length > 0 && <div className="worm-pilot-actions">
-          {wallets.map(wallet => <Button key={wallet.name} disabled={busy} onClick={() => connect(wallet.provider)}>
-            {label(en, 'Connect', 'Conectar')} {wallet.name}
-          </Button>)}
-        </div>}
-        {!pointsSolanaWalletEnabled && !wallets.length && <p role="status">{label(en, 'Open this page with a Solana browser wallet and select Devnet.',
-          'Abre esta página con una cartera Solana en el navegador y selecciona Devnet.')}</p>}
-      </> : <>
-        <div className="worm-pilot-wallet">
-          <strong title={address}>{shortWallet(address)}</strong>
-          <Button disabled={busy} onClick={disconnect}>{label(en, 'Disconnect', 'Desconectar')}</Button>
-          <Button disabled={busy} onClick={() => perform(async version => {
-            const fresh = await loadPosition();
-            if (version === active.current) setPosition(fresh);
-          })}>{label(en, 'Refresh position', 'Actualizar posición')}</Button>
-        </div>
-        {connection.embedded && <div className="worm-pilot-wallet-address">
-          {label(en, 'Pronos Solana address', 'Dirección Solana de Pronos')} <code>{address}</code>
-        </div>}
-        {position && <div className="worm-pilot-wallet-address">
-          {label(en, 'Demo payouts go to this wallet’s test MXNP account',
-            'Los pagos de la demo van a la cuenta de MXNP de prueba de esta cartera')} <code>{position.tokenAccount}</code>
-        </div>}
-        {position && <dl className="worm-pilot-facts">
-          <div><dt>{label(en, 'Test balance', 'Saldo de prueba')}</dt><dd>{testAmount(position.tokenBalance)}</dd></div>
-          <div><dt>{label(en, 'Yes shares', 'Participaciones Sí')}</dt><dd>{formatPilotUnits(position.yesShares)}</dd></div>
-          <div><dt>{label(en, 'No shares', 'Participaciones No')}</dt><dd>{formatPilotUnits(position.noShares)}</dd></div>
-          {position.claimed && <div><dt>{label(en, 'Claimed', 'Cobrado')}</dt><dd>{testAmount(position.payout)}</dd></div>}
-          {position.marketStatus === 'finalized' && position.totalPaid > 0n && (position.claimed || position.claimablePayout != null) && (
-            <div><dt>{label(en, 'Net test result at settlement', 'Resultado neto de prueba al liquidar')}</dt>
-              <dd>{signedTestAmount((position.claimed ? position.payout : position.claimablePayout) - position.totalPaid)}</dd></div>
-          )}
-        </dl>}
-        <Status operation={operation} awaitingSubmission={Boolean(review?.signedTransaction)} en={en} />
-        {operation && !isTerminal(operation.state) &&
-          <Button disabled={busy} onClick={() => perform(version => refreshStatus(operation, version))}>
-            {label(en, 'Check attempt status', 'Consultar estado del intento')}
-          </Button>}
-        <Review review={review} config={config} position={position} now={now} en={en} busy={busy}
-          onSign={signAndSubmit} onCancel={cancelReview} />
-        {position && (!operation || isTerminal(operation.state)) && <>
-          {buyOpen && position.tokenBalance > 0n && <div className="worm-pilot-actions">
-            <Tabs label={label(en, 'Outcome', 'Resultado')} value={side} onChange={onSideChange}
-              options={[{ value: 'yes', label: label(en, 'Yes', 'Sí') }, { value: 'no', label: 'No' }]} />
-            <Tabs label={label(en, 'Test shares', 'Participaciones de prueba')} value={shares} onChange={setShares}
-              options={config.ticketShares.map(value => ({ value, label: value }))} />
-            <Button variant="primary" disabled={busy} onClick={() => prepare('buy')}>{label(en, 'Review buy', 'Revisar compra')}</Button>
-          </div>}
-          {buyOpen && position.tokenBalance === 0n && <p role="status">{label(en, 'Your test balance is empty. Ask the demo operator to fund the assigned wallet.',
-            'Tu saldo de prueba está vacío. Pide al operador de la demo que fondee la cartera asignada.')}</p>}
-          {position.marketStatus !== 'finalized' && !buyOpen &&
-            <p role="status">{label(en, 'Test buys are closed.', 'Las compras de prueba están cerradas.')}</p>}
-          {position.marketStatus === 'finalized' && position.canClaim && !position.claimed &&
-            <Button variant="primary" disabled={busy} onClick={() => prepare('claim')}>{label(en, 'Review claim', 'Revisar cobro')}</Button>}
-        </>}
-      </>}
-      {error && <p role="alert">{error}</p>}
-      {showLogin && <Button onClick={onOpenLogin}>{label(en, 'Sign in again', 'Volver a iniciar sesión')}</Button>}
+      {outcomes.length > 0 && <div className="worm-pilot-outcomes">
+        {outcomes.map(option => (
+          <button key={option.side} type="button" className="worm-pilot-outcome" data-side={option.side}
+            data-worm-pilot-outcome={option.side} onClick={event => { onSideChange(option.side); openModal('buy', event); }}>
+            <span>{option.label}</span>
+            <strong>{option.buyPrice == null ? '—' : Math.round(option.buyPrice * 100) + '%'}</strong>
+          </button>
+        ))}
+      </div>}
+      {position && (position.yesShares > 0n || position.noShares > 0n) && <dl className="worm-pilot-quote">
+        <QuoteRow name={label(en, 'Your Yes shares', 'Tus acciones Sí')} value={formatPilotUnits(position.yesShares)} tone="yes" />
+        <QuoteRow name={label(en, 'Your No shares', 'Tus acciones No')} value={formatPilotUnits(position.noShares)} tone="no" />
+        {position.claimed && <QuoteRow name={label(en, 'Claimed', 'Cobrado')} value={testAmount(position.payout)} tone="good" />}
+      </dl>}
+      {!modal && idle && canClaim &&
+        <Button variant="primary" className="worm-pilot-cta" disabled={busy} onClick={claim}>{label(en, 'Review claim', 'Cobrar')}</Button>}
+
+      {modal && (
+        <Modal className="worm-pilot-modal" aria-labelledby="worm-pilot-modal-title" onDismiss={closeModal}
+          returnFocusTo={opener.current}>
+          <div className="worm-pilot-modal-head">
+            <div>
+              <small>{modal === 'claim' ? label(en, 'Claim', 'Cobrar') : label(en, 'Buy', 'Comprar')}</small>
+              <h2 id="worm-pilot-modal-title" data-side={modal === 'buy' ? side : undefined}>
+                {modal === 'claim' ? label(en, 'Your payout', 'Tu pago') : sideLabel}
+              </h2>
+            </div>
+            <button type="button" className="worm-pilot-close" aria-label={label(en, 'Close', 'Cerrar')}
+              disabled={busy} onClick={closeModal}>✕</button>
+          </div>
+          {title && <p className="worm-pilot-modal-title">{title}</p>}
+
+          {!provider ? <div className="worm-pilot-connect">
+            {pointsSolanaWalletEnabled ? (authLoading
+              ? <p role="status">{label(en, 'Loading your account…', 'Cargando tu cuenta…')}</p>
+              : !identity ? <>
+                <p>{label(en, 'Sign in with your email to buy.', 'Inicia sesión con tu correo para comprar.')}</p>
+                <Button variant="primary" className="worm-pilot-cta" onClick={signIn}>{label(en, 'Sign in', 'Iniciar sesión')}</Button>
+              </> : busy
+                ? <p role="status">{label(en, 'Getting your account ready…', 'Preparando tu cuenta…')}</p>
+                : <Button variant="primary" className="worm-pilot-cta" onClick={connectEmbedded}>
+                  {needsActivation ? label(en, 'Activate my account', 'Activar mi cuenta') : label(en, 'Continue', 'Continuar')}
+                </Button>)
+              : <>
+                <p>{label(en, 'Connect the wallet approved for this demo.', 'Conecta la cartera aprobada para esta demo.')}</p>
+                {wallets.length > 0 && <div className="worm-pilot-actions">
+                  {wallets.map(wallet => <Button key={wallet.name} disabled={busy} onClick={() => connect(wallet.provider)}>
+                    {label(en, 'Connect', 'Conectar')} {wallet.name}
+                  </Button>)}
+                </div>}
+                {!wallets.length && <p role="status">{label(en, 'Open this page with a Solana browser wallet and select Devnet.',
+                  'Abre esta página con una cartera Solana en el navegador y selecciona Devnet.')}</p>}
+              </>}
+          </div> : <>
+            <div className="worm-pilot-balance">
+              <span>{label(en, 'Balance', 'Balance')}</span>
+              <strong>{position ? testAmount(position.tokenBalance) : '—'}</strong>
+            </div>
+            <OnRampSandbox lang={en ? 'en' : 'es'} wallet={address} onDone={() => {
+              const version = active.current;
+              loadPosition().then(fresh => { if (version === active.current) setPosition(fresh); }).catch(() => {});
+            }} />
+            {!(review && !review.signedTransaction) && <>
+            <Status operation={operation} awaitingSubmission={Boolean(review?.signedTransaction)} en={en} />
+            {operation && !isTerminal(operation.state) &&
+              <Button disabled={busy} onClick={() => perform(version => refreshStatus(operation, version))}>
+                {label(en, 'Check attempt status', 'Consultar estado')}
+              </Button>}
+            </>}
+            <Review review={review} position={position} now={now} en={en} busy={busy}
+              onSign={signAndSubmit} onCancel={cancelReview} />
+            {idle && !review && modal === 'buy' && <>
+              {buyOpen && position.tokenBalance > 0n && <>
+                <Tabs label={label(en, 'Shares', 'Acciones')} value={shares} onChange={setShares}
+                  options={config.ticketShares.map(value => ({ value, label: value }))} />
+                <dl className="worm-pilot-quote">
+                  <QuoteRow name={label(en, 'Shares you receive', 'Acciones que recibes')} value={shares + ' ' + sideLabel} tone={side} />
+                  <QuoteRow name={label(en, 'Estimated cost', 'Costo estimado')}
+                    value={estimatedCost == null ? '—' : '≈ ' + estimatedCost.toFixed(2) + ' MXNP'} />
+                  <QuoteRow name={label(en, 'Profit if correct', 'Ganancia si aciertas')}
+                    value={estimatedCost == null ? '—' : '≈ +' + (Number(shares) - estimatedCost).toFixed(2) + ' MXNP'} tone="good" />
+                </dl>
+                <Button variant="primary" className="worm-pilot-cta" data-side={side} disabled={busy} onClick={() => prepare('buy')}>
+                  {label(en, 'Review buy', 'Revisar compra')}
+                </Button>
+              </>}
+              {buyOpen && position.tokenBalance === 0n && <p role="status">{label(en, 'Your balance is empty. Add pesos to buy.',
+                'Tu balance está vacío. Agrega pesos para comprar.')}</p>}
+              {position.marketStatus !== 'finalized' && !buyOpen &&
+                <p role="status">{label(en, 'Buys are closed for this market.', 'Las compras de este mercado están cerradas.')}</p>}
+            </>}
+            {idle && !review && canClaim &&
+              <Button variant="primary" className="worm-pilot-cta" disabled={busy} onClick={() => { setModal('claim'); prepare('claim'); }}>
+                {label(en, 'Review claim', 'Cobrar')}
+              </Button>}
+            <details className="worm-pilot-account">
+              <summary>{label(en, 'Account details', 'Detalles de tu cuenta')}</summary>
+              <div className="worm-pilot-wallet-address">
+                {label(en, 'Pronos Solana address', 'Dirección Solana de Pronos')} <code title={address}>{shortWallet(address)}</code>
+              </div>
+              {position && <div className="worm-pilot-wallet-address">
+                {label(en, 'Payouts go to', 'Los pagos llegan a')} <code>{position.tokenAccount}</code>
+              </div>}
+              <div className="worm-pilot-actions">
+                <Button disabled={busy} onClick={() => perform(async version => {
+                  const fresh = await loadPosition();
+                  if (version === active.current) setPosition(fresh);
+                })}>{label(en, 'Refresh position', 'Actualizar posición')}</Button>
+                <Button disabled={busy} onClick={disconnect}>{label(en, 'Disconnect', 'Desconectar')}</Button>
+              </div>
+            </details>
+          </>}
+          {error && <p role="alert" className="worm-pilot-error">{error}</p>}
+          {showLogin && <Button onClick={signIn}>{label(en, 'Sign in again', 'Volver a iniciar sesión')}</Button>}
+        </Modal>
+      )}
     </div>
   );
 }
 
-export default function WormSolanaPilot({ marketId, lang, onOpenLogin, side, onSideChange }) {
+export default function WormSolanaPilot({ marketId, lang, onOpenLogin, side, onSideChange, outcomes = [], title, buyRequest }) {
   const en = lang === 'en';
   const [config, setConfig] = useState(null);
+  const [unavailable, setUnavailable] = useState(false);
   const { authenticated, loading, user } = usePointsAuth();
   const identity = pointsSolanaWalletEnabled && authenticated && user?.suborgId && user.walletAddress
     ? { suborgId: user.suborgId, ethereumAddress: user.walletAddress }
@@ -510,26 +593,31 @@ export default function WormSolanaPilot({ marketId, lang, onOpenLogin, side, onS
   useEffect(() => {
     const controller = new AbortController();
     request({ view: 'config', marketId }, { signal: controller.signal }).then(async data => {
-      if (data.wallet !== null) return;
+      if (data.wallet !== null) throw new Error('unexpected_wallet');
       const verified = await verifyPilotConfig(data, marketId);
       if (!controller.signal.aborted) setConfig(verified);
     }).catch(() => {
       // The reference market stays readable when the pilot is disabled or unverifiable.
+      if (!controller.signal.aborted) setUnavailable(true);
     });
     return () => controller.abort();
   }, [marketId]);
   return (
     <section className="worm-solana-demo" data-worm-solana-demo={marketId} aria-labelledby="worm-market-demo">
-      <h2 id="worm-market-demo">Solana Devnet demo</h2>
-      <p>{config?.mode === 'live'
-        ? label(en, 'Trade this market on Solana Devnet with test MXNP at live Worm prices. Settlement follows the Polymarket result.',
-          'Opera este mercado en Solana Devnet con MXNP de prueba a precios en vivo de Worm. Se liquida con el resultado de Polymarket.')
-        : label(en, 'SOL dips to $50 by December 31. This demo uses test MXNP and a simulated result.',
-          'SOL baja a US$50 antes de fin de año. Esta demo usa MXNP de prueba y un resultado simulado.')}</p>
-      {config?.marketId === marketId &&
-        <Participant key={JSON.stringify([config.market, identity?.suborgId, identity?.ethereumAddress])}
+      <h2 id="worm-market-demo" className="worm-pilot-heading">{label(en, 'Pick an outcome', 'Elige un resultado')}</h2>
+      {config?.marketId === marketId
+        ? <Participant key={JSON.stringify([config.market, identity?.suborgId, identity?.ethereumAddress])}
           config={config} en={en} identity={identity} authLoading={loading} onOpenLogin={onOpenLogin}
-          side={side} onSideChange={onSideChange} />}
+          side={side} onSideChange={onSideChange} outcomes={outcomes} title={title} buyRequest={buyRequest} />
+        : <p className="worm-pilot-note" role="status">
+          {unavailable ? label(en, 'Buying is not available right now.', 'La compra no está disponible ahora.') : label(en, 'Loading…', 'Cargando…')}
+        </p>}
+      <p className="worm-pilot-note">
+        {config?.mode === 'live'
+          ? label(en, 'Trades use test MXNP and settle on Solana.', 'Operas con MXNP de prueba y se liquida en Solana.')
+          : label(en, 'Trades use test MXNP and a simulated result, settled on Solana.',
+            'Operas con MXNP de prueba y un resultado simulado, liquidado en Solana.')}
+      </p>
     </section>
   );
 }
