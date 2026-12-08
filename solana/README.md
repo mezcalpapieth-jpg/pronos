@@ -56,6 +56,10 @@ cd solana && cargo test -p pronos_tournament      # math unit tests + native pro
 cd solana/client && npm ci && npm test             # quote math, encoding and layout vectors shared with Rust
 ```
 
+The client suite also checks the hosted Preview manifest recipe against the
+frontend config loader, so install `frontend` packages (`npm --prefix frontend
+install`) before running it.
+
 The Rust flow test covers the two-wallet buy-to-claim loop, quote replay, missing co-signer,
 wrong fee, wallet cap, expiry, stale record digest, pause, cutoff, early or unauthorized or
 non-binary finalization, withdrawal into reserves, exact winning and losing claims, duplicate
@@ -167,15 +171,28 @@ For a deployment whose config has yet to be initialized, start in its
 dedicated rehearsal directory and run `review --scenario sol-50 --reviewer
 "<reviewer>" --simulate-winner yes` before the original `setup` path.
 
-Run `node bin/preview-config.mjs` to print the public manifest from that
-rehearsal. It reads no key files. In the **Pronos** Vercel project, scope
-the following settings to the `worm-tournament` Preview branch only.
+Build the public manifest from that rehearsal with both commands below.
+`preview-config.mjs` prints only the replay settings. Do not load its raw
+output into Vercel: without the `catalog` pin, every live catalog market
+and the admin Devnet shelf stop loading. `devnet-catalog.mjs manifest`
+adds the pin for the committed catalog (cycle 3000) and keeps the buyer
+list from the replay manifest when no `--wallet` is given. Neither command
+reads key files. `src/preview-manifest.test.js` covers this recipe.
+
+```bash
+manifest_dir="$(mktemp -d)"
+node bin/preview-config.mjs > "$manifest_dir/replay.json" &&
+  node bin/devnet-catalog.mjs manifest --base "$manifest_dir/replay.json" > "$manifest_dir/combined.json"
+```
+
+In the **Pronos** Vercel project, scope the following settings to the
+`worm-tournament` Preview branch only.
 
 | Variable | Value |
 | --- | --- |
 | `WORM_PREVIEW_ENABLED`, `VITE_WORM_PREVIEW_ENABLED` | `true` |
 | `WORM_TOURNAMENT_FEATURED_EVENT_ID` | `4rAsTcv3AK5iJMCkEunaCgCKFMZ8MSScLLvtpaz2xCRQ` |
-| `WORM_SOLANA_DEMO_DEPLOYMENT` | Output of `node bin/preview-config.mjs` |
+| `WORM_SOLANA_DEMO_DEPLOYMENT` | Contents of `combined.json` from the commands above |
 | `WORM_SOLANA_DEMO_RPC_URL` | HTTPS Solana Devnet RPC |
 | `WORM_SOLANA_DEMO_QUOTE_SECRET_KEY` | Authorized Devnet quote co-signer only. Set as a sensitive value directly from its private JSON key file. |
 | `WORM_SOLANA_DEMO_EXECUTION_ENABLED` | `true` after the other settings and Preview protection have been checked |
