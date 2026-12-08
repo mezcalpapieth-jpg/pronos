@@ -3,9 +3,9 @@ import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useIsMobile } from '@app/lib/useIsMobile.js';
 import { wormEventPath, wormMarketPath } from '@app/lib/wormRoutes.js';
-import { wormClient } from '../lib/useWormCatalog.js';
 import { localizeWormMarket } from '../lib/wormDiscovery.js';
-import WormEventChart from './WormEventChart.jsx';
+import WormEventChart, { loadWormHistory, topWormMarketsByVolume, WORM_EVENT_LINE_COLORS } from './WormEventChart.jsx';
+import { wormBinaryProbability } from '../lib/wormProbability.js';
 import './WormHotCarousel.css';
 
 // "En tendencia": the eight Worm events with the most traded notional in the last hour.
@@ -14,9 +14,11 @@ import './WormHotCarousel.css';
 // trending order, which is also the tiebreak and the fallback while history loads.
 const SLIDE_MS = 8000;
 const SLIDES = 8;
-const CANDIDATE_EVENTS = 16;
-const MARKETS_PER_EVENT = 3;
-const CONCURRENCY = 6;
+// Worm reads share a small per-minute budget: rank by each candidate's leading contract,
+// using the same 24h history the slide chart reads, so the server cache serves both.
+const CANDIDATE_EVENTS = 12;
+const MARKETS_PER_EVENT = 1;
+const CONCURRENCY = 2;
 
 export function groupWormEvents(markets) {
   const events = new Map();
@@ -29,11 +31,47 @@ export function groupWormEvents(markets) {
   return [...events.values()];
 }
 
+// Hour and day notional plus how far the price moved (in points) over the day.
+export function wormHotMetrics(history) {
+  const candles = Array.isArray(history?.candles) ? history.candles : [];
+  const now = Date.now() / 1000;
+  let hour = 0;
+  let day = 0;
+  let low = Infinity;
+  let high = -Infinity;
+  for (const candle of candles) {
+    const price = candle.isYes === false ? 1 - candle.close : candle.close;
+    if (!Number.isFinite(price)) continue;
+    const notional = (Number(candle.volumeShares) || 0) * price;
+    day += notional;
+    if (candle.t >= now - 3600 - 1800) hour += notional;
+    low = Math.min(low, price);
+    high = Math.max(high, price);
+  }
+  return { hour, day, move: Number.isFinite(high - low) ? (high - low) * 100 : 0 };
+}
+
+// Mix of activity and movement: average rank on last-hour volume, 24h volume and
+// 24h price range, so a busy market and a fast-moving one both get a slot.
+export function rankWormHotEvents(events) {
+  const rankOf = key => {
+    const sorted = [...events].sort((a, b) => b[key] - a[key]);
+    return new Map(sorted.map((event, index) => [event.key, events.length > 1 ? index / (events.length - 1) : 0]));
+  };
+  const hour = rankOf('hourVolume');
+  const day = rankOf('dayVolume');
+  const move = rankOf('move');
+  return [...events].sort((a, b) => {
+    const score = event => 0.35 * hour.get(event.key) + 0.25 * day.get(event.key) + 0.4 * move.get(event.key);
+    return score(a) - score(b) || a.index - b.index;
+  });
+}
+
 export function lastHourNotional(history) {
   const candles = Array.isArray(history?.candles) ? history.candles : [];
   const since = Date.now() / 1000 - 3600;
   return candles.reduce((sum, candle) => {
-    if (!(candle.t >= since - 300)) return sum;
+    if (!(candle.t >= since - 1800)) return sum;
     const price = candle.isYes === false ? 1 - candle.close : candle.close;
     return sum + (Number(candle.volumeShares) || 0) * (Number.isFinite(price) ? price : 0);
   }, 0);
@@ -66,26 +104,27 @@ export default function WormHotCarousel({ markets, lang }) {
     if (!candidates.length) return undefined;
     const controller = new AbortController();
     const ids = candidates.flatMap(event => event.markets.slice(0, MARKETS_PER_EVENT).map(market => market.id));
-    mapLimited(ids, CONCURRENCY, id => wormClient.history(id, { range: '1h', includeWindow: true, signal: controller.signal }))
+    mapLimited(ids, CONCURRENCY, id => loadWormHistory(id, '24h', controller.signal))
       .then(histories => {
         if (controller.signal.aborted) return;
-        const volumes = new Map(ids.map((id, index) => [id, lastHourNotional(histories[index])]));
-        setHourly({ key: candidateKey, volumes });
+        const metrics = new Map(ids.map((id, index) => [id, wormHotMetrics(histories[index])]));
+        setHourly({ key: candidateKey, metrics, volumes: new Map([...metrics].map(([id, row]) => [id, row.day])) });
       });
     return () => controller.abort();
     // candidateKey captures the candidate set; the array identity changes every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [candidateKey]);
 
-  const volumes = hourly?.key === candidateKey ? hourly.volumes : null;
-  const slides = useMemo(() => candidates
-    .map((event, index) => ({
-      ...event,
-      index,
-      hourVolume: volumes ? event.markets.reduce((sum, market) => sum + (volumes.get(market.id) ?? 0), 0) : 0,
-    }))
-    .sort((a, b) => b.hourVolume - a.hourVolume || a.index - b.index)
-    .slice(0, SLIDES), [candidates, volumes]);
+  const current = hourly?.key === candidateKey ? hourly : null;
+  const volumes = current?.volumes ?? null;
+  const slides = useMemo(() => {
+    const rows = candidates.map((event, index) => {
+      const sum = key => event.markets.reduce((total, market) => total + (current?.metrics.get(market.id)?.[key] ?? 0), 0);
+      const move = Math.max(0, ...event.markets.map(market => current?.metrics.get(market.id)?.move ?? 0));
+      return { ...event, index, hourVolume: sum('hour'), dayVolume: sum('day'), move };
+    });
+    return (current ? rankWormHotEvents(rows) : rows).slice(0, SLIDES);
+  }, [candidates, current]);
 
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -117,7 +156,7 @@ export default function WormHotCarousel({ markets, lang }) {
       <div className="worm-hot-head">
         <div>
           <div className="section-eyebrow" style={{ marginBottom: 4 }}>
-            {en ? 'Most volume · last hour' : 'Más volumen · última hora'}
+            {en ? 'Volume and movement' : 'Volumen y movimiento'}
           </div>
           <div className="worm-hot-title" style={{ fontSize: isMobile ? 26 : 32 }}>
             {en ? 'Trending' : 'En tendencia'}
@@ -171,6 +210,18 @@ export default function WormHotCarousel({ markets, lang }) {
                     <span className="worm-hot-rank">#{i + 1}</span>
                     <h3>{title}</h3>
                   </button>
+                  <ul className="worm-hot-options">
+                    {topWormMarketsByVolume(event.markets, volumes).map((market, index) => {
+                      const probability = wormBinaryProbability(null, market);
+                      return (
+                        <li key={market.id}>
+                          <span className="worm-event-chart-dot" style={{ background: WORM_EVENT_LINE_COLORS[index] }} />
+                          <span>{localizeWormMarket(market, lang).title}</span>
+                          <strong>{probability ? `${Math.round(probability.yes * 100)}%` : '—'}</strong>
+                        </li>
+                      );
+                    })}
+                  </ul>
                   <div className="worm-hot-chart">
                     {/* Only the visible slide loads history, so eight charts never fetch at once. */}
                     {isActive && (
@@ -181,13 +232,16 @@ export default function WormHotCarousel({ markets, lang }) {
                         height={isMobile ? 180 : 220}
                         initialRange="24h"
                         showRanges={false}
+                        fitDomain
                         seed={event.key}
                       />
                     )}
                   </div>
                   <footer className="worm-hot-footer">
                     <span>
-                      {en ? 'Vol 1h' : 'Vol 1 h'} <strong>${money.format(event.hourVolume)}</strong>
+                      {en ? 'Vol 24h' : 'Vol 24 h'} <strong>${money.format(event.dayVolume)}</strong>
+                      {' · '}{en ? '1h' : '1 h'} <strong>${money.format(event.hourVolume)}</strong>
+                      {event.move >= 1 && <>{' · '}{en ? 'Moved' : 'Movió'} <strong>{Math.round(event.move)} pts</strong></>}
                       {' · '}{event.markets.length} {en ? (event.markets.length === 1 ? 'market' : 'markets') : (event.markets.length === 1 ? 'mercado' : 'mercados')}
                     </span>
                     <button type="button" className="points-activity-open" tabIndex={isActive ? 0 : -1} onClick={() => navigate(path)}>

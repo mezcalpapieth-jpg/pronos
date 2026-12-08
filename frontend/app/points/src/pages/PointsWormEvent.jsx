@@ -4,6 +4,8 @@ import { useLang } from '@app/lib/i18n.js';
 import { validWormEventId, wormMarketPath } from '@app/lib/wormRoutes.js';
 import WormEventChart from '../components/WormEventChart.jsx';
 import WormEventContract from '../components/WormEventContract.jsx';
+import WormEventRow from '../components/WormEventRow.jsx';
+import WormEventTradePanel from '../components/WormEventTradePanel.jsx';
 import WormEventSort, { useWormEventSort } from '../components/WormEventSort.jsx';
 import { WormEventVolume } from '../components/WormMarketVolume.jsx';
 import WormSoccerRows, { WormMarketTeams } from '../components/WormSoccerRows.jsx';
@@ -32,6 +34,8 @@ function WormEventDetail({ eventId, onOpenLogin }) {
   const [retry, setRetry] = useState(0);
   const [expanded, setExpanded] = useState(order !== 'in-order');
   const [sheet, setSheet] = useState(null);
+  const [picked, setPicked] = useState(null);
+  const panelRef = useRef(null);
   const navigate = useNavigate();
   useEffect(() => {
     const controller = new AbortController();
@@ -65,7 +69,21 @@ function WormEventDetail({ eventId, onOpenLogin }) {
     : event?.title;
   const markets = event?.markets ?? EMPTY_MARKETS;
   const tradable = new Set([...(event?.solanaDemo?.marketIds ?? []), event?.solanaDemo?.marketId].filter(Boolean));
-  const openBuy = (market, side) => setSheet({ market, side, request: { side } });
+  const openBuy = (market, side, amount = 0) => setSheet({ market, side, request: { side, amount } });
+  const defaultPick = useMemo(() => {
+    const open = markets.filter(market => market.state === 'open');
+    const market = open.find(item => tradable.has(item.id)) ?? open[0] ?? null;
+    return market ? { market, side: 'yes' } : null;
+    // tradable is rebuilt each render from the event; the event identity is enough here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [markets, event]);
+  const selection = picked && markets.includes(picked.market) ? picked : defaultPick;
+  const pick = (market, side) => {
+    setPicked({ market, side });
+    if (window.matchMedia?.('(max-width: 1023px)').matches) {
+      panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  };
   const sport = wormTeamScope(event ?? undefined).sport;
   const primaryRows = useMemo(() => sports && (!sport || sport === 'soccer')
     ? wormSoccerMatchRows(event?.matchOutcomes) : [], [event?.matchOutcomes, sport, sports]);
@@ -82,7 +100,13 @@ function WormEventDetail({ eventId, onOpenLogin }) {
     .filter(market => market !== primaryMarket);
   const canExpand = (primaryRows.length > 0 || primaryMarket) && otherMarkets.length > 0;
 
-  const renderContract = market => (
+  const binaryRows = !sports;
+  const renderRow = market => (
+    <WormEventRow key={market.id} market={{ ...market, tradable: tradable.has(market.id) }} lang={lang}
+      volume={volumeDetail?.rows?.get(market.id) ?? null} returnState={returnState}
+      selected={selection?.market.id === market.id ? selection : null} onPick={pick} />
+  );
+  const renderContract = market => binaryRows ? renderRow(market) : (
     <WormEventContract key={market.id} market={{ ...market, sport: market.sport ?? event.sport, league: market.league ?? event.league,
       eventLogo: market.eventLogo ?? event.logo }} lang={lang} returnState={returnState}
       volume={volumeDetail?.rows?.get(market.id) ?? null} onBuy={tradable.has(market.id) ? openBuy : undefined} />
@@ -107,6 +131,8 @@ function WormEventDetail({ eventId, onOpenLogin }) {
         <WormEventVolume markets={markets} volumes={volumeDetail?.rows} lang={lang} />
         {sports && primaryRows.length === 0 && <WormMarketTeams market={event} lang={lang} />}
       </header>
+      <div className={binaryRows && selection ? 'worm-event-layout' : undefined}>
+      <div className="worm-event-main">
       {markets.length > 0 && (
         <section className="external-panel worm-event-chart-panel" aria-label={en ? 'Odds history' : 'Historial de probabilidades'}>
           <WormEventChart markets={markets} volumes={volumeDetail?.volumes} lang={lang} seed={eventId} />
@@ -154,13 +180,23 @@ function WormEventDetail({ eventId, onOpenLogin }) {
             {expanded ? (en ? 'Show fewer markets' : 'Ver menos mercados')
               : (en ? `Show all ${markets.length} markets` : `Ver los ${markets.length} mercados`)}
           </button>}
-          {otherMarkets.length > 0 && <ul id="worm-event-contracts" className="worm-event-contracts"
+          {otherMarkets.length > 0 && <ul id="worm-event-contracts" className={`worm-event-contracts${binaryRows ? " worm-event-rows" : ""}`}
             hidden={canExpand && !expanded} aria-label={canExpand
               ? (en ? 'Other markets' : 'Otros mercados') : (en ? 'Markets in this event' : 'Mercados de este evento')}>
             {(!canExpand || expanded) && otherMarkets.map(renderContract)}
           </ul>}
         </>
       )}
+      </div>
+      {binaryRows && selection && (
+        <div className="worm-event-side" ref={panelRef}>
+          <WormEventTradePanel eventTitle={title} logo={event?.logo ?? selection.market.eventLogo} selection={selection} lang={lang}
+            tradable={tradable.has(selection.market.id)}
+            onSide={side => setPicked({ market: selection.market, side })}
+            onTrade={({ market, side, amount }) => openBuy(market, side, amount)} />
+        </div>
+      )}
+      </div>
     </main>
   );
 }

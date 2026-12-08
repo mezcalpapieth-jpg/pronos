@@ -1,6 +1,7 @@
 import React from 'react';
 import { useWormMarketVolume } from '../lib/useWormMarketVolume.js';
 import { hasWormMarketVolume, wormEventVolume } from '../lib/wormMarketDisplay.js';
+import { wormDollars } from '../lib/wormProbability.js';
 import './WormCardBook.css';
 
 function WormVolume({ row, lang, label, event = false, detail = false }) {
@@ -11,8 +12,7 @@ function WormVolume({ row, lang, label, event = false, detail = false }) {
   const stale = row?.stale === true;
   const title = stale ? (en ? 'Last reported cumulative volume from Worm' : 'Último volumen acumulado reportado por Worm')
     : (en ? 'Cumulative volume reported by Worm' : 'Volumen acumulado reportado por Worm');
-  const format = new Intl.NumberFormat(en ? 'en-US' : 'es-MX', { maximumFractionDigits: 6 });
-  const number = amount < 0.000001 ? `<${format.format(0.000001)}` : format.format(amount);
+  const number = amount < 0.01 ? '<$0.01' : wormDollars(amount, lang);
   const volume = (
     <span className="worm-market-volume" title={title}
       data-worm-market-volume={event ? undefined : amount}

@@ -373,6 +373,9 @@ async function run(browser, origin) {
   // Event rows open the same buy sheet in place, without leaving the event page.
   await page.goto(origin + parentPath);
   await page.locator('[data-worm-event-market="' + marketId + '"] [data-worm-buy-outcome="yes"]').first().click();
+  await see(page.locator('[data-worm-trade-panel="' + marketId + '"]'));
+  await page.getByRole('button', { name: '+$10', exact: true }).click();
+  await page.locator('[data-worm-trade-submit]').click();
   await see(page.locator('.worm-pilot-modal'));
   assert.equal(new URL(page.url()).pathname, parentPath);
   if (process.env.WORM_PILOT_SCREENSHOT) await page.screenshot({ path: process.env.WORM_PILOT_SCREENSHOT });

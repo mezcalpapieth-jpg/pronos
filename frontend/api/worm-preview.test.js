@@ -204,7 +204,7 @@ test('Worm has an independent read-only gate and validates before reading provid
   }
 });
 
-test('short history caches for 30 seconds and the stream API serves its own playlist', async () => {
+test('short history caches for 60 seconds and the stream API serves its own playlist', async () => {
   const calls = [];
   const onAir = { marketId: ID, scene: 'stream', alertsEnabled: false };
   const handler = createWormPreviewHandler({
@@ -216,7 +216,7 @@ test('short history caches for 30 seconds and the stream API serves its own play
   for (const range of ['1h', '6h']) {
     const result = await request(handler, `view=history&marketId=${ID}&range=${range}`);
     assert.equal(result.body.data.range, range);
-    assert.equal(result.headers['Vercel-CDN-Cache-Control'], 'public, s-maxage=30');
+    assert.equal(result.headers['Vercel-CDN-Cache-Control'], 'public, s-maxage=60');
   }
   const selection = await request(handler, 'view=stream&only=onair');
   assert.deepEqual(selection.body.data, { onAir });
@@ -534,7 +534,7 @@ test('native detail accepts bounded history windows and uncached outcome depth',
   for (const range of ['24h', '7d', '30d']) {
     const result = await request(handler, `view=history&marketId=${ID}&range=${range}`);
     assert.deepEqual(result.body.data, { marketId: ID, range });
-    assert.match(result.headers['Vercel-CDN-Cache-Control'], /s-maxage=120/);
+    assert.match(result.headers['Vercel-CDN-Cache-Control'], /s-maxage=600/);
   }
   const result = await request(handler, `view=book&marketId=${ID}&outcome=no&depth=5`);
   assert.deepEqual(result.body.data, { marketId: ID, outcome: 'no', depthLimit: 5 });

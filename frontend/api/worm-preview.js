@@ -62,14 +62,14 @@ const CATALOG_CACHE_SECONDS = Object.fromEntries([
   ...[...MARKET_LIST_VIEWS, 'market'].map(view => [view, 30]),
   ['ranked_event', 180],
   ['resolved_markets', 120],
-  ['history', 120],
+  ['history', 600],
   ['sports_catalog', 300],
   ['soccer_card', 30],
 ]);
 const UNIT = 1_000_000n;
 
 function responseCacheSeconds({ view, range, live, only }, data) {
-  if (view === 'history' && WORM_HISTORY_RANGES[range]?.interval === '5m') return 30;
+  if (view === 'history' && WORM_HISTORY_RANGES[range]?.interval === '5m') return 60;
   if (view === 'snapshot') return live ? 15 : 30;
   if (view === 'stream' && !only) return 60;
   if (view === 'card_books' && !data?.retryAfterMs && data?.books.length
