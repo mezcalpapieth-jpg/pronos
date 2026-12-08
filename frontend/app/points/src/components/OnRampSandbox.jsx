@@ -1,12 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Button, Modal, Tabs } from '../ui/index.jsx';
+import { Button, Input, Modal, Tabs } from '../ui/index.jsx';
 
 // Sandbox only: shows how a user adds pesos with a card or Apple Pay and lands
 // on a stablecoin balance in their Pronos Solana wallet. Nothing is charged and
 // no tokens move; on Devnet the test MXNP balance is prefunded by the operator.
+// The identity check before the first deposit is simulated too: nothing is
+// sent anywhere, and it is remembered only for this browser tab.
 const AMOUNTS = [100, 200, 500];
 const STEP_MS = 1100;
 const label = (en, english, spanish) => en ? english : spanish;
+const KYC_KEY = 'pronos-solana-demo-kyc';
 const cash = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
 
 function steps(en) {
@@ -17,18 +20,36 @@ function steps(en) {
   ];
 }
 
+function kycSteps(en) {
+  return [
+    label(en, 'ID read', 'INE leída'),
+    label(en, 'Selfie matches your ID', 'Tu selfie coincide con tu INE'),
+    label(en, 'Identity verified', 'Identidad verificada'),
+  ];
+}
+
+function kycDone() {
+  try { return sessionStorage.getItem(KYC_KEY) === '1'; } catch { return false; }
+}
+
 export default function OnRampSandbox({ lang, wallet, onDone }) {
   const en = lang === 'en';
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState(AMOUNTS[1]);
   const [stage, setStage] = useState('amount');
   const [done, setDone] = useState(0);
+  const [kyc, setKyc] = useState({ name: '', curp: '', id: false, selfie: false });
   const opener = useRef(null);
-  const list = steps(en);
+  const list = stage === 'checking' ? kycSteps(en) : steps(en);
 
   useEffect(() => {
-    if (stage !== 'processing') return;
+    if (stage !== 'processing' && stage !== 'checking') return;
     if (done >= list.length) {
+      if (stage === 'checking') {
+        try { sessionStorage.setItem(KYC_KEY, '1'); } catch {}
+        setStage('verified');
+        return;
+      }
       setStage('done');
       onDone?.();
       return;
@@ -39,15 +60,23 @@ export default function OnRampSandbox({ lang, wallet, onDone }) {
 
   function start(event) {
     opener.current = event.currentTarget;
-    setStage('amount');
+    setStage(kycDone() ? 'amount' : 'kyc');
     setDone(0);
     setOpen(true);
   }
 
   function close() {
-    if (stage === 'processing') return;
+    if (stage === 'processing' || stage === 'checking') return;
     setOpen(false);
   }
+
+  function verify(event) {
+    event.preventDefault();
+    setDone(0);
+    setStage('checking');
+  }
+
+  const kycReady = kyc.name.trim() && kyc.curp.trim() && kyc.id && kyc.selfie;
 
   return (
     <div className="onramp-sandbox">
@@ -61,6 +90,39 @@ export default function OnRampSandbox({ lang, wallet, onDone }) {
           <p className="onramp-sandbox-note">
             {label(en, 'Sandbox: no charge is made and no funds move.', 'Sandbox: no se hace ningún cargo ni se mueven fondos.')}
           </p>
+
+          {stage === 'kyc' && (
+            <form className="onramp-sandbox-kyc" onSubmit={verify}>
+              <strong>{label(en, 'Verify your identity', 'Verifica tu identidad')}</strong>
+              <p className="onramp-sandbox-note">
+                {label(en, 'Required once before your first deposit. Simulated for this demo.',
+                  'Se pide una sola vez antes de tu primer depósito. Simulado para esta demo.')}
+              </p>
+              <label>{label(en, 'Full name', 'Nombre completo')}
+                <Input value={kyc.name} autoComplete="off" onChange={e => setKyc({ ...kyc, name: e.target.value })} />
+              </label>
+              <label>CURP
+                <Input value={kyc.curp} autoComplete="off" maxLength={18}
+                  onChange={e => setKyc({ ...kyc, curp: e.target.value.toUpperCase() })} />
+              </label>
+              <div className="onramp-sandbox-kyc-actions">
+                <Button data-state={kyc.id ? 'done' : undefined} onClick={() => setKyc({ ...kyc, id: true })}>
+                  {kyc.id ? '✓ ' + label(en, 'ID scanned', 'INE escaneada') : label(en, 'Scan your ID (INE)', 'Escanear tu INE')}
+                </Button>
+                <Button data-state={kyc.selfie ? 'done' : undefined} onClick={() => setKyc({ ...kyc, selfie: true })}>
+                  {kyc.selfie ? '✓ ' + label(en, 'Selfie taken', 'Selfie lista') : label(en, 'Take a selfie', 'Tomar selfie')}
+                </Button>
+              </div>
+              <Button type="submit" variant="primary" disabled={!kycReady}>
+                {label(en, 'Verify identity', 'Verificar identidad')}
+              </Button>
+            </form>
+          )}
+
+          {stage === 'verified' && <>
+            <p role="status"><strong>{label(en, 'Identity verified. You can add pesos now.', 'Identidad verificada. Ya puedes agregar pesos.')}</strong></p>
+            <Button variant="primary" onClick={() => setStage('amount')}>{label(en, 'Continue', 'Continuar')}</Button>
+          </>}
 
           {stage === 'amount' && <>
             <Tabs label={label(en, 'Amount', 'Monto')} value={amount} onChange={setAmount}
@@ -81,14 +143,14 @@ export default function OnRampSandbox({ lang, wallet, onDone }) {
                 <div><dt>{label(en, 'Pay to', 'Pagar a')}</dt><dd>Pronos</dd></div>
                 <div><dt>Total</dt><dd>{cash.format(amount)}</dd></div>
               </dl>
-              <Button variant="primary" onClick={() => setStage('processing')}>
+              <Button variant="primary" onClick={() => { setDone(0); setStage('processing'); }}>
                 {label(en, 'Confirm with Face ID', 'Confirmar con Face ID')}
               </Button>
               <Button onClick={() => setStage('amount')}>{label(en, 'Cancel', 'Cancelar')}</Button>
             </div>
           )}
 
-          {(stage === 'processing' || stage === 'done') && (
+          {(stage === 'processing' || stage === 'done' || stage === 'checking') && (
             <ol className="onramp-sandbox-steps" aria-live="polite">
               {list.map((text, index) => (
                 <li key={text} data-state={index < done ? 'done' : index === done ? 'active' : 'waiting'}>{text}</li>

@@ -155,6 +155,29 @@
   overflow-wrap: anywhere;
 }
 
+.onramp-sandbox-kyc {
+  display: grid;
+  gap: 10px;
+}
+
+.onramp-sandbox-kyc label {
+  display: grid;
+  gap: 4px;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.onramp-sandbox-kyc-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.onramp-sandbox-kyc-actions [data-state='done'] {
+  border-color: var(--green, #22c55e);
+  color: var(--green, #22c55e);
+}
+
 /* Buy panel and sheet matched to the pronos.io market page. */
 .worm-solana-demo .worm-pilot-heading {
   margin: 0 0 4px;
