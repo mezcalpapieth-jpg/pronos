@@ -247,14 +247,18 @@ async function run(browser, origin) {
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.stack ?? error.message));
   const panel = page.locator('section[data-worm-solana-demo="' + marketId + '"]');
-  const button = name => panel.getByRole('button', { name, exact: true });
+  // The buy sheet is a modal dialog outside the panel, like the pronos.io buy modal.
+  const button = name => page.getByRole('button', { name, exact: true });
+  const buyYes = panel.locator('[data-worm-pilot-outcome="yes"]');
   const connect = button('Connect Phantom');
   const review = button('Review buy');
-  const sign = button('Sign and submit on Devnet');
-  const status = state => panel.locator('[data-worm-solana-operation="' + state + '"]');
+  const sign = button('Confirm buy');
+  const confirmClaim = button('Confirm claim');
+  const accountDetails = page.getByText('Account details', { exact: true });
+  const status = state => page.locator('[data-worm-solana-operation="' + state + '"]');
   const count = locator => locator.count();
   const see = locator => locator.waitFor({ timeout: 10000 }).catch(async error => {
-    const body = await panel.count() ? await panel.innerText() : await page.locator('body').innerText();
+    const body = await page.locator('body').innerText();
     throw new Error(error.message + '\nPage: ' + body.slice(0, 1200) + '\nBrowser errors: ' + pageErrors.join(', '), { cause: error });
   });
 
@@ -284,13 +288,14 @@ async function run(browser, origin) {
     page.locator('a[data-worm-solana-demo="' + marketId + '"]').click(),
   ]);
   assert.equal(new URL(page.url()).pathname, marketPath(marketId));
-  await see(panel.getByRole('heading', { name: 'Solana Devnet demo' }));
+  await see(panel.getByRole('heading', { name: 'Pick an outcome' }));
   assert.equal(await count(connect), 0);
 
   gate = 'enabled';
   await page.reload();
+  await buyYes.click();
   await connect.click();
-  await see(panel.getByText(/Select the prefunded wallet/));
+  await see(page.getByText(/Select the prefunded wallet/));
   assert.equal(await count(review), 0);
   walletMode = 'valid';
   await connect.click();
@@ -299,7 +304,7 @@ async function run(browser, origin) {
 
   // Sandbox on-ramp: simulated Apple Pay deposit, no API call or signature.
   await button('Add pesos with Apple Pay').click();
-  const onRamp = page.getByRole('dialog');
+  const onRamp = page.getByRole('dialog', { name: 'Add pesos' });
   await onRamp.getByRole('button', { name: 'Pay with Apple Pay' }).click();
   await Promise.all([
     page.waitForResponse(item => new URL(item.url()).searchParams.get('view') === 'position'),
@@ -309,57 +314,59 @@ async function run(browser, origin) {
   await onRamp.getByText('What happened on Solana').click();
   await see(onRamp.getByText(wallet, { exact: true }));
   await onRamp.getByRole('button', { name: 'Start trading' }).click();
-  assert.equal(await page.getByRole('dialog').count(), 0);
+  assert.equal(await onRamp.count(), 0);
   assert.equal(signatures, 0);
 
   for (const tamper of ['metas', 'signature']) {
     tamperQuote = tamper;
     await review.click();
-    await see(panel.getByText(/failed verification/));
+    await see(page.getByText(/failed verification/));
     assert.equal(await count(sign), 0);
     assert.equal(signatures, 0);
   }
   tamperQuote = null;
   await review.click();
   await see(sign);
-  await see(panel.getByText('38.85 MXNP', { exact: true }));
+  await see(page.getByText('38.85 MXNP', { exact: true }));
   walletMode = 'change-message';
   await sign.click();
-  await see(panel.getByText(/failed verification/));
+  await see(page.getByText(/failed verification/));
   walletMode = 'cancel';
   await sign.click();
-  await see(panel.getByText(/canceled/));
+  await see(page.getByText(/canceled/));
   assert.equal(submits, 0);
   walletMode = 'valid';
   await sign.click();
-  await see(panel.getByText(/submit result is unavailable/));
+  await see(page.getByText(/submit result is unavailable/));
   assert.equal(submits, 1);
   const signsBeforeReload = signatures;
   await page.reload();
+  await buyYes.click();
   await connect.click();
-  await button('Retry the same Devnet transaction').click();
+  await button('Retry').click();
   await see(status('pending'));
   await Promise.all([
     page.waitForResponse(item => item.request().postDataJSON()?.action === 'submit'),
-    button('Retry the same Devnet transaction').click(),
+    button('Retry').click(),
   ]);
   await see(status('pending'));
   await button('Check attempt status').click();
   await see(status('finalized'));
-  await see(panel.getByText('161.15 MXNP', { exact: true }));
+  await see(page.getByText('161.15 MXNP', { exact: true }));
   assert.equal(submits, 3);
   assert.equal(signatures, signsBeforeReload, 'Recovery prompted for a new wallet signature');
 
   position = { ...position, canClaim: true, claimablePayout: '50000000', marketStatus: 'finalized' };
+  await accountDetails.click();
   await button('Refresh position').click();
   await button('Review claim').click();
-  await see(panel.getByText('50 MXNP', { exact: true }));
-  await sign.click();
-  await see(panel.getByText(/submit result is unavailable/));
+  await see(page.getByText('50 MXNP', { exact: true }));
+  await confirmClaim.click();
+  await see(page.getByText(/submit result is unavailable/));
   assert.equal(await count(status('pending')), 0, 'Browser accepted a different returned signature');
   await button('Check attempt status').click();
   await see(status('finalized'));
-  await see(panel.getByText('211.15 MXNP', { exact: true }));
+  await see(page.getByText('211.15 MXNP', { exact: true }));
   assert.equal(await count(button('Review claim')), 0);
   assert.equal(submits, 4);
 
@@ -373,7 +380,7 @@ async function run(browser, origin) {
     page.waitForResponse(item => new URL(item.url()).pathname === '/api/worm-solana-demo' && item.status() === 404),
     page.goto(origin + marketPath(marketId)),
   ]);
-  await see(panel.getByRole('heading', { name: 'Solana Devnet demo' }));
+  await see(panel.getByRole('heading', { name: 'Pick an outcome' }));
   assert.equal(await count(connect), 0);
   if (buildTarget === 'solana') {
     adminSignedIn = true;

@@ -154,3 +154,260 @@
 .onramp-sandbox-wallet {
   overflow-wrap: anywhere;
 }
+
+/* Buy panel and sheet matched to the pronos.io market page. */
+.worm-solana-demo .worm-pilot-heading {
+  margin: 0 0 4px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.worm-solana-demo .worm-pilot {
+  justify-items: stretch;
+}
+
+.worm-pilot-outcomes {
+  display: grid;
+  gap: 8px;
+}
+
+.worm-pilot-outcome {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface2);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.worm-pilot-outcome:hover,
+.worm-pilot-outcome:focus-visible {
+  border-color: var(--text-muted);
+}
+
+.worm-pilot-outcome strong,
+.worm-pilot-quote dd[data-tone='yes'],
+.worm-pilot-modal h2[data-side='yes'] {
+  color: var(--yes, var(--green));
+}
+
+.worm-pilot-outcome[data-side='no'] strong,
+.worm-pilot-quote dd[data-tone='no'],
+.worm-pilot-modal h2[data-side='no'] {
+  color: var(--danger);
+}
+
+.worm-pilot-outcome strong {
+  font-size: 16px;
+}
+
+.worm-pilot-note {
+  margin: 12px 0 0;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.worm-pilot-modal {
+  width: min(440px, 92vw);
+  padding: 28px 26px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface1);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+}
+
+.worm-pilot-modal::backdrop {
+  background: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(4px);
+}
+
+.worm-pilot-modal > * + * {
+  margin-top: 12px;
+}
+
+.worm-pilot-modal-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.worm-pilot-modal-head small {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.worm-pilot-modal h2 {
+  margin: 4px 0 0;
+  font-family: var(--font-display);
+  font-size: 22px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.worm-pilot-close {
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.worm-pilot-modal-title {
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.worm-pilot-connect {
+  display: grid;
+  gap: 12px;
+}
+
+.worm-pilot-connect p {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.worm-pilot-balance {
+  display: flex;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface2);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.worm-pilot-balance span {
+  color: var(--text-muted);
+}
+
+.worm-pilot-balance strong {
+  color: var(--orange);
+}
+
+.worm-pilot-quote {
+  margin: 0;
+  padding: 10px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface2);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.worm-pilot-quote-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.worm-pilot-quote-row:last-child {
+  border-bottom: 0;
+}
+
+.worm-pilot-quote dt {
+  color: var(--text-muted);
+}
+
+.worm-pilot-quote dd {
+  margin: 0;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.worm-pilot-quote dd[data-tone='good'] {
+  color: var(--orange);
+}
+
+.worm-pilot-modal .worm-pilot-review {
+  padding: 0;
+  border: 0;
+}
+
+.worm-pilot-cta {
+  width: 100%;
+  min-height: 46px;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.worm-pilot-review .worm-pilot-cta {
+  flex: 1;
+}
+
+.worm-pilot-error {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 59, 59, 0.3);
+  border-radius: 8px;
+  background: rgba(255, 59, 59, 0.08);
+  color: var(--danger);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.worm-pilot-account {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.worm-pilot-account summary {
+  cursor: pointer;
+}
+
+.worm-pilot-account > * + * {
+  margin-top: 8px;
+}
+
+.worm-pilot-cta[data-side='yes'] {
+  border-color: var(--yes);
+  background: var(--yes);
+  color: #000;
+}
+
+.worm-pilot-cta[data-side='no'] {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: #000;
+}
+
+.worm-pilot-modal .worm-pilot-status {
+  justify-content: space-between;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.worm-pilot-modal .worm-pilot-status[data-worm-solana-operation='finalized'] {
+  border-color: var(--yes);
+  color: var(--yes);
+}
+
+.worm-pilot-modal .worm-pilot-status a {
+  color: var(--orange);
+}
