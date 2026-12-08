@@ -208,8 +208,11 @@ function pointsSolanaOwnerClient(suborgId) {
   }));
 }
 
+// Buyers trade from their Pronos (Turnkey) account; there is no "connect a wallet" step.
+// External browser wallets stay only for the localhost smoke test, which mocks one.
+export const pointsSolanaExternalWalletsForTests = import.meta.env?.VITE_WORM_PILOT_EXTERNAL_WALLETS === 'true';
 export const pointsSolanaWalletEnabled = import.meta.env?.VITE_WORM_PREVIEW_ENABLED === 'true'
-  && import.meta.env.VITE_WORM_SOLANA_WALLET_ENABLED === 'true';
+  && (import.meta.env.VITE_WORM_SOLANA_WALLET_ENABLED === 'true' || !pointsSolanaExternalWalletsForTests);
 
 async function pointsSolanaWallet({ suborgId, ethereumAddress }, enable = false) {
   const client = await pointsSolanaOwnerClient(suborgId);

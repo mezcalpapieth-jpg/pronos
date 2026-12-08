@@ -410,6 +410,7 @@ async function run(browser, origin) {
 
 process.env.BUILD_TARGET = buildTarget;
 process.env.VITE_WORM_PREVIEW_ENABLED = 'true';
+process.env.VITE_WORM_PILOT_EXTERNAL_WALLETS = 'true';
 process.env.VITE_POINTS_ADMIN_USERNAMES = 'mezcal';
 process.env.VITE_VERCEL_ENV = 'preview';
 const configFile = appDir + 'vite.config.js';
