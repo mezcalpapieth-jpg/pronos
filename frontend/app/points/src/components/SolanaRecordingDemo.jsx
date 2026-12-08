@@ -19,6 +19,10 @@ const LABELS = {
   recording_trade_completed: ['Reinicia la demo para simular otra compra.', 'Reset the demo to simulate another purchase.'],
   recording_invalid_input: ['Revisa los datos ingresados.', 'Check the information you entered.'],
   rate_limited: ['Espera un minuto antes de volver a intentar.', 'Wait a minute before trying again.'],
+  recording_invalid_clabe: ['La CLABE debe tener 18 dígitos.', 'The CLABE must have 18 digits.'],
+  recording_withdrawal_completed: ['Reinicia la demo para simular otro retiro.', 'Reset the demo to simulate another withdrawal.'],
+  dynerox_not_configured: ['Dynerox Stage no está configurado.', 'Dynerox Stage is not configured.'],
+  dynerox_quote_unavailable: ['La cotización de Dynerox Stage no está disponible.', 'The Dynerox Stage quote is unavailable.'],
 };
 
 async function recordingRequest(body, signal) {
@@ -43,6 +47,8 @@ export default function SolanaRecordingDemo({ open, onOpen, onClose, initialSide
   const [needsCode, setNeedsCode] = useState(false);
   const [amount, setAmount] = useState('25');
   const [side, setSide] = useState('yes');
+  const [withdrawAmount, setWithdrawAmount] = useState('');
+  const [clabe, setClabe] = useState('');
   const [pending, setPending] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
   const [error, setError] = useState(null);
@@ -95,6 +101,16 @@ export default function SolanaRecordingDemo({ open, onOpen, onClose, initialSide
     act('buy', { side, amountMinor: Math.round(Number(amount) * 100) });
   }
 
+  function submitWithdraw(event) {
+    event.preventDefault();
+    const value = withdrawAmount || String(session.balanceMinor / 100);
+    if (!/^\d{1,3}(?:\.\d{1,2})?$/.test(value)) {
+      setError('recording_invalid_amount');
+      return;
+    }
+    act('withdraw', { amountMinor: Math.round(Number(value) * 100), clabe });
+  }
+
   function dismiss() {
     if (!pending) {
       setCode('');
@@ -109,6 +125,8 @@ export default function SolanaRecordingDemo({ open, onOpen, onClose, initialSide
   const selectedOutcome = value => value === 'no' ? 'No' : text('Sí', 'Yes');
   const mode = text('Modo demo', 'Demo mode');
   const trade = session?.trade;
+  const withdrawal = session?.withdrawal;
+  const withdrawQuote = session?.withdrawQuote;
   const marketPath = `${WORM_CATALOG_PATH}/${WORM_SOLANA_DEMO.marketId}`;
   const marketTitle = text('SOL a 50 USD', 'SOL at $50 USD');
 
@@ -243,6 +261,60 @@ export default function SolanaRecordingDemo({ open, onOpen, onClose, initialSide
                       </div>
                       <Button type="submit" variant="primary" disabled={pending}>
                         {text('Simular compra', 'Simulate purchase')}
+                      </Button>
+                    </form>
+                  )}
+                </section>
+              )}
+              {admin && session.walletApproved && (withdrawal || session.balanceMinor > 0) && (
+                <section className="solana-recording-trade" aria-labelledby="solana-recording-withdraw">
+                  <h3 id="solana-recording-withdraw">{text('Retirar a mi banco', 'Withdraw to my bank')}</h3>
+                  {withdrawal ? (
+                    <div className="solana-recording-receipt" role="status">
+                      <strong>{text('Retiro SPEI simulado', 'Simulated SPEI withdrawal')}</strong>
+                      <dl>
+                        <div><dt>{text('Importe', 'Amount')}</dt><dd>{mxn(withdrawal.amountMinor)}</dd></div>
+                        <div><dt>{text('Cuenta', 'Account')}</dt><dd>CLABE ···{withdrawal.clabeLast4}</dd></div>
+                        {withdrawal.mxnPerUsdc && <div>
+                          <dt>{text('Tipo de cambio Dynerox Stage', 'Dynerox Stage rate')}</dt>
+                          <dd>1 USDC = {withdrawal.mxnPerUsdc} MXN</dd>
+                        </div>}
+                      </dl>
+                    </div>
+                  ) : (
+                    <form className="solana-recording-form" onSubmit={submitWithdraw}>
+                      <label>
+                        {text('Importe a retirar (MXN)', 'Amount to withdraw (MXN)')}
+                        <Input
+                          type="number"
+                          inputMode="decimal"
+                          min="1"
+                          max={session.balanceMinor / 100}
+                          step="0.01"
+                          placeholder={String(session.balanceMinor / 100)}
+                          value={withdrawAmount}
+                          onChange={event => setWithdrawAmount(event.target.value)}
+                          disabled={pending}
+                        />
+                      </label>
+                      <label>
+                        {text('CLABE (18 dígitos)', 'CLABE (18 digits)')}
+                        <Input
+                          inputMode="numeric"
+                          autoComplete="off"
+                          required
+                          value={clabe}
+                          onChange={event => setClabe(event.target.value.replace(/\D/g, '').slice(0, 18))}
+                          disabled={pending}
+                        />
+                      </label>
+                      {withdrawQuote
+                        ? <p role="status">{text('Dynerox Stage cotiza', 'Dynerox Stage quotes')} 1 USDC = {withdrawQuote.mxnPerUsdc} MXN</p>
+                        : <Button onClick={() => act('withdraw_quote')} disabled={pending}>
+                          {text('Cotizar con Dynerox', 'Get Dynerox quote')}
+                        </Button>}
+                      <Button type="submit" variant="primary" disabled={pending || clabe.length !== 18}>
+                        {text('Simular retiro por SPEI', 'Simulate SPEI withdrawal')}
                       </Button>
                     </form>
                   )}

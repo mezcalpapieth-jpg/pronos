@@ -70,6 +70,7 @@ test('recording guests start at zero and cannot self-grant admin, funds or trade
   assert.equal(login.code, 200);
   assert.deepEqual(login.body.session, {
     role: 'guest', email: 'guest@example.invalid', balanceMinor: 0, walletApproved: false, trade: null,
+    withdrawQuote: null, withdrawal: null,
   });
   assert.match(login.setCookie, /^pronos_sol_recording=.*; Path=\/solana; Max-Age=28800; HttpOnly; Secure; SameSite=Strict$/);
   const approved = request({ body: { action: 'approve_wallet' }, cookie: login.cookie });
@@ -77,6 +78,7 @@ test('recording guests start at zero and cannot self-grant admin, funds or trade
   assert.equal(approved.body.session.balanceMinor, 0);
   for (const body of [
     { action: 'add_demo_funds' }, { action: 'reset' }, { action: 'buy', side: 'yes', amountMinor: 2500 },
+    { action: 'withdraw_quote' }, { action: 'withdraw', amountMinor: 100, clabe: '012180001234567890' },
   ]) assert.equal(request({ body, cookie: approved.cookie }).body.error, 'recording_admin_required');
   assert.equal(request({ body: { action: 'login', email: 'guest@example.invalid', code } }).code, 400);
   const tampered = login.cookie.replace(/\.[\w-]{43}$/, `.${'A'.repeat(43)}`);
@@ -92,7 +94,9 @@ test('each exact admin email requires its own case-sensitive code and produces a
   assert.equal(req({ action: 'login', email: fran, code: code.toLowerCase() }).body.error, 'recording_invalid_code');
   assert.equal(req({ action: 'login', email: simon, code }).body.error, 'recording_invalid_code');
   const login = req({ action: 'login', email: fran, code });
-  assert.deepEqual(login.body.session, { role: 'admin', email: fran, balanceMinor: 0, walletApproved: false, trade: null });
+  assert.deepEqual(login.body.session, {
+    role: 'admin', email: fran, balanceMinor: 0, walletApproved: false, trade: null, withdrawQuote: null, withdrawal: null,
+  });
   assert.equal(req({ action: 'login', email: simon, code: otherCode }).body.session.role, 'admin');
   const stake = { action: 'buy', side: 'yes', amountMinor: 2500 };
   assert.equal(req(stake, login.cookie).body.error, 'recording_wallet_approval_required');
@@ -114,4 +118,59 @@ test('each exact admin email requires its own case-sensitive code and produces a
   const loggedOut = req({ action: 'logout' }, reset.cookie);
   assert.equal(loggedOut.body.session, null);
   assert.match(loggedOut.setCookie, /Max-Age=0/);
+});
+
+test('admins withdraw the demo balance by simulated SPEI with a read-only Dynerox Stage off-ramp quote', async (t) => {
+  const deployment = { ...env, DYNEROX_API_KEY: 'sk_dev_offramp_test' };
+  const req = (body, cookie) => request({ body, cookie, deployment, ip: '192.0.2.3' });
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    calls.push({ url, body: JSON.parse(options.body), key: options.headers['x-api-key'] });
+    return new Response(JSON.stringify({ from_amount: '10', from_currency: 'USDC', from_network: 'solana',
+      to_currency: 'MXN', to_network: 'spei', to_amount: '181.234567' }), { status: 201 });
+  });
+  const login = req({ action: 'login', email: fran, code });
+  const approved = req({ action: 'approve_wallet' }, login.cookie);
+  const funded = req({ action: 'add_demo_funds' }, approved.cookie);
+
+  const quoteRes = {};
+  const quoted = await new Promise(resolve => {
+    const headers = {};
+    const res = {
+      getHeader: name => headers[name.toLowerCase()], setHeader: (name, value) => (headers[name.toLowerCase()] = value),
+      status: c => { res.code = c; return res; }, json: value => { res.body = value; resolve({ res, headers }); },
+    };
+    recordingSession({ method: 'POST', body: { action: 'withdraw_quote' }, headers: {
+      host, referer: `${origin}/solana`, cookie: funded.cookie, 'x-real-ip': '192.0.2.3', origin, 'content-type': 'application/json',
+    } }, res, deployment);
+  });
+  quoteRes.cookie = quoted.headers['set-cookie'].split(';')[0];
+  assert.equal(quoted.res.code, 200);
+  assert.deepEqual(quoted.res.body.session.withdrawQuote, { mxnPerUsdc: '18.1235' });
+  assert.deepEqual(calls, [{ url: 'https://api-stage.dynerox.com/v1/public/quotes', key: 'sk_dev_offramp_test',
+    body: { from_currency: 'USDC', from_network: 'solana', to_currency: 'MXN', to_network: 'spei', from_amount: '10' } }]);
+
+  const clabe = '012180001234567890';
+  assert.equal(req({ action: 'withdraw', amountMinor: 100, clabe: '0121' }, quoteRes.cookie).body.error, 'recording_invalid_clabe');
+  assert.equal(req({ action: 'withdraw', amountMinor: 25_001, clabe }, quoteRes.cookie).body.error, 'recording_invalid_amount');
+  const done = req({ action: 'withdraw', amountMinor: 20_000, clabe }, quoteRes.cookie);
+  assert.equal(done.body.session.balanceMinor, 5_000);
+  const { id, ...withdrawal } = done.body.session.withdrawal;
+  assert.match(id, /^spei-/);
+  assert.deepEqual(withdrawal, { amountMinor: 20_000, clabeLast4: '7890', mxnPerUsdc: '18.1235' });
+  assert.equal(req({ action: 'withdraw', amountMinor: 100, clabe }, done.cookie).body.error, 'recording_withdrawal_completed');
+  assert.equal(req({ action: 'reset' }, done.cookie).body.session.withdrawal, null);
+});
+
+test('the off-ramp quote reports a missing Dynerox key without calling the service', async (t) => {
+  t.mock.method(globalThis, 'fetch', () => assert.fail('no key, no call'));
+  const login = request({ body: { action: 'login', email: simon, code: otherCode }, ip: '192.0.2.4' });
+  const approved = request({ body: { action: 'approve_wallet' }, cookie: login.cookie, ip: '192.0.2.4' });
+  const body = await new Promise(resolve => {
+    const res = { setHeader() {}, getHeader() {}, status: c => { res.code = c; return res; }, json: v => resolve({ code: res.code, v }) };
+    recordingSession({ method: 'POST', body: { action: 'withdraw_quote' }, headers: {
+      host, referer: `${origin}/solana`, cookie: approved.cookie, 'x-real-ip': '192.0.2.4', origin, 'content-type': 'application/json',
+    } }, res, env);
+  });
+  assert.deepEqual(body, { code: 503, v: { error: 'dynerox_not_configured' } });
 });
