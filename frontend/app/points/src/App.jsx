@@ -345,17 +345,17 @@ function PointsAppChrome({ pathname, basename }) {
   }, [loading, authenticated, user?.needsUsername, user?.username]);
 
   useEffect(() => {
-    if (loading || !authenticated || user?.needsUsername || !user?.username) return;
+    if (IS_SOLANA_BUILD || loading || !authenticated || user?.needsUsername || !user?.username) return;
     if (publicityConversionUsernameRef.current === user.username) return;
     publicityConversionUsernameRef.current = user.username;
     trackPublicityConversion().catch(() => {});
   }, [loading, authenticated, user?.needsUsername, user?.username]);
 
   const adminList = parseAdminList();
-  const isAdmin = !!user?.username && adminList.includes(user.username.toLowerCase());
+  const isAdmin = !IS_SOLANA_BUILD && !!user?.username && adminList.includes(user.username.toLowerCase());
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (IS_SOLANA_BUILD || typeof window === 'undefined') return;
     const source = publicitySourceFromHash(window.location.hash)
       || publicitySourceFromSearch(window.location.search);
     if (!source) return;
@@ -388,7 +388,7 @@ function PointsAppChrome({ pathname, basename }) {
     // surfaces can share this bundle without redirecting /deck back under
     // /points.
     <BrowserRouter basename={basename}>
-      <PointsSiteTimeTracker enabled={authenticated && !!user?.username} />
+      <PointsSiteTimeTracker enabled={!IS_SOLANA_BUILD && authenticated && !!user?.username} />
       <Shell
         onOpenLogin={() => setLoginOpen(true)}
         isAdmin={isAdmin}
@@ -508,7 +508,7 @@ function Shell({ onOpenLogin, isAdmin }) {
           <Route path="/terms"   element={<TermsOfService />} />
         </Routes>
       </Suspense>}
-      {!isAdminWorkspace && <Footer />}
+      {!isAdminWorkspace && <Footer basePath={IS_SOLANA_BUILD ? '/solana' : ''} />}
     </div>
   );
 }

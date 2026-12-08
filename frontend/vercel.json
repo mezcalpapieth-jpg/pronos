@@ -68,7 +68,18 @@
     { "source": "/points/c/deportes/uefa-champions-league", "destination": "/points/" },
     { "source": "/points/c/:slug",      "destination": "/points/" },
     { "source": "/points/:path*",       "destination": "/points/" },
-    { "source": "/solana/:path*",       "destination": "/solana/" }
+    { "source": "/solana/api/:endpoint(worm-preview|worm-solana-demo|team-directory|team-schedule|team-standings)", "destination": "/api/:endpoint" },
+    { "source": "/solana/api/points/auth/:endpoint(init-otp|verify-otp|me|username|logout)", "destination": "/api/points/auth/:endpoint" },
+    { "source": "/solana/api/points/:endpoint(ack-resolution-correction|buy|cancel-limit-order|claim-daily|claimable|comment-delete|comments|crypto-history|crypto-tick|daily-status|dismiss-position|history|leaderboard|limit-orders|maker-rewards|market|market-news|markets|news|orderbook|pnl-history|positions|price-history|profile|pwa-install-bonus|pwa-install-status|quote-buy|quote-sell|redeem|resolution-review|sell|social-links|stats|support-tickets|top-holders|tournament-join|tournament-results|trade-activity|trade-tape|u|unlink-social)", "destination": "/api/points/:endpoint" },
+    { "source": "/solana/api/points/cycles/:endpoint(current|history)", "destination": "/api/points/cycles/:endpoint" },
+    { "source": "/solana/api/points/parlays/:endpoint(quote)", "destination": "/api/points/parlays/:endpoint" },
+    { "source": "/solana/api/points/parlays", "destination": "/api/points/parlays" },
+    { "source": "/solana/api/points/stocks/:endpoint(assets|buy|candles|health|positions|quote|sell)", "destination": "/api/points/stocks/:endpoint" },
+    { "source": "/solana/api/points/social-tasks/:endpoint(catalog|submit)", "destination": "/api/points/social-tasks/:endpoint" },
+    { "source": "/solana/api/points/referrals/:endpoint(claim-pending|stats)", "destination": "/api/points/referrals/:endpoint" },
+    { "source": "/solana/api/points/aicm/overview", "destination": "/api/points/aicm/overview" },
+    { "source": "/solana/api/share/market", "destination": "/api/share/market" },
+    { "source": "/solana/:page(c|market|markets|external-markets|portfolio|stocks|torneo|earn|support|r|u|teams|privacy|terms|stream)/:path*", "destination": "/solana/" }
   ],
   "headers": [
     {

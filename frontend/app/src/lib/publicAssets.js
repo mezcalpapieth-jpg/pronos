@@ -13,7 +13,8 @@ export function pointsPublicAssetSrc(src) {
 
   const base = normalizedBaseUrl();
   if (raw === base.slice(0, -1) || raw.startsWith(base)) return raw;
-  if (raw.startsWith('/api/') || raw.startsWith('/css/') || raw.startsWith('/mvp/')) return raw;
+  if (/^\/(?:api|css)\//.test(raw)) return base === '/solana/' ? `${base.slice(0, -1)}${raw}` : raw;
+  if (raw.startsWith('/mvp/')) return raw;
 
   return `${base}${raw.replace(/^\/+/, '')}`;
 }

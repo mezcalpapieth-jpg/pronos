@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createECDH } from 'node:crypto';
-import { createSessionToken, verifySessionToken } from '../../_lib/session.js';
+import {
+  createSessionToken, readSession, setSessionCookie, clearSessionCookie, verifySessionToken,
+} from '../../_lib/session.js';
+import { ensurePointsRiskDevice } from '../../_lib/points-risk.js';
 import {
   bindWormTournamentOtp, isWormTournamentTurnkeyPilot, resolveWormTournamentAccount, verifyWormTournamentOtpBinding,
 } from '../../_lib/worm-tournament-turnkey-auth.js';
@@ -88,7 +91,7 @@ test('OTP cookies bind the approved email, OTP, child and second-step browser pr
   const bind = { ...challenge, publicKey: 'key', verificationToken: 'issued-token' };
   bindWormTournamentOtp(res, bind, { env, now });
   const cookie = res.headers['Set-Cookie'];
-  assert.match(cookie, /verify-otp; Max-Age=180; HttpOnly; SameSite=Strict; Secure/);
+  assert.match(cookie, /Path=\/solana\/api\/points\/auth\/verify-otp; Max-Age=180; HttpOnly; SameSite=Strict; Secure/);
   assert.ok(!cookie.includes(firstEmail));
   const req = { headers: { cookie: cookie.split(';')[0] } };
   assert.equal(verifyWormTournamentOtpBinding(req, bind, { env, now }), true);
@@ -110,10 +113,43 @@ test('a session is invalid after the configured child changes or the address is 
   assert.equal(verifySessionToken(old), null);
   process.env.VERCEL_GIT_COMMIT_REF = 'worm';
   delete process.env[CONFIG];
-  assert.equal(verifySessionToken(old).email, firstEmail);
+  assert.equal(verifySessionToken(old), null);
 });
 
-test('only the configured child signs all encrypted OTP steps and a valid login sets the Points cookie', async t => {
+test('the Solana and Pointbreak cookies and tokens stay independent on the same origin', t => {
+  withEnv(t, env);
+  const claims = { suborgId: account, email: firstEmail, username: 'test_user' };
+  const solanaToken = createSessionToken(claims);
+  const solana = response();
+  setSessionCookie(solana, solanaToken);
+  assert.match(solana.headers['Set-Cookie'], /^pronos_solana_session=.+; Path=\/solana;/);
+  assert.doesNotMatch(solana.headers['Set-Cookie'], /Domain=/);
+
+  process.env.VERCEL_GIT_COMMIT_REF = 'pointbreak';
+  delete process.env[CONFIG];
+  const pointsToken = createSessionToken(claims);
+  const points = response();
+  setSessionCookie(points, pointsToken);
+  ensurePointsRiskDevice({ headers: {} }, points);
+  const [pointsSession, pointsDevice] = points.headers['Set-Cookie'].map(cookie => cookie.split(';')[0]);
+  const combined = { headers: { cookie: [pointsSession, pointsDevice, `pronos_solana_session=${solanaToken}`].join('; ') } };
+  assert.equal(verifySessionToken(solanaToken), null);
+  assert.equal(readSession(combined).aud, undefined);
+
+  Object.assign(process.env, env);
+  assert.equal(verifySessionToken(pointsToken), null);
+  assert.equal(readSession({ headers: { cookie: pointsSession } }), null);
+  assert.equal(readSession(combined).aud, 'pronos.solana.devnet');
+  const loggedOut = response();
+  clearSessionCookie(loggedOut);
+  const device = ensurePointsRiskDevice(combined, loggedOut);
+  assert.equal(device.issued, true);
+  assert.match(loggedOut.headers['Set-Cookie'][0], /^pronos_solana_session=; Path=\/solana; Max-Age=0;/);
+  assert.match(loggedOut.headers['Set-Cookie'][1], /^pronos_solana_risk_device=.+; Path=\/solana;/);
+  assert.equal(readSession({ headers: { cookie: 'foreign=%EE; ' + solana.headers['Set-Cookie'].split(';')[0] } }).sub, account);
+});
+
+test('only the configured child signs all encrypted OTP steps and a valid login sets the scoped Solana cookie', async t => {
   withEnv(t, { ...env, DATABASE_URL: 'postgresql://test:test@pg.neon.test/points' });
   const publicKey = keypair().apiPublicKey;
   const verificationToken = jwt({ id: 'proof-1', contact: firstEmail, public_key: publicKey });
@@ -224,7 +260,7 @@ test('only the configured child signs all encrypted OTP steps and a valid login 
   assert.equal(signedIn.code, 200);
   assert.equal(signedIn.body.session, session);
   assert.deepEqual(operations, ['init_otp', 'verify_otp', 'verify_otp', 'otp_login', 'otp_login', 'points_users', 'otp_login', 'points_users']);
-  const signedCookie = signedIn.headers['Set-Cookie'].find(entry => entry.startsWith('pronos_points_session='));
+  const signedCookie = signedIn.headers['Set-Cookie'].find(entry => entry.startsWith('pronos_solana_session='));
   const claims = verifySessionToken(signedCookie.split(';')[0].split('=')[1]);
   assert.equal(claims.email, firstEmail);
   assert.equal(claims.sub, account);

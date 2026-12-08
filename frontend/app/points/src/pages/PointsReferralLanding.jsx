@@ -8,8 +8,7 @@
  */
 import React, { useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-
-const REFERRER_KEY = 'pronos-points-pending-referrer';
+import { POINTS_REFERRER_KEY } from '@app/lib/pointsAuth.js';
 
 // Mirror the backend username rules so we don't cache garbage.
 const USERNAME_RE = /^[a-z][a-z0-9_]{2,19}$/;
@@ -17,7 +16,7 @@ const USERNAME_RE = /^[a-z][a-z0-9_]{2,19}$/;
 export function stashReferrer(username) {
   try {
     if (!USERNAME_RE.test(String(username || '').toLowerCase())) return false;
-    localStorage.setItem(REFERRER_KEY, String(username).toLowerCase());
+    localStorage.setItem(POINTS_REFERRER_KEY, String(username).toLowerCase());
     return true;
   } catch {
     return false;
@@ -26,9 +25,9 @@ export function stashReferrer(username) {
 
 export function consumePendingReferrer() {
   try {
-    const v = localStorage.getItem(REFERRER_KEY);
+    const v = localStorage.getItem(POINTS_REFERRER_KEY);
     if (!v) return null;
-    localStorage.removeItem(REFERRER_KEY);
+    localStorage.removeItem(POINTS_REFERRER_KEY);
     return USERNAME_RE.test(v) ? v : null;
   } catch {
     return null;
@@ -37,7 +36,7 @@ export function consumePendingReferrer() {
 
 export function peekPendingReferrer() {
   try {
-    return localStorage.getItem(REFERRER_KEY) || null;
+    return localStorage.getItem(POINTS_REFERRER_KEY) || null;
   } catch {
     return null;
   }

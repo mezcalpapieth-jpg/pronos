@@ -1,7 +1,7 @@
 import React from 'react';
 import { useT } from '../lib/i18n.js';
 
-export default function Footer() {
+export default function Footer({ basePath = '' } = {}) {
   const t = useT();
   return (
     <footer style={{
@@ -23,9 +23,9 @@ export default function Footer() {
       </div>
 
       <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', justifyContent: 'center' }}>
-        <FooterLink href="/">{t('footer.home')}</FooterLink>
-        <FooterLink href="/privacy">{t('footer.privacy') || 'Privacidad'}</FooterLink>
-        <FooterLink href="/terms">{t('footer.terms') || 'Términos'}</FooterLink>
+        <FooterLink href={`${basePath}/`}>{t('footer.home')}</FooterLink>
+        <FooterLink href={`${basePath}/privacy`}>{t('footer.privacy') || 'Privacidad'}</FooterLink>
+        <FooterLink href={`${basePath}/terms`}>{t('footer.terms') || 'Términos'}</FooterLink>
       </div>
       <address style={{ width: '100%', boxSizing: 'border-box', fontStyle: 'normal', border: '1px solid var(--border)', borderRadius: 12, padding: '16px 20px' }}>
         <div style={{ fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--text-primary)', marginBottom: 12 }}>{t('footer.contact')}</div>

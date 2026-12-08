@@ -1,5 +1,6 @@
 import { applyCors } from './_lib/cors.js';
 import { requirePointsAdmin } from './_lib/points-admin.js';
+import { readSession, WORM_TOURNAMENT_SESSION_AUDIENCE } from './_lib/session.js';
 import { isWormSolanaDemoEnabled } from '../shared/worm-solana-demo.js';
 import { demoError, WormSolanaDemoError, loadWormSolanaDemoConfig, publicWormSolanaDemoConfig,
   readWormSolanaDeployment } from './_lib/worm-solana-demo-config.js';
@@ -60,7 +61,10 @@ export function openCatalogMarkets(env, { catalog = devnetCatalog(), now = Date.
 
 function postInput(req) {
   const origin = req.headers?.origin;
-  if (origin && origin !== `https://${req.headers.host}`) throw demoError('cross_origin_state_change', 403);
+  // The public path is reverse-proxied to the Preview host by Vercel.
+  if (origin && origin !== `https://${req.headers.host}` && origin !== 'https://pronos.io') {
+    throw demoError('cross_origin_state_change', 403);
+  }
   if (!/^application\/json(?:\s*;|$)/i.test(req.headers?.['content-type'] ?? '')) throw demoError('invalid_request', 415);
   const raw = req.body;
   if (typeof raw === 'string' && raw.length > 4_096) throw demoError('invalid_request', 413);
@@ -73,7 +77,8 @@ function postInput(req) {
 }
 
 export function createWormSolanaDemoHandler({ env = process.env, loadConfig = loadWormSolanaDemoConfig,
-  readDeployment = readWormSolanaDeployment, openStore = createWormSolanaDemoStore, now = Date.now } = {}) {
+  readDeployment = readWormSolanaDeployment, openStore = createWormSolanaDemoStore,
+  getSession = readSession, now = Date.now } = {}) {
   const localize = createWormTranslator({ env: {}, now, reviewedCopy: tournamentSpanish });
   const frozenMarketIds = isWormSolanaDemoEnabled(env) && env.WORM_TOURNAMENT_CATALOG_FROZEN === 'true'
     ? new Set(tournamentSnapshot.markets.map(market => market.id)) : null;
@@ -99,6 +104,12 @@ export function createWormSolanaDemoHandler({ env = process.env, loadConfig = lo
           ...market, ...(translations?.es?.title ? { titleEs: translations.es.title } : {}),
         }));
         return res.status(200).json({ ok: true, data: { ...catalog, markets } });
+      }
+      // Public visitors can browse market configuration. Wallet operations require
+      // the allowlisted tournament's own application session.
+      if ((input.view !== 'config' || input.wallet != null)
+        && getSession(req, res)?.aud !== WORM_TOURNAMENT_SESSION_AUDIENCE) {
+        throw demoError('not_authenticated', 401);
       }
       if ((input.view === 'status' || input.action === 'submit')
         && (typeof input.operationId !== 'string' || !OPERATION_ID.test(input.operationId))) throw demoError('invalid_request');

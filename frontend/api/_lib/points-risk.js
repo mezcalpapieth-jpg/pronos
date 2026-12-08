@@ -2,6 +2,7 @@ import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { appendResponseCookie } from './response-cookies.js';
 import { clientIp } from './rate-limit.js';
 import { readSessionCookie, verifySessionToken } from './session.js';
+import { isWormTournamentTurnkeyPilot, WORM_TOURNAMENT_PATH } from './worm-tournament-turnkey-auth.js';
 
 const MAX_METADATA_BYTES = 4096;
 
@@ -65,12 +66,14 @@ const DEVICE_MAX_AGE_SEC = 365 * 24 * 60 * 60;
 const requestDevices = new WeakMap();
 
 function deviceCookieName() {
+  if (isWormTournamentTurnkeyPilot()) return 'pronos_solana_risk_device';
   // __Host- forbids Domain/path overrides by sibling subdomains in production.
   return process.env.VERCEL_ENV ? '__Host-pronos_risk_device' : 'pronos_risk_device';
 }
 
 function deviceSignature(payload) {
-  return createHmac('sha256', riskSalt()).update(`points-risk-device:${payload}`).digest();
+  const context = isWormTournamentTurnkeyPilot() ? 'solana-risk-device' : 'points-risk-device';
+  return createHmac('sha256', riskSalt()).update(`${context}:${payload}`).digest();
 }
 
 function readSignedRiskDevice(req, now = Date.now()) {
@@ -101,8 +104,9 @@ export function ensurePointsRiskDevice(req, res) {
     const id = randomUUID();
     const payload = `v1.${id}.${Math.floor(Date.now() / 1000)}`;
     const token = `${payload}.${deviceSignature(payload).toString('base64url')}`;
+    const path = isWormTournamentTurnkeyPilot() ? WORM_TOURNAMENT_PATH : '/';
     appendResponseCookie(res, [
-      `${deviceCookieName()}=${token}`, 'Path=/', `Max-Age=${DEVICE_MAX_AGE_SEC}`,
+      `${deviceCookieName()}=${token}`, `Path=${path}`, `Max-Age=${DEVICE_MAX_AGE_SEC}`,
       'HttpOnly', 'SameSite=Lax', ...(process.env.VERCEL_ENV ? ['Secure'] : []),
     ].join('; '));
     const issued = { id, trust: 'server_issued', cookieState: device.cookieState, issued: true };

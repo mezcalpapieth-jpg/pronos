@@ -22,9 +22,19 @@
 
 import { createHmac, timingSafeEqual, webcrypto } from 'crypto';
 import { appendResponseCookie } from './response-cookies.js';
-import { isWormTournamentSessionAllowed } from './worm-tournament-turnkey-auth.js';
+import { readCookie } from './mvp-access-gate.js';
+import {
+  isWormTournamentSessionAllowed, isWormTournamentTurnkeyPilot, WORM_TOURNAMENT_PATH,
+} from './worm-tournament-turnkey-auth.js';
 
-const COOKIE_NAME = 'pronos_points_session';
+const POINTS_COOKIE = { name: 'pronos_points_session', path: '/' };
+const TOURNAMENT_COOKIE = { name: 'pronos_solana_session', path: WORM_TOURNAMENT_PATH };
+export const WORM_TOURNAMENT_SESSION_AUDIENCE = 'pronos.solana.devnet';
+
+function sessionCookie() {
+  return isWormTournamentTurnkeyPilot() ? TOURNAMENT_COOKIE : POINTS_COOKIE;
+}
+
 const MAX_AGE_SEC = 60 * 60 * 24 * 30;        // 30 days
 const ROTATE_AFTER_SEC = 60 * 60 * 24;        // re-issue once per day
 
@@ -47,7 +57,9 @@ function getSecret() {
 
 // ─── HMAC ───────────────────────────────────────────────────────────────────
 function sign(payload) {
-  return createHmac('sha256', getSecret()).update(payload).digest();
+  const hmac = createHmac('sha256', getSecret());
+  if (isWormTournamentTurnkeyPilot()) hmac.update(`${WORM_TOURNAMENT_SESSION_AUDIENCE}:`);
+  return hmac.update(payload).digest();
 }
 
 function verifySig(payload, sigBuf) {
@@ -71,6 +83,7 @@ export function createSessionToken({ suborgId, email, username }) {
     iat: now,
     exp: now + MAX_AGE_SEC,
   };
+  if (isWormTournamentTurnkeyPilot()) claims.aud = WORM_TOURNAMENT_SESSION_AUDIENCE;
   const payload = b64urlEncode(JSON.stringify(claims));
   const sig = b64urlEncode(sign(payload));
   return `${payload}.${sig}`;
@@ -91,15 +104,18 @@ export function verifySessionToken(token) {
     return null;
   }
   const now = Math.floor(Date.now() / 1000);
-  if (!claims?.exp || claims.exp < now || !isWormTournamentSessionAllowed(claims)) return null;
+  if (!claims?.exp || claims.exp < now) return null;
+  if (isWormTournamentTurnkeyPilot() && claims.aud !== WORM_TOURNAMENT_SESSION_AUDIENCE) return null;
+  if (!isWormTournamentSessionAllowed(claims)) return null;
   return claims;
 }
 
 // ─── Cookie helpers for Vercel serverless ───────────────────────────────────
 export function setSessionCookie(res, token) {
+  const { name, path } = sessionCookie();
   const parts = [
-    `${COOKIE_NAME}=${token}`,
-    'Path=/',
+    `${name}=${token}`,
+    `Path=${path}`,
     `Max-Age=${MAX_AGE_SEC}`,
     'HttpOnly',
     'SameSite=Lax',
@@ -109,9 +125,10 @@ export function setSessionCookie(res, token) {
 }
 
 export function clearSessionCookie(res) {
+  const { name, path } = sessionCookie();
   const parts = [
-    `${COOKIE_NAME}=`,
-    'Path=/',
+    `${name}=`,
+    `Path=${path}`,
     'Max-Age=0',
     'HttpOnly',
     'SameSite=Lax',
@@ -120,22 +137,8 @@ export function clearSessionCookie(res) {
   appendResponseCookie(res, parts.join('; '));
 }
 
-function parseCookieHeader(header) {
-  if (!header) return {};
-  const out = {};
-  for (const pair of header.split(';')) {
-    const idx = pair.indexOf('=');
-    if (idx < 0) continue;
-    const k = pair.slice(0, idx).trim();
-    const v = pair.slice(idx + 1).trim();
-    if (k) out[k] = decodeURIComponent(v);
-  }
-  return out;
-}
-
 export function readSessionCookie(req) {
-  const cookies = parseCookieHeader(req.headers?.cookie);
-  return cookies[COOKIE_NAME] || null;
+  return readCookie(req.headers, sessionCookie().name);
 }
 
 /**

@@ -26,6 +26,7 @@ export function setTradingConsentHandler(handler) {
   return () => { if (tradingConsentHandler === handler) tradingConsentHandler = null; };
 }
 export const pointsExecution = createExecutionAdapter({ get: getJson, post: postJson,
+  allowOnchain: import.meta.env?.BASE_URL !== '/solana/',
   tradeChanged: () => { if (typeof window !== 'undefined') window.dispatchEvent(new Event('pronos:trade-request')); },
   beforeTrade: async target => {
   const status = await fetchDelegationStatus();

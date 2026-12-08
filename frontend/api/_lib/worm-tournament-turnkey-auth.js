@@ -3,7 +3,8 @@ import { readCookie } from './mvp-access-gate.js';
 import { appendResponseCookie } from './response-cookies.js';
 
 const OTP_COOKIE = 'pronos_worm_tournament_otp';
-const OTP_COOKIE_PATH = '/api/points/auth/verify-otp';
+export const WORM_TOURNAMENT_PATH = '/solana';
+const OTP_COOKIE_PATH = `${WORM_TOURNAMENT_PATH}/api/points/auth/verify-otp`;
 const OTP_CHALLENGE_SECONDS = 10 * 60;
 const EMAIL_RE = /^(?=.{1,254}$)(?=.{1,64}@)[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 

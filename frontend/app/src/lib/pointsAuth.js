@@ -133,16 +133,16 @@ export async function setUsername(username) {
   return data; // { ok, username }
 }
 
-// Shared referrer stash helpers — duplicated lightly here so the module
-// doesn't need to pull in the components file (keeps auth lib tree-shakeable).
-const REFERRER_KEY = 'pronos-points-pending-referrer';
+export const POINTS_REFERRER_KEY = import.meta.env.BASE_URL === '/solana/'
+  ? 'pronos-solana-pending-referrer'
+  : 'pronos-points-pending-referrer';
 
 function readPendingReferrer() {
-  try { return localStorage.getItem(REFERRER_KEY); } catch { return null; }
+  try { return localStorage.getItem(POINTS_REFERRER_KEY); } catch { return null; }
 }
 
 function clearPendingReferrer() {
-  try { localStorage.removeItem(REFERRER_KEY); } catch { /* ignore */ }
+  try { localStorage.removeItem(POINTS_REFERRER_KEY); } catch { /* ignore */ }
 }
 
 export async function fetchMe() {
@@ -152,6 +152,9 @@ export async function fetchMe() {
 
 export async function logout() {
   await postJson('/api/points/auth/logout', {});
+  if (import.meta.env.BASE_URL === '/solana/') {
+    try { await getBrowser().logout(); } catch { /* browser storage unavailable */ }
+  }
   try {
     const idb = await getIdbClient();
     await idb.clear();

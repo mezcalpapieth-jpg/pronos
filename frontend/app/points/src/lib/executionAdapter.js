@@ -4,13 +4,14 @@ const modes = new Set(['points', 'onchain']);
 
 // Transport injection keeps routing/identity behavior testable without React or
 // a wallet. A failed protocol request must never fall back to the Points ledger.
-export function createExecutionAdapter({ get, post, beforeTrade, tradeStorage, tradeUuid, tradeChanged }) {
+export function createExecutionAdapter({ get, post, beforeTrade, tradeStorage, tradeUuid, tradeChanged, allowOnchain = true }) {
   let configPromise;
   let mode = 'points';
   const identities = new Map(); // public metadata only; no wallet/account data
   const requests = createTradeRequestClient({ get, post, storage: tradeStorage, uuid: tradeUuid, changed: tradeChanged });
   const bridge = (action, params = {}) => get(`/api/points/onchain?${new URLSearchParams({ action, ...params })}`);
   async function config() {
+    if (!allowOnchain) return { enabled: false, chainId: null };
     if (!configPromise) configPromise = bridge('config').then(result => {
       if (result.enabled && Number(result.chainId) !== 421614) fail('unsupported_market_mode');
       mode = result.enabled ? 'onchain' : 'points';

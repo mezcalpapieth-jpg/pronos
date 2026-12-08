@@ -60,7 +60,7 @@ function memoryStore() {
   };
 }
 
-function arrange() {
+function arrange({ getSession = () => ({ aud: 'pronos.solana.devnet' }) } = {}) {
   const buyer = Keypair.generate();
   const signer = Keypair.generate();
   const admin = Keypair.generate().publicKey;
@@ -111,7 +111,7 @@ function arrange() {
     activeMarket: { yesShares: 0n, noShares: 0n, maxWalletShares: 200n * UNIT, maxSideShares: 300n * UNIT,
       reserved: 0n, payoutYes: UNIT, payoutNo: 0n } };
   const handler = createWormSolanaDemoHandler({ env, loadConfig: () => config,
-    readDeployment: async () => deployment, openStore: () => store, now: () => now });
+    readDeployment: async () => deployment, openStore: () => store, getSession, now: () => now });
   function recordFinalizedReceipt(quote) {
     const args = { ...quote, side: quote.sideCode };
     const bought = encodeBuyArgs(args);
@@ -155,7 +155,7 @@ function deploymentEnv(config) {
     WORM_SOLANA_DEMO_QUOTE_SECRET_KEY: JSON.stringify([...config.signer.secretKey]) };
 }
 
-test('requires branch and feature gates, an allowlisted wallet and same-origin JSON with no Points session', async () => {
+test('requires branch and feature gates, an allowlisted wallet and an expected JSON request origin', async () => {
   const never = () => assert.fail('handler accessed gated resources');
   for (const disabled of [{}, { ...env, VERCEL_ENV: 'production' }, { ...env, VERCEL_GIT_COMMIT_REF: 'worm' },
     { ...env, WORM_SOLANA_DEMO_EXECUTION_ENABLED: 'false' }, { ...env, VERCEL_GIT_COMMIT_REF: 'codex/worm-tournament-test' }]) {
@@ -166,8 +166,12 @@ test('requires branch and feature gates, an allowlisted wallet and same-origin J
   const wrong = Keypair.generate().publicKey.toBase58();
   errorIs(await request(handler, { query: `view=position&wallet=${wrong}` }), 403, 'demo_wallet_not_allowed');
   errorIs(await request(handler, { query: 'view=config&view=config' }), 400, 'invalid_request');
+  const crossOrigin = await request(handler, { body: { action: 'claim', wallet: wrong },
+    headers: { origin: 'https://unrelated.example' } });
+  assert.equal(crossOrigin.code, 403);
+  assert.equal(crossOrigin.value.error, 'cross_origin_state_change');
   errorIs(await request(handler, { body: { action: 'claim', wallet: wrong }, headers: { origin: 'https://pronos.io' } }),
-    403, 'cross_origin_state_change');
+    403, 'demo_wallet_not_allowed');
   const result = await request(handler);
   assert.equal(result.code, 200);
   assert.equal(result.headers['Cache-Control'], 'private, no-store');
@@ -177,6 +181,17 @@ test('requires branch and feature gates, an allowlisted wallet and same-origin J
   assert.equal((await request(handler, { query: `view=config&wallet=${wallet}` })).value.data.wallet, wallet);
   assert.equal(result.value.data.marketId, WORM_SOLANA_DEMO.marketId);
   assert.deepEqual(result.value.data.ticketShares, ['10', '50', '100']);
+});
+
+test('public visitors can browse but only a Solana session can access wallet operations', async () => {
+  for (const getSession of [() => null, () => ({ sub: 'pointbreak-session' })]) {
+    const { handler, buyer } = arrange({ getSession });
+    const wallet = buyer.publicKey.toBase58();
+    assert.equal((await request(handler)).code, 200);
+    errorIs(await request(handler, { query: `view=position&wallet=${wallet}` }), 401, 'not_authenticated');
+    errorIs(await request(handler, { body: { action: 'claim', wallet }, headers: { origin: 'https://pronos.io' } }),
+      401, 'not_authenticated');
+  }
 });
 
 test('requires a Points admin session for the localized frozen Devnet catalog', async t => {

@@ -4,6 +4,7 @@ import { randomUUID } from 'crypto';
 import fs from 'fs/promises';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { solanaTurnkeyStorage } from './solana-turnkey-storage.js';
 import {
   MVP_ACCESS_COOKIE_NAME,
   buildMvpAccessCookie,
@@ -175,7 +176,7 @@ function sendText(res, status, body, headers = {}) {
 
 function sharedCssDevMiddleware() {
   const cssDir = path.resolve(__dirname, '../css');
-  const prefixes = ['/css/', '/mvp/css/', '/points/css/'];
+  const prefixes = ['/css/', '/mvp/css/', '/points/css/', '/solana/css/'];
 
   return {
     name: 'shared-css-dev-middleware',
@@ -984,15 +985,61 @@ export function turnkeyBrowserNodecryptoStub() {
 }
 
 function solanaPreviewHtml() {
+  const stylesheets = ['base.css', 'components.css', 'sections.css'];
   return {
     name: 'solana-preview-html',
     transformIndexHtml(html) {
       const tournamentHtml = html.replace('    <link rel="manifest" href="/points/site.webmanifest" />\n', '')
-        .replaceAll('href="/points/', 'href="/solana/');
+        .replaceAll('href="/points/', 'href="/solana/')
+        .replaceAll('href="/css/', 'href="/solana/css/');
       return {
         html: tournamentHtml,
         tags: [{ tag: 'meta', attrs: { name: 'robots', content: 'noindex, nofollow' } }],
       };
+    },
+    async generateBundle() {
+      await Promise.all(stylesheets.map(async name => {
+        const source = await fs.readFile(path.resolve(__dirname, '../css', name));
+        this.emitFile({ type: 'asset', fileName: `css/${name}`, source });
+      }));
+    },
+  };
+}
+
+function solanaScopedUrls() {
+  const clientRoots = ['src', 'points/src'].map(dir => path.resolve(__dirname, dir) + path.sep);
+  const rootUrl = /^\/(?:api|css)(?=[/?#]|$)/;
+  return {
+    name: 'solana-scoped-urls',
+    enforce: 'post',
+    transform(code, id) {
+      if (!clientRoots.some(root => id.startsWith(root)) || !/\.[jt]sx?$/.test(id)) return null;
+      if (!code.includes('/api') && !code.includes('/css')) return null;
+
+      const positions = [];
+      const nodes = [this.parse(code)];
+      for (const node of nodes) {
+        if (node.type === 'Literal' && typeof node.value === 'string' && rootUrl.test(node.value)) {
+          positions.push(node.start + 1);
+        } else if (node.type === 'TemplateElement' && rootUrl.test(node.value.raw)) {
+          positions.push(node.start);
+        }
+        for (const child of Object.values(node)) {
+          if (Array.isArray(child)) nodes.push(...child.filter(item => item?.type));
+          else if (child?.type) nodes.push(child);
+        }
+      }
+      if (positions.length === 0) return null;
+
+      positions.sort((left, right) => left - right);
+      const pieces = [];
+      let start = 0;
+      for (const position of new Set(positions)) {
+        pieces.push(code.slice(start, position), '/solana');
+        start = position;
+      }
+      pieces.push(code.slice(start));
+      return { code: pieces.join(''), map: null };
     },
   };
 }
@@ -1005,7 +1052,7 @@ if (isSolana && process.env.VERCEL_ENV
 }
 
 export default defineConfig({
-  plugins: [pointsRootDeckDevMiddleware(), sharedCssDevMiddleware(), mvpAccessDevGate(), videoAccessDevGate(), demoAccessDevGate(), ris26DevApiMiddleware(), deckDevApiMiddleware(), turnkeyBrowserNodecryptoStub(), isSolana && solanaPreviewHtml(), react()],
+  plugins: [pointsRootDeckDevMiddleware(), sharedCssDevMiddleware(), mvpAccessDevGate(), videoAccessDevGate(), demoAccessDevGate(), ris26DevApiMiddleware(), deckDevApiMiddleware(), turnkeyBrowserNodecryptoStub(), isSolana && [solanaPreviewHtml(), solanaScopedUrls(), solanaTurnkeyStorage()], react()],
   base: `/${target}/`,
   root: target === 'mvp' ? __dirname : path.resolve(__dirname, 'points'),
   define: {
@@ -1039,7 +1086,7 @@ export default defineConfig({
   // easy way to mistakenly write to prod from a feature branch.
   server: {
     proxy: {
-      '/api': {
+      [isSolana ? '/solana/api' : '/api']: {
         target: process.env.VITE_API_PROXY_TARGET || 'http://localhost:3000',
         changeOrigin: true,
       },
