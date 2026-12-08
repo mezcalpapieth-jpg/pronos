@@ -16,7 +16,12 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { usePointsAuth } from '../lib/pointsAuth.js';
+import {
+  approveSolanaWalletEnrollment,
+  initSolanaWalletEnrollment,
+  solanaWalletEnrollmentEnabled,
+  usePointsAuth,
+} from '../lib/pointsAuth.js';
 import { useLang } from '../lib/i18n.js';
 import DelegationPrompt from './DelegationPrompt.jsx';
 
@@ -50,6 +55,24 @@ function humanError(code, detail) {
   return base;
 }
 
+function walletEnrollmentError(code, isEnglish) {
+  const errors = {
+    invalid_email: ['Ingresa un correo válido.', 'Enter a valid email address.'],
+    invalid_code: ['Código incorrecto o expirado.', 'The code is incorrect or expired.'],
+    rate_limited: ['Demasiados intentos. Espera un minuto.', 'Too many attempts. Wait a minute and try again.'],
+    tournament_email_not_allowed: ['Este correo no tiene acceso a la prueba del torneo.', 'This email does not have access to the tournament test.'],
+    tournament_otp_challenge_invalid: ['Solicita un código nuevo en este navegador.', 'Request a new code in this browser.'],
+    tournament_enrollment_unavailable: ['La autorización de carteras aún no está disponible.', 'Wallet approval is not available yet.'],
+    wallet_enrollment_unavailable: ['La autorización de carteras aún no está disponible.', 'Wallet approval is not available yet.'],
+    tournament_login_unavailable: ['La autorización de carteras aún no está disponible.', 'Wallet approval is not available yet.'],
+  };
+  const messages = errors[code] ?? [
+    'No se pudo autorizar la cartera. Vuelve a solicitar un código.',
+    'Wallet approval could not be completed. Request a new code to try again.',
+  ];
+  return messages[isEnglish ? 1 : 0];
+}
+
 export default function PointsLoginModal({
   open,
   onClose,
@@ -71,6 +94,9 @@ export default function PointsLoginModal({
   const [otpChallenge, setOtpChallenge] = useState(null);
   const [pending, setPending] = useState(false);
   const [err, setErr] = useState('');
+  const [enrollingWallet, setEnrollingWallet] = useState(false);
+  const [approvedWallet, setApprovedWallet] = useState(null);
+  const isEnglish = lang === 'en';
   const firstFieldRef = useRef(null);
 
   // Reset when the modal closes so the next open starts clean.
@@ -83,6 +109,8 @@ export default function PointsLoginModal({
       setOtpChallenge(null);
       setPending(false);
       setErr('');
+      setEnrollingWallet(false);
+      setApprovedWallet(null);
     } else {
       // Small delay so the input exists before focusing.
       const id = setTimeout(() => firstFieldRef.current?.focus(), 50);
@@ -93,24 +121,40 @@ export default function PointsLoginModal({
   // ESC closes the modal.
   useEffect(() => {
     if (!open) return undefined;
-    const h = (e) => { if (e.key === 'Escape') onClose?.(); };
+    const h = (e) => { if (e.key === 'Escape' && !(enrollingWallet && pending)) onClose?.(); };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
-  }, [open, onClose]);
+  }, [open, onClose, enrollingWallet, pending]);
 
   if (!open) return null;
+
+  function showEmailStep(enroll = enrollingWallet) {
+    setEnrollingWallet(enroll);
+    setApprovedWallet(null);
+    setOtpChallenge(null);
+    setCode('');
+    setErr('');
+    setStep('email');
+    setTimeout(() => firstFieldRef.current?.focus(), 50);
+  }
 
   async function handleSubmitEmail(e) {
     e?.preventDefault();
     setErr('');
     setPending(true);
     try {
+      if (solanaWalletEnrollmentEnabled && enrollingWallet) {
+        setOtpChallenge(await initSolanaWalletEnrollment(email.trim().toLowerCase()));
+        setStep('code');
+        setTimeout(() => firstFieldRef.current?.focus(), 50);
+        return;
+      }
       const { otpId, suborgId, otpEncryptionTargetBundle } = await initOtp(email.trim().toLowerCase());
       setOtpChallenge({ otpId, suborgId, otpEncryptionTargetBundle });
       setStep('code');
       setTimeout(() => firstFieldRef.current?.focus(), 50);
     } catch (e) {
-      setErr(humanError(e.code || e.message, e.detail));
+      setErr(enrollingWallet ? walletEnrollmentError(e.code || e.message, isEnglish) : humanError(e.code || e.message, e.detail));
     } finally {
       setPending(false);
     }
@@ -121,6 +165,17 @@ export default function PointsLoginModal({
     setErr('');
     setPending(true);
     try {
+      if (solanaWalletEnrollmentEnabled && enrollingWallet) {
+        const approval = await approveSolanaWalletEnrollment({
+          ...otpChallenge, code: code.trim(), email: email.trim().toLowerCase(),
+        });
+        setOtpChallenge(null);
+        setCode('');
+        setApprovedWallet(approval.solanaAddress);
+        setStep('wallet-approved');
+        setTimeout(() => firstFieldRef.current?.focus(), 50);
+        return;
+      }
       const r = await verifyOtp({ ...otpChallenge, code: code.trim(), email: email.trim().toLowerCase() });
       await refresh();
       if (r.needsUsername) {
@@ -141,7 +196,7 @@ export default function PointsLoginModal({
         setStep('email');
         setTimeout(() => firstFieldRef.current?.focus(), 50);
       }
-      setErr(humanError(errorCode, e.detail));
+      setErr(enrollingWallet ? walletEnrollmentError(errorCode, isEnglish) : humanError(errorCode, e.detail));
     } finally {
       setPending(false);
     }
@@ -203,8 +258,11 @@ export default function PointsLoginModal({
           color: 'var(--text-primary)', marginBottom: 18,
           textTransform: 'uppercase', letterSpacing: '0.02em',
         }}>
-          {step === 'email' && (lang === 'en' ? 'Log in / Create account' : 'Iniciar sesión / Crear cuenta')}
-          {step === 'code' && 'Código enviado'}
+          {step === 'email' && (enrollingWallet
+            ? (isEnglish ? 'Set up Solana wallet' : 'Configura tu cartera de Solana')
+            : (isEnglish ? 'Log in / Create account' : 'Iniciar sesión / Crear cuenta'))}
+          {step === 'code' && (enrollingWallet && isEnglish ? 'Code sent' : 'Código enviado')}
+          {step === 'wallet-approved' && (isEnglish ? 'Solana wallet approved' : 'Cartera de Solana autorizada')}
           {step === 'username' && 'Elige tu usuario'}
           {step === 'delegate' && 'Bienvenido a Pronos'}
         </h2>
@@ -216,7 +274,7 @@ export default function PointsLoginModal({
               color: 'var(--text-muted)', letterSpacing: '0.1em',
               textTransform: 'uppercase', marginBottom: 6,
             }}>
-              Correo electrónico
+              {enrollingWallet && isEnglish ? 'Email address' : 'Correo electrónico'}
             </label>
             <input
               ref={firstFieldRef}
@@ -229,12 +287,23 @@ export default function PointsLoginModal({
               style={inputStyle}
             />
             <p style={helperStyle}>
-              Te enviaremos un código de 6 dígitos. Sin contraseña.
+              {enrollingWallet
+                ? (isEnglish
+                  ? 'We’ll send a six-digit code to confirm your email and add a Solana address to your existing Turnkey wallet.'
+                  : 'Te enviaremos un código de 6 dígitos para confirmar tu correo y agregar una dirección de Solana a tu cartera actual de Turnkey.')
+                : 'Te enviaremos un código de 6 dígitos. Sin contraseña.'}
             </p>
             {err && <div style={errorStyle}>{err}</div>}
             <button type="submit" disabled={pending || !email} style={btnPrimaryStyle}>
-              {pending ? 'Enviando…' : 'Enviar código'}
+              {enrollingWallet && isEnglish ? (pending ? 'Sending…' : 'Send code') : (pending ? 'Enviando…' : 'Enviar código')}
             </button>
+            {solanaWalletEnrollmentEnabled && (
+              <button type="button" onClick={() => showEmailStep(!enrollingWallet)} disabled={pending} style={btnGhostStyle}>
+                {enrollingWallet
+                  ? (isEnglish ? 'Back to sign-in' : 'Volver al inicio de sesión')
+                  : (isEnglish ? 'Set up Solana wallet' : 'Configurar cartera de Solana')}
+              </button>
+            )}
           </form>
         )}
 
@@ -245,7 +314,7 @@ export default function PointsLoginModal({
               color: 'var(--text-muted)', letterSpacing: '0.1em',
               textTransform: 'uppercase', marginBottom: 6,
             }}>
-              Código de verificación
+              {enrollingWallet && isEnglish ? 'Verification code' : 'Código de verificación'}
             </label>
             <input
               ref={firstFieldRef}
@@ -261,21 +330,46 @@ export default function PointsLoginModal({
               style={{ ...inputStyle, letterSpacing: '0.5em', textAlign: 'center', fontSize: 22 }}
             />
             <p style={helperStyle}>
-              Revisa tu correo ({email}). El código expira en 5 minutos.
+              {enrollingWallet && isEnglish
+                ? `Check your email (${email}). The code expires in five minutes.`
+                : `Revisa tu correo (${email}). El código expira en 5 minutos.`}
             </p>
+            {enrollingWallet && (
+              <p style={helperStyle}>
+                {isEnglish
+                  ? 'By approving, you add a Solana address to this wallet for the Devnet demo. You only need to do this once.'
+                  : 'Al autorizar, agregas una dirección de Solana a esta cartera para la demo en Devnet. Solo tienes que hacerlo una vez.'}
+              </p>
+            )}
             {err && <div style={errorStyle}>{err}</div>}
             <button type="submit" disabled={pending || code.length !== 6} style={btnPrimaryStyle}>
-              {pending ? 'Verificando…' : 'Verificar código'}
+              {enrollingWallet
+                ? (isEnglish ? (pending ? 'Approving…' : 'Approve Solana wallet') : (pending ? 'Autorizando…' : 'Autorizar cartera de Solana'))
+                : (pending ? 'Verificando…' : 'Verificar código')}
             </button>
             <button
               type="button"
-              onClick={() => { setStep('email'); setOtpChallenge(null); setErr(''); setCode(''); }}
+              onClick={() => showEmailStep()}
               disabled={pending}
               style={btnGhostStyle}
             >
-              Cambiar correo
+              {enrollingWallet && isEnglish ? 'Change email' : 'Cambiar correo'}
             </button>
           </form>
+        )}
+
+        {solanaWalletEnrollmentEnabled && step === 'wallet-approved' && (
+          <div>
+            <p style={{ ...helperStyle, overflowWrap: 'anywhere' }} role="status">{approvedWallet}</p>
+            <p style={helperStyle}>
+              {isEnglish
+                ? 'Your Solana address is ready. Sign-in becomes available once Pronos activates it for the tournament.'
+                : 'Tu dirección de Solana está lista. Podrás iniciar sesión cuando Pronos la active para el torneo.'}
+            </p>
+            <button type="button" ref={firstFieldRef} onClick={finishLogin} style={btnPrimaryStyle}>
+              {isEnglish ? 'Done' : 'Listo'}
+            </button>
+          </div>
         )}
 
         {step === 'username' && (

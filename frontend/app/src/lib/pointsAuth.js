@@ -87,6 +87,44 @@ async function submitOtpVerification(request) {
   return data;
 }
 
+export const solanaWalletEnrollmentEnabled = import.meta.env.BASE_URL === '/solana/'
+  && import.meta.env.VITE_WORM_SOLANA_WALLET_ENROLLMENT_ENABLED === 'true';
+const solanaWalletEnrollmentPurpose = 'solana_wallet_enrollment';
+
+export async function initSolanaWalletEnrollment(email) {
+  if (!solanaWalletEnrollmentEnabled) throw new Error('tournament_enrollment_unavailable');
+  const { ok, data, status } = await postJson('/api/points/auth/init-otp', {
+    email,
+    purpose: solanaWalletEnrollmentPurpose,
+  });
+  if (!ok) {
+    const error = new Error(data?.error || `HTTP ${status}`);
+    error.code = data?.error;
+    throw error;
+  }
+  const { otpId, suborgId, otpEncryptionTargetBundle, enrollmentPublicKey } = data;
+  if (!otpId || !suborgId || !otpEncryptionTargetBundle || !/^0[23][a-f0-9]{64}$/i.test(enrollmentPublicKey)) {
+    throw new Error('tournament_otp_challenge_invalid');
+  }
+  return { otpId, suborgId, otpEncryptionTargetBundle, enrollmentPublicKey };
+}
+
+export async function approveSolanaWalletEnrollment({ email, code, otpId, suborgId, otpEncryptionTargetBundle, enrollmentPublicKey }) {
+  if (!solanaWalletEnrollmentEnabled) throw new Error('tournament_enrollment_unavailable');
+  const { proveEncryptedPointsOtp } = await import('./pointsEncryptedOtp.js');
+  const { data } = await proveEncryptedPointsOtp(
+    { email, code, otpId, suborgId, otpEncryptionTargetBundle },
+    {
+      submit: request => submitOtpVerification({ ...request, purpose: solanaWalletEnrollmentPurpose }),
+      sessionPublicKey: enrollmentPublicKey,
+    },
+  );
+  if (!data.ok || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(data.solanaAddress)) {
+    throw new Error('solana_wallet_not_confirmed');
+  }
+  return data;
+}
+
 export async function verifyOtp({ otpId, suborgId, code, email, otpEncryptionTargetBundle }) {
   const idb = await getIdbClient();
   if (otpEncryptionTargetBundle !== undefined) {

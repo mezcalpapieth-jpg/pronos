@@ -37,6 +37,7 @@ import {
 import { ensurePointsSchema } from '../../_lib/points-schema.js';
 import { createSessionToken, setSessionCookie } from '../../_lib/session.js';
 import { rateLimit, clientIp } from '../../_lib/rate-limit.js';
+import { SOLANA_WALLET_ENROLLMENT_PURPOSE, finishSolanaWalletEnrollment } from '../../_lib/worm-tournament-wallet-enrollment.js';
 import { capturePointsRiskEvent } from '../../_lib/points-risk.js';
 import {
   bindWormTournamentOtp, clearWormTournamentOtp, isWormTournamentTurnkeyPilot,
@@ -59,6 +60,7 @@ export default async function handler(req, res) {
     const cors = applyCors(req, res, { methods: 'POST, OPTIONS', credentials: true });
     if (cors) return cors;
     if (req.method !== 'POST') return res.status(405).json({ error: 'method_not_allowed' });
+    if (req.body?.purpose === SOLANA_WALLET_ENROLLMENT_PURPOSE) return finishSolanaWalletEnrollment(req, res);
 
     // Tighter limit than init-otp — a correct code arrives on the first or
     // second try. Ten attempts per minute still lets real users recover

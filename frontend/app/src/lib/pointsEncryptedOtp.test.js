@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { completeEncryptedPointsOtp } from './pointsEncryptedOtp.js';
+import { completeEncryptedPointsOtp, proveEncryptedPointsOtp } from './pointsEncryptedOtp.js';
 
 const challenge = {
   otpId: 'otp-fixture',
@@ -97,6 +97,45 @@ test('encrypted OTP refuses to send login proof for a token bound to another key
   }), /tournament_otp_challenge_invalid/);
   assert.equal(submissions, 1);
   assert.equal(idb.getResets(), 0);
+});
+
+test('wallet enrollment verifies with a browser key and approves only the provided setup session key', async () => {
+  const sessionPublicKey = `02${'a'.repeat(64)}`;
+  const requests = [];
+  const approval = { ok: true, solanaAddress: '11111111111111111111111111111111' };
+  const { data, keyPair } = await proveEncryptedPointsOtp(challenge, {
+    sessionPublicKey,
+    encrypt: async (code, target, publicKey) => {
+      assert.equal(code, challenge.code);
+      assert.equal(target, challenge.otpEncryptionTargetBundle);
+      assert.notEqual(publicKey, sessionPublicKey);
+      return 'encrypted-fixture';
+    },
+    submit: async request => {
+      requests.push(request);
+      return request.encryptedOtpBundle
+        ? { verificationToken: verificationToken(request.publicKey) }
+        : approval;
+    },
+  });
+
+  const [verification, confirmation] = requests;
+  assert.equal(verification.encryptedOtpBundle, 'encrypted-fixture');
+  assert.equal(confirmation.publicKey, verification.publicKey);
+  assert.equal(confirmation.clientSignature.publicKey, verification.publicKey);
+  assert.deepEqual(JSON.parse(confirmation.clientSignature.message), {
+    login: { publicKey: sessionPublicKey },
+    tokenId: 'token-fixture',
+    type: 'USAGE_TYPE_LOGIN',
+  });
+  assert.equal(await crypto.subtle.verify(
+    { name: 'ECDSA', hash: 'SHA-256' },
+    keyPair.publicKey,
+    Buffer.from(confirmation.clientSignature.signature, 'hex'),
+    new TextEncoder().encode(confirmation.clientSignature.message),
+  ), true);
+  assert.equal(keyPair.privateKey.extractable, false);
+  assert.deepEqual(data, approval);
 });
 
 test('encrypted OTP preserves the wrong-code retry and restarts a stale or interrupted challenge', async () => {

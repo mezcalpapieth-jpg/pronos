@@ -5,9 +5,9 @@ function toHex(bytes) {
   return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-export async function completeEncryptedPointsOtp(
+export async function proveEncryptedPointsOtp(
   { otpId, suborgId, email, code, otpEncryptionTargetBundle },
-  { idb, submit, encrypt = encryptOtpCodeToBundle },
+  { submit, encrypt = encryptOtpCodeToBundle, sessionPublicKey },
 ) {
   const keyPair = await crypto.subtle.generateKey(
     { name: 'ECDSA', namedCurve: 'P-256' },
@@ -27,7 +27,10 @@ export async function completeEncryptedPointsOtp(
       throw new Error('Missing verification token');
     }
 
-    const { message, publicKey: verificationPublicKey } = getClientSignatureMessageForLogin({ verificationToken });
+    const { message, publicKey: verificationPublicKey } = getClientSignatureMessageForLogin({
+      verificationToken,
+      sessionPublicKey,
+    });
     if (verificationPublicKey !== publicKey) throw new Error('Unexpected verification key');
 
     // Web Crypto supplies compact r || s, as required for the OTP client signature.
@@ -46,12 +49,21 @@ export async function completeEncryptedPointsOtp(
         signature: toHex(bytes),
       },
     });
-    await idb.resetKeyPair(keyPair);
-    await idb.loginWithSession(data.session);
-    return data;
+    return { data, keyPair };
   } catch (error) {
     if (verifyingCode && error.code) throw error;
     // A verified code (including a response lost in transit) may have consumed the challenge.
+    throw new Error('tournament_otp_challenge_invalid');
+  }
+}
+
+export async function completeEncryptedPointsOtp(input, { idb, ...options }) {
+  const { data, keyPair } = await proveEncryptedPointsOtp(input, options);
+  try {
+    await idb.resetKeyPair(keyPair);
+    await idb.loginWithSession(data.session);
+    return data;
+  } catch {
     throw new Error('tournament_otp_challenge_invalid');
   }
 }

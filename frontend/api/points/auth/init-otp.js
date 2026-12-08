@@ -19,6 +19,7 @@
 import { applyCors } from '../../_lib/cors.js';
 import { getOrCreateSuborg, sendOtp } from '../../_lib/turnkey.js';
 import { rateLimit, clientIp } from '../../_lib/rate-limit.js';
+import { SOLANA_WALLET_ENROLLMENT_PURPOSE, beginSolanaWalletEnrollment } from '../../_lib/worm-tournament-wallet-enrollment.js';
 import { bindWormTournamentOtp, isWormTournamentTurnkeyPilot, resolveWormTournamentAccount } from '../../_lib/worm-tournament-turnkey-auth.js';
 
 import { initTournamentOtp } from '../../_lib/worm-tournament-turnkey-otp.js';
@@ -36,6 +37,7 @@ export default async function handler(req, res) {
     const cors = applyCors(req, res, { methods: 'POST, OPTIONS', credentials: true });
     if (cors) return cors;
     if (req.method !== 'POST') return res.status(405).json({ error: 'method_not_allowed' });
+    if (req.body?.purpose === SOLANA_WALLET_ENROLLMENT_PURPOSE) return beginSolanaWalletEnrollment(req, res);
 
     // 3 OTP requests per minute per IP is plenty for a real user who mistyped
     // their email once or twice. Beyond that it's abuse.
