@@ -91,3 +91,58 @@ export function createDyneroxFundingQuote({ env, fetchImpl, now }) {
     catch { throw unavailable(); }
   };
 }
+
+// Off-ramp direction for the Solana recording demo: how many pesos Dynerox
+// Stage quotes for USDC on Solana paid out by SPEI. Read-only, never executed.
+const OFFRAMP_PROBE_USDC = '10';
+
+export async function requestDyneroxOffRampRate({ apiKey, fetchImpl }) {
+  if (!/^sk_dev_[\x21-\x7e]{1,512}$/.test(apiKey ?? '')) throw demoError('dynerox_not_configured', 503);
+  let response;
+  try {
+    response = await fetchImpl(QUOTE_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey },
+      body: JSON.stringify({ from_currency: 'USDC', from_network: 'solana', to_currency: 'MXN',
+        to_network: 'spei', from_amount: OFFRAMP_PROBE_USDC }),
+      cache: 'no-store', credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(4_000),
+    });
+  } catch { throw unavailable(); }
+  if (response.status !== 201) {
+    void response.body?.cancel().catch(() => {});
+    if (response.status === 401 || response.status === 403) throw demoError('dynerox_not_configured', 503);
+    throw unavailable();
+  }
+  let quote;
+  try { quote = await readQuote(response); } catch { throw unavailable(); }
+  if (typeof quote?.from_amount !== 'string' || normalizedAmount(quote.from_amount) !== OFFRAMP_PROBE_USDC
+    || quote.from_currency !== 'USDC' || quote.to_currency !== 'MXN'
+    || typeof quote.from_network !== 'string' || quote.from_network.toLowerCase() !== 'solana'
+    || typeof quote.to_network !== 'string' || quote.to_network.toLowerCase() !== 'spei'
+    || typeof quote.to_amount !== 'string' || !PROVIDER_AMOUNT.test(quote.to_amount)) throw unavailable();
+  const rate = Number(quote.to_amount) / Number(OFFRAMP_PROBE_USDC);
+  if (!Number.isFinite(rate) || rate <= 0) throw unavailable();
+  return { provider: 'dynerox', environment: 'stage', mxnPerUsdc: rate.toFixed(4), executable: false };
+}
+
+// On-ramp direction for the Solana recording demo: USDC on Solana that Dynerox
+// Stage quotes for a peso amount paid by SPEI. Read-only, never executed.
+export async function requestDyneroxOnRampUsdc({ apiKey, fetchImpl, mxnAmount }) {
+  if (!/^sk_dev_[\x21-\x7e]{1,512}$/.test(apiKey ?? '')) throw demoError('dynerox_not_configured', 503);
+  let response;
+  try {
+    response = await fetchImpl(QUOTE_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey },
+      body: JSON.stringify({ from_currency: 'MXN', from_network: 'spei', to_currency: 'USDC',
+        to_network: 'solana', from_amount: mxnAmount }),
+      cache: 'no-store', credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(4_000),
+    });
+  } catch { throw unavailable(); }
+  if (response.status !== 201) {
+    void response.body?.cancel().catch(() => {});
+    throw unavailable();
+  }
+  try { return validateQuote(await readQuote(response), mxnAmount).netUsdc; }
+  catch { throw unavailable(); }
+}

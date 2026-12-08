@@ -101,3 +101,56 @@
 
 .solana-recording-account dd,
 .solana-recording-receipt dd { min-width: 0; overflow-wrap: anywhere; }
+
+.solana-recording-applepay {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 12px;
+  background: #000;
+  color: #fff;
+}
+
+.solana-recording-applepay dl {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.solana-recording-applepay dl div {
+  display: flex;
+  justify-content: space-between;
+}
+
+.solana-recording-applepay dt {
+  color: #bbb;
+}
+
+.solana-recording-applepay dd {
+  margin: 0;
+}
+
+.solana-recording-steps {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 20px;
+}
+
+.solana-recording-steps li[data-state='waiting'] {
+  color: var(--text-muted);
+}
+
+.solana-recording-steps li[data-state='active']::after {
+  content: ' …';
+}
+
+.solana-recording-steps li[data-state='done']::marker {
+  content: '✓  ';
+  color: var(--green, #22c55e);
+}
+
+.solana-recording-form [data-state='done'] {
+  border-color: var(--green, #22c55e);
+  color: var(--green, #22c55e);
+}

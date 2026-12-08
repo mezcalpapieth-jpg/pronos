@@ -74,7 +74,7 @@ test('recording guests start at zero and cannot self-grant admin, funds, trades 
   assert.equal(login.code, 200);
   assert.deepEqual(login.body.session, {
     role: 'guest', email: 'guest@example.invalid', balanceMinor: 0, walletApproved: false, funded: false,
-    trade: null, withdrawal: null, lastTrade: null, positions: [],
+    trade: null, withdrawal: null, lastTrade: null, positions: [], deposit: null, fx: null, usdcBalance: null,
   });
   assert.match(login.setCookie, /^pronos_sol_recording=.*; Path=\/solana; Max-Age=28800; HttpOnly; Secure; SameSite=Strict$/);
   const approved = request({ body: { action: 'approve_wallet' }, cookie: login.cookie });
@@ -103,7 +103,7 @@ test('each exact admin email requires its own case-sensitive code and produces a
   const login = req({ action: 'login', email: fran, code });
   assert.deepEqual(login.body.session, {
     role: 'admin', email: fran, balanceMinor: 0, walletApproved: false, funded: false,
-    trade: null, withdrawal: null, lastTrade: null, positions: [],
+    trade: null, withdrawal: null, lastTrade: null, positions: [], deposit: null, fx: null, usdcBalance: null,
   });
   assert.equal(req({ action: 'login', email: simon, code: otherCode }).body.session.role, 'admin');
   const stake = { action: 'buy', side: 'yes', amountMinor: 2500 };
@@ -111,6 +111,9 @@ test('each exact admin email requires its own case-sensitive code and produces a
   const approved = req({ action: 'approve_wallet' }, login.cookie);
   assert.equal(req(stake, approved.cookie).body.error, 'recording_insufficient_demo_funds');
   const funded = req({ action: 'add_demo_funds' }, approved.cookie);
+  assert.deepEqual(funded.body.session.fx, { mxnPerUsdc: '19.6500', source: 'reference' });
+  assert.deepEqual(funded.body.session.deposit, { amountMinor: 25000, usdc: '12.72' });
+  assert.equal(funded.body.session.usdcBalance, '12.72');
   assert.equal(funded.body.session.balanceMinor, 25000);
   assert.equal(funded.body.session.funded, true);
   assert.equal(req({ ...stake, amountMinor: 2499 }, funded.cookie).body.error, 'recording_invalid_amount');
@@ -135,6 +138,7 @@ test('each exact admin email requires its own case-sensitive code and produces a
   assert.deepEqual(withdrawn.body.session.trade, bought.body.session.trade);
   assert.match(withdrawn.body.session.withdrawal.id, /^sim-spei-/);
   assert.equal(withdrawn.body.session.withdrawal.amountMinor, 10000);
+  assert.equal(withdrawn.body.session.withdrawal.usdc, '5.09');
   assert.deepEqual(req(undefined, withdrawn.cookie).body, withdrawn.body);
   assert.equal(req(withdrawal, withdrawn.cookie).body.error, 'recording_withdrawal_completed');
   assert.equal(req({ action: 'add_demo_funds' }, withdrawn.cookie).body.error, 'recording_withdrawal_completed');
@@ -249,4 +253,50 @@ test('a session from the older pinned-market recording retains its balance and p
   assert.equal(session.funded, true);
   assert.deepEqual(session.positions, [{ marketId, side: 'no', sharesMinor: 5000, costMinor: 2500, title: 'Baja a 50' }]);
   assert.deepEqual(session.lastTrade, { marketId, side: 'no', kind: 'buy', amountMinor: 2500, sharesMinor: 5000, priceBps: 5000 });
+});
+
+function asyncCall(deployment, ip) {
+  return (body, cookie) => new Promise(resolve => {
+    const headers = {};
+    const res = {
+      getHeader: name => headers[name.toLowerCase()], setHeader: (name, value) => (headers[name.toLowerCase()] = value),
+      status: c => { res.code = c; return res; },
+      json: value => resolve({ code: res.code, body: value, cookie: headers['set-cookie']?.split(';')[0] }),
+    };
+    recordingSession({ method: 'POST', body, headers: {
+      host, referer: `${origin}/solana`, cookie, 'x-real-ip': ip, origin, 'content-type': 'application/json',
+    } }, res, deployment);
+  });
+}
+
+test('with a Dynerox key the deposit buys USDC at the Stage quote and the SPEI withdrawal sells it at the off-ramp quote', async (t) => {
+  const bodies = [];
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    const body = JSON.parse(options.body);
+    bodies.push(body);
+    const quote = body.from_currency === 'MXN'
+      ? { from_amount: '250', from_currency: 'MXN', from_network: 'spei', to_currency: 'USDC', to_network: 'solana', to_amount: '12.5' }
+      : { from_amount: '10', from_currency: 'USDC', from_network: 'solana', to_currency: 'MXN', to_network: 'spei', to_amount: '196' };
+    return new Response(JSON.stringify(quote), { status: 201 });
+  });
+  const call = asyncCall({ ...env, DYNEROX_API_KEY: 'sk_dev_recording_test' }, '192.0.2.9');
+  const login = await call({ action: 'login', email: simon, code: otherCode });
+  const approved = await call({ action: 'approve_wallet' }, login.cookie);
+  const funded = await call({ action: 'add_demo_funds', amountMinor: 25000 }, approved.cookie);
+  assert.deepEqual(funded.body.session.fx, { mxnPerUsdc: '20.0000', source: 'dynerox' });
+  assert.equal(funded.body.session.usdcBalance, '12.50');
+  const withdrawn = await call({ action: 'withdraw_spei', amountMinor: 10000 }, funded.cookie);
+  assert.deepEqual(withdrawn.body.session.withdrawal.fx, { mxnPerUsdc: '19.6000', source: 'dynerox' });
+  assert.equal(withdrawn.body.session.withdrawal.usdc, '5.10');
+  assert.equal(withdrawn.body.session.balanceMinor, 15000);
+  assert.deepEqual(bodies.map(body => `${body.from_currency}>${body.to_currency}:${body.from_amount}`), ['MXN>USDC:250', 'USDC>MXN:10']);
+});
+
+test('a failed Dynerox quote falls back to the reference rate instead of blocking the recording', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => new Response('{}', { status: 500 }));
+  const call = asyncCall({ ...env, DYNEROX_API_KEY: 'sk_dev_recording_test' }, '192.0.2.10');
+  const login = await call({ action: 'login', email: fran, code });
+  const approved = await call({ action: 'approve_wallet' }, login.cookie);
+  const funded = await call({ action: 'add_demo_funds', amountMinor: 25000 }, approved.cookie);
+  assert.deepEqual(funded.body.session.fx, { mxnPerUsdc: '19.6500', source: 'reference' });
 });

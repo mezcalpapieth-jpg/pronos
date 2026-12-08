@@ -1,7 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useLang } from '@app/lib/i18n.js';
 import { SOLANA_RECORDING_FUNDING } from '../../../../shared/worm-solana-demo.js';
+import { RECORDING_REFERENCE_MXN_PER_USDC } from '../lib/solanaRecordingDemo.js';
 import { useSolanaRecordingSession } from '../lib/solanaRecordingSession.jsx';
+import { setWormMxnRate } from '../lib/wormProbability.js';
+import RecordingFundingFlow from './RecordingFundingFlow.jsx';
 import { Button, Input, Modal, Tabs } from '../ui/index.jsx';
 import './SolanaRecordingDemo.css';
 
@@ -23,6 +26,11 @@ const LABELS = {
 
 export default function SolanaRecordingDemo({ panel, onClose }) {
   const en = useLang() === 'en';
+  const { session } = useSolanaRecordingSession();
+  // Markets show pesos at the session's rate (Dynerox Stage when it answered).
+  useEffect(() => {
+    setWormMxnRate(session?.fx?.mxnPerUsdc ?? RECORDING_REFERENCE_MXN_PER_USDC);
+  }, [session?.fx?.mxnPerUsdc]);
   return (
     <>
       <aside className="solana-recording-banner" aria-label={en ? 'Demo mode' : 'Modo demo'}>
@@ -44,6 +52,7 @@ function RecordingAccountDialog({ panel, onClose }) {
   const [needsCode, setNeedsCode] = useState(false);
   const [funding, setFunding] = useState(String(SOLANA_RECORDING_FUNDING.defaultMinor / 100));
   const [withdrawalDraft, setWithdrawalDraft] = useState(null);
+  const [fundingFlow, setFundingFlow] = useState(null);
   const [error, setError] = useState(null);
   const admin = session?.role === 'admin';
   const showWallet = panel === 'wallet' && session;
@@ -74,8 +83,13 @@ function RecordingAccountDialog({ panel, onClose }) {
       setError('recording_invalid_funding_amount');
       return;
     }
-    submit('add_demo_funds', { amountMinor });
+    setFundingFlow({ amountMinor });
   }
+
+  const rateLine = fx => fx && <div>
+    <dt>{fx.source === 'dynerox' ? text('Tipo de cambio Dynerox Stage', 'Dynerox Stage rate') : text('Tipo de cambio de referencia', 'Reference rate')}</dt>
+    <dd>1 USDC = {Number(fx.mxnPerUsdc).toFixed(2)} MXN</dd>
+  </div>;
 
   function submitWithdrawal(event) {
     event.preventDefault();
@@ -137,13 +151,31 @@ function RecordingAccountDialog({ panel, onClose }) {
           <dl className="solana-recording-account">
             <div><dt>{admin ? text('Presentador', 'Presenter') : text('Invitado', 'Guest')}</dt><dd>{session.email}</dd></div>
             <div><dt>{text('Saldo de demo', 'Demo balance')}</dt><dd role="status">{mxn(session.balanceMinor)}</dd></div>
+            {session.usdcBalance && <div>
+              <dt>{text('En tu cartera Solana', 'In your Solana wallet')}</dt><dd>{session.usdcBalance} USDC</dd>
+            </div>}
           </dl>
           {session.walletApproved
             ? <p className="solana-recording-disclosure">{text('Cartera simulada autorizada', 'Simulated wallet approved')}</p>
             : <Button variant="primary" onClick={() => submit('approve_wallet')} disabled={pending}>
               {text('Autorizar cartera simulada', 'Approve simulated wallet')}
             </Button>}
-          {admin && session.walletApproved && !session.funded && (
+          {admin && session.walletApproved && !session.funded && fundingFlow && (
+            <RecordingFundingFlow amountMinor={fundingFlow.amountMinor} mxn={mxn} text={text}
+              onCancel={() => setFundingFlow(null)}
+              onDeposit={() => submit('add_demo_funds', { amountMinor: fundingFlow.amountMinor }).finally(() => setFundingFlow(null))} />
+          )}
+          {session.deposit && (
+            <div className="solana-recording-receipt" role="status">
+              <strong>{text('Depósito simulado', 'Simulated deposit')}</strong>
+              <dl>
+                <div><dt>{text('Pagaste con Apple Pay', 'You paid with Apple Pay')}</dt><dd>{mxn(session.deposit.amountMinor)}</dd></div>
+                <div><dt>{text('Compraste', 'You bought')}</dt><dd>{session.deposit.usdc} USDC</dd></div>
+                {rateLine(session.fx)}
+              </dl>
+            </div>
+          )}
+          {admin && session.walletApproved && !session.funded && !fundingFlow && (
             <form className="solana-recording-form" onSubmit={addFunds}>
               <label>
                 {text('Importe para agregar (MXN)', 'Amount to add (MXN)')}
@@ -153,7 +185,7 @@ function RecordingAccountDialog({ panel, onClose }) {
                   value={funding} onChange={event => setFunding(event.target.value)} disabled={pending}
                 />
               </label>
-              <Button variant="primary" type="submit" disabled={pending}>{text('Agregar saldo de demo', 'Add demo funds')}</Button>
+              <Button variant="primary" type="submit" disabled={pending}>{text('Agregar pesos con Apple Pay', 'Add pesos with Apple Pay')}</Button>
             </form>
           )}
           {admin && session.walletApproved && (session.withdrawal || withdrawalOptions.length > 0) && (
@@ -163,6 +195,8 @@ function RecordingAccountDialog({ panel, onClose }) {
                   <strong>{text('Comprobante de retiro simulado', 'Simulated withdrawal receipt')}</strong>
                   <dl>
                     <div><dt>{text('Importe', 'Amount')}</dt><dd>{mxn(session.withdrawal.amountMinor)}</dd></div>
+                    {session.withdrawal.usdc && <div><dt>{text('USDC vendidos', 'USDC sold')}</dt><dd>{session.withdrawal.usdc} USDC</dd></div>}
+                    {rateLine(session.withdrawal.fx)}
                     <div><dt>{text('Folio de demo', 'Demo reference')}</dt><dd>{session.withdrawal.id}</dd></div>
                   </dl>
                 </div>

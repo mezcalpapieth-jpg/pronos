@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { wormDollars } from '../lib/wormProbability.js';
 import './WormTradeTicker.css';
 
 // Decorative flow ticker for Worm charts: "+$31" style amounts in each line's
@@ -42,7 +43,7 @@ export default function WormTradeTicker({ series, seed = '' }) {
   return (
     <ol className="worm-trade-ticker" aria-hidden="true">
       {entries.map(entry => (
-        <li key={entry.id} style={{ color: entry.color }}>{entry.sign} ${entry.amount}</li>
+        <li key={entry.id} style={{ color: entry.color }}>{entry.sign} {wormDollars(entry.amount, 'es')}</li>
       ))}
     </ol>
   );

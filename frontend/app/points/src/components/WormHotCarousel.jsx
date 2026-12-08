@@ -7,6 +7,7 @@ import { localizeWormMarket } from '../lib/wormDiscovery.js';
 import { wormClient } from '../lib/useWormCatalog.js';
 import { groupWormTrendingEvents, wormTrendingChartMarkets } from '../lib/wormEvents.js';
 import { wormLastYesTrade } from '../lib/wormMarketDisplay.js';
+import { wormDollars } from '../lib/wormProbability.js';
 import WormEventChart, { loadWormHistory, topWormMarketsByVolume, WORM_EVENT_LINE_COLORS } from './WormEventChart.jsx';
 import './WormHotCarousel.css';
 
@@ -81,7 +82,6 @@ async function mapLimited(items, limit, task) {
   return results;
 }
 
-const money = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
 
 export default function WormHotCarousel({ markets, lang }) {
   const en = lang === 'en';
@@ -251,8 +251,8 @@ export default function WormHotCarousel({ markets, lang }) {
                   </div>
                   <footer className="worm-hot-footer">
                     <span>
-                      {event.dayVolume > 0 && <>{en ? 'Vol 24h' : 'Vol 24 h'} <strong>${money.format(event.dayVolume)}</strong>{' · '}</>}
-                      {event.hourVolume > 0 && <>{en ? '1h' : '1 h'} <strong>${money.format(event.hourVolume)}</strong>{' · '}</>}
+                      {event.dayVolume > 0 && <>{en ? 'Vol 24h' : 'Vol 24 h'} <strong>{wormDollars(event.dayVolume, lang)}</strong>{' · '}</>}
+                      {event.hourVolume > 0 && <>{en ? '1h' : '1 h'} <strong>{wormDollars(event.hourVolume, lang)}</strong>{' · '}</>}
                       {event.move >= 1 && <>{en ? 'Moved' : 'Movió'} <strong>{Math.round(event.move)} pts</strong>{' · '}</>}
                       {eventMarkets.length} {en ? (eventMarkets.length === 1 ? 'market' : 'markets') : (eventMarkets.length === 1 ? 'mercado' : 'mercados')}
                     </span>
