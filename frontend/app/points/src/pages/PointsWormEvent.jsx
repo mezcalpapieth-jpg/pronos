@@ -2,6 +2,7 @@ import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'rea
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useLang } from '@app/lib/i18n.js';
 import { validWormEventId, wormMarketPath } from '@app/lib/wormRoutes.js';
+import { WORM_SOLANA_DEMO } from '../../../../shared/worm-solana-demo.js';
 import WormEventChart from '../components/WormEventChart.jsx';
 import WormEventContract from '../components/WormEventContract.jsx';
 import WormEventRow from '../components/WormEventRow.jsx';
@@ -13,6 +14,7 @@ import { wormClient } from '../lib/useWormCatalog.js';
 import { useWormChildMarketQuotes } from '../lib/useWormChildMarketQuotes.js';
 import { useWormEventVolumes } from '../lib/useWormEventVolumes.js';
 import { orderWormChildMarkets } from '../lib/wormChildMarketOrdering.js';
+import { solanaRecordingDemoEnabled } from '../lib/solanaRecordingDemo.js';
 import { classifyWormMarket, localizeWormMarket } from '../lib/wormDiscovery.js';
 import { wormOutcomeOptions } from '../lib/wormOutcomePreview.js';
 import { formatWormEventDate, wormEventSchedule } from '../lib/wormEvents.js';
@@ -68,8 +70,16 @@ function WormEventDetail({ eventId, onOpenLogin }) {
     ? event?.localizedTitle || event?.markets.find(market => market.translations?.es?.eventTitle)?.translations.es.eventTitle || event?.title
     : event?.title;
   const markets = event?.markets ?? EMPTY_MARKETS;
-  const tradable = new Set([...(event?.solanaDemo?.marketIds ?? []), event?.solanaDemo?.marketId].filter(Boolean));
-  const openBuy = (market, side, amount = 0) => setSheet({ market, side, request: { side, amount } });
+  const tradable = new Set(solanaRecordingDemoEnabled
+    ? [WORM_SOLANA_DEMO.marketId]
+    : [...(event?.solanaDemo?.marketIds ?? []), event?.solanaDemo?.marketId].filter(Boolean));
+  const openBuy = (market, side, amount = 0) => {
+    if (solanaRecordingDemoEnabled) {
+      if (market.id === WORM_SOLANA_DEMO.marketId) onOpenLogin?.({ recordingSide: side });
+      return;
+    }
+    setSheet({ market, side, request: { side, amount } });
+  };
   const defaultPick = useMemo(() => {
     const open = markets.filter(market => market.state === 'open');
     const market = open.find(item => tradable.has(item.id)) ?? open[0] ?? null;
@@ -194,6 +204,7 @@ function WormEventDetail({ eventId, onOpenLogin }) {
         <div className="worm-event-side" ref={panelRef}>
           <WormEventTradePanel eventTitle={title} logo={event?.logo ?? selection.market.eventLogo} selection={selection} lang={lang}
             tradable={tradable.has(selection.market.id)}
+            simulated={solanaRecordingDemoEnabled}
             onSide={side => setPicked({ market: selection.market, side })}
             onTrade={({ market, side, amount }) => openBuy(market, side, amount)} />
         </div>

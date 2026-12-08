@@ -1,0 +1,117 @@
+.solana-recording-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 0;
+  padding: 8px clamp(16px, 4vw, 48px);
+  color: var(--text-secondary);
+  background: var(--surface1);
+  border-bottom: 1px solid var(--border);
+  font: 12px var(--font-body);
+}
+
+.solana-recording-banner > div,
+.solana-recording-actions,
+.solana-recording-outcomes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.solana-recording-banner strong,
+.solana-recording-header > div > span {
+  color: var(--orange);
+  font-weight: 700;
+}
+
+.solana-recording-banner .points-ui-button {
+  min-height: 36px;
+  padding: 5px 12px;
+}
+
+.solana-recording-dialog {
+  width: min(94vw, 500px);
+  max-height: 90dvh;
+  padding: 22px;
+  overflow: auto;
+  font-family: var(--font-body);
+}
+
+.solana-recording-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.solana-recording-header h2,
+.solana-recording-trade h3 {
+  margin: 4px 0 0;
+}
+
+.solana-recording-header h2 {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+}
+
+.solana-recording-close {
+  min-width: 40px;
+  min-height: 40px;
+  padding: 4px;
+  font-size: 20px;
+}
+
+.solana-recording-disclosure,
+.solana-recording-account dt {
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.solana-recording-error {
+  color: var(--red, #ef4444);
+}
+
+.solana-recording-content,
+.solana-recording-form,
+.solana-recording-form label,
+.solana-recording-trade {
+  display: grid;
+  gap: 10px;
+}
+
+.solana-recording-form > .points-ui-button {
+  justify-self: start;
+}
+
+.solana-recording-account,
+.solana-recording-receipt {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface2);
+}
+
+.solana-recording-account > div,
+.solana-recording-receipt dl > div {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+.solana-recording-account dd,
+.solana-recording-receipt dl,
+.solana-recording-receipt dd,
+.solana-recording-actions p {
+  margin: 0;
+}
+
+.solana-recording-account dd { overflow-wrap: anywhere; }
+.solana-recording-outcomes label { max-width: 11rem; }
+.solana-recording-trade a { color: inherit; }

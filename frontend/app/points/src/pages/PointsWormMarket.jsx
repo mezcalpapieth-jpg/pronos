@@ -12,7 +12,8 @@ import { wormDisplayedQuote, wormQuoteCache } from '../lib/wormQuoteCache.js';
 import { localizeWormMarket, toWormPronosCard, WORM_CATEGORIES } from '../lib/wormDiscovery.js';
 import { wormLastYesTrade } from '../lib/wormMarketDisplay.js';
 import { wormOutcomeOptions } from '../lib/wormOutcomePreview.js';
-import { Card, Tabs } from '../ui/index.jsx';
+import { Button, Card, Tabs } from '../ui/index.jsx';
+import { solanaRecordingDemoEnabled } from '../lib/solanaRecordingDemo.js';
 import '@app/pages/WormPreviewPage.css';
 import './PointsExternalMarkets.css';
 import { WormMarketTeams } from '../components/WormSoccerRows.jsx';
@@ -328,6 +329,7 @@ function WormMarketDetail({ id, lang, onOpenLogin }) {
   const lastYes = wormLastYesTrade(card);
   const open = card && market.state === 'open';
   const isDemo = market?.solanaDemo?.marketId === id;
+  const isRecording = isDemo && solanaRecordingDemoEnabled;
   const showMobileBuyBar = isMobile && open && !error;
   const tradeOutcome = tradeSelection && tradeSelection.routeOutcome === selectedOutcome
     ? tradeSelection.outcome : selectedOutcome ?? 'yes';
@@ -337,7 +339,7 @@ function WormMarketDetail({ id, lang, onOpenLogin }) {
     buyPrice: quotes?.outcomes[option.side]?.bestAsk,
     sellPrice: quotes?.outcomes[option.side]?.bestBid,
   })) : [];
-  const tradeLabel = en ? 'Trade' : 'Operar';
+  const tradeLabel = isRecording ? (en ? 'Simulate purchase' : 'Simular compra') : (en ? 'Trade' : 'Operar');
 
   function chooseTradeOutcome(outcome) {
     setTradeSelection({ routeOutcome: selectedOutcome, outcome });
@@ -407,7 +409,10 @@ function WormMarketDetail({ id, lang, onOpenLogin }) {
                 {open && !isDemo && <WormFeeEstimate marketId={id} lang={lang}
                   side={tradeSide} onSideChange={setTradeSide} outcome={tradeOutcome} onOutcomeChange={chooseTradeOutcome}
                   outcomes={tradeOutcomes} />}
-                {isDemo && (
+                {isRecording && <Button variant="primary" onClick={() => onOpenLogin?.({ recordingSide: tradeOutcome })}>
+                  {tradeLabel}
+                </Button>}
+                {isDemo && !isRecording && (
                   <Suspense fallback={null}>
                     <WormSolanaPilot marketId={id} lang={lang} onOpenLogin={onOpenLogin}
                       side={tradeOutcome} onSideChange={chooseTradeOutcome} outcomes={tradeOutcomes}
@@ -425,11 +430,15 @@ function WormMarketDetail({ id, lang, onOpenLogin }) {
       )}
       {showMobileBuyBar && (
         <MobileMarketBuyBar tradePanelRef={tradePanelRef}
-          label={isDemo ? (en ? 'Buy' : 'Comprar') : (en ? 'Estimate a purchase' : 'Estimar una compra')}
+          label={isRecording ? tradeLabel : isDemo ? (en ? 'Buy' : 'Comprar') : (en ? 'Estimate a purchase' : 'Estimar una compra')}
           outcomes={tradeOutcomes.map(option => ({
             label: option.label,
             percent: option.buyPrice == null ? null : Math.round(option.buyPrice * 100),
-            onBuy: () => isDemo ? setDemoBuyRequest({ side: option.side }) : openBuyEstimate(option.side),
+            onBuy: () => {
+              if (isRecording) onOpenLogin?.({ recordingSide: option.side });
+              else if (isDemo) setDemoBuyRequest({ side: option.side });
+              else openBuyEstimate(option.side);
+            },
           }))} />
       )}
     </main>

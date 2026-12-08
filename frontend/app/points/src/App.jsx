@@ -26,6 +26,7 @@ import PointsIntroModal, { hasSeenIntro } from './components/PointsIntroModal.js
 import { trackPublicityConversion, trackPublicityLanding } from './lib/pointsApi.js';
 import { isVideoDemoActive } from './demo/demoFlag.js';
 import { usePointsExecution } from './lib/PointsExecution.jsx';
+import { solanaRecordingDemoEnabled } from './lib/solanaRecordingDemo.js';
 import { WORM_CATALOG_PATH, WORM_EVENT_PATH, WORM_OSCARS_PATH, WORM_SPORTS_EVENT_PATH, WORM_WEATHER_CITY_PATH } from '@app/lib/wormRoutes.js';
 
 const PointsHome = lazy(() => import('./pages/PointsHome.jsx'));
@@ -84,6 +85,9 @@ const VideoDemoGate = lazy(() => import('./demo/VideoDemoGate.jsx'));
 const PointsDemoGate = lazy(() => import('./demo/PointsDemoGate.jsx'));
 const DemoControlPanel = lazy(() => import('./demo/DemoControlPanel.jsx'));
 const IS_SOLANA_BUILD = import.meta.env.BASE_URL === '/solana/';
+const SolanaRecordingDemo = solanaRecordingDemoEnabled
+  ? lazy(() => import('./components/SolanaRecordingDemo.jsx'))
+  : null;
 
 const IS_VIDEO_GATE = typeof window !== 'undefined'
   && /\/points\/video\/?$/.test(window.location.pathname);
@@ -285,9 +289,14 @@ function PointsAppChrome({ pathname, basename }) {
   const { authenticated, user, loading } = usePointsAuth();
   const execution = usePointsExecution();
   const [loginOpen, setLoginOpen] = useState(false);
+  const [recordingSide, setRecordingSide] = useState(null);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [introOpen, setIntroOpen] = useState(false);
   const publicityConversionUsernameRef = useRef(null);
+  const openLogin = useCallback(options => {
+    if (SolanaRecordingDemo) setRecordingSide(options?.recordingSide ?? null);
+    setLoginOpen(true);
+  }, []);
 
   // Intro pitch for logged-out first-time visitors — the copy that used to
   // be the home hero. Gated on auth having RESOLVED (`!loading`), otherwise
@@ -390,13 +399,23 @@ function PointsAppChrome({ pathname, basename }) {
     <BrowserRouter basename={basename}>
       <PointsSiteTimeTracker enabled={!IS_SOLANA_BUILD && authenticated && !!user?.username} />
       <Shell
-        onOpenLogin={() => setLoginOpen(true)}
+        onOpenLogin={openLogin}
         isAdmin={isAdmin}
+        recordingBanner={SolanaRecordingDemo && (
+          <Suspense fallback={null}>
+            <SolanaRecordingDemo
+              open={loginOpen}
+              onOpen={openLogin}
+              onClose={() => setLoginOpen(false)}
+              initialSide={recordingSide}
+            />
+          </Suspense>
+        )}
       />
-      <PointsLoginModal
+      {!SolanaRecordingDemo && <PointsLoginModal
         open={loginOpen}
         onClose={() => setLoginOpen(false)}
-      />
+      />}
       {execution.mode !== 'onchain' && <PointsWelcomeModal
         open={welcomeOpen}
         username={user?.username}
@@ -418,7 +437,7 @@ function PointsAppChrome({ pathname, basename }) {
 
 // Separate component so it has access to the router hooks (useLocation).
 // Renders the ticker only on the Home page to match the landing's layout.
-function Shell({ onOpenLogin, isAdmin }) {
+function Shell({ onOpenLogin, isAdmin, recordingBanner }) {
   const location = useLocation();
   const execution = usePointsExecution();
   const path = location.pathname;
@@ -444,6 +463,7 @@ function Shell({ onOpenLogin, isAdmin }) {
       {isHome && execution.mode !== 'onchain' && <PointsTicker />}
       {execution.mode !== 'onchain' && path.startsWith('/stocks') && <Suspense fallback={null}><StockLiveTicker /></Suspense>}
       <PointsNav onOpenLogin={onOpenLogin} isAdmin={isAdmin} isAdminWorkspace={isAdminWorkspace} showBottomNav={showBottomNav} />
+      {recordingBanner}
       <PendingTradeNotice />
       {showCategoryBar && <PointsCategoryBar />}
       {!isAdminWorkspace && execution.mode !== 'onchain' && <TournamentExtensionBanner />}
