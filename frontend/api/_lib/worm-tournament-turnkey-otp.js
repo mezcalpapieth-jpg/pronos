@@ -1,4 +1,5 @@
 import { sealAndStampRequestBody } from '@turnkey/sdk-server';
+import { wormTournamentSessionScope } from './worm-tournament-turnkey-auth.js';
 
 const TURNKEY_ORIGIN = 'https://api.turnkey.com';
 const OPERATIONS = {
@@ -19,15 +20,13 @@ function readJwtClaims(token) {
   }
 }
 
-async function submitOtp(account, operation, parameters) {
-  const [type, resultKey] = OPERATIONS[operation];
-  // The installed SDK supports stamping but its generated OTP methods send older activities.
+async function requestTurnkey(account, path, body) {
   const { sealedBody, xStamp } = await sealAndStampRequestBody({
     apiPublicKey: account.apiPublicKey,
     apiPrivateKey: account.apiPrivateKey,
-    body: { type, timestampMs: String(Date.now()), organizationId: account.suborgId, parameters },
+    body,
   });
-  const response = await fetch(`${TURNKEY_ORIGIN}/public/v1/submit/${operation}`, {
+  const response = await fetch(`${TURNKEY_ORIGIN}/public/v1/${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Stamp': xStamp },
     body: sealedBody,
@@ -37,7 +36,15 @@ async function submitOtp(account, operation, parameters) {
   if (!response.ok) {
     throw Object.assign(new Error('turnkey_otp_request_failed'), { status: response.status });
   }
-  const { activity } = await response.json();
+  return response.json();
+}
+
+async function submitOtp(account, operation, parameters) {
+  const [type, resultKey] = OPERATIONS[operation];
+  // The installed SDK supports stamping but its generated OTP methods send older activities.
+  const { activity } = await requestTurnkey(account, `submit/${operation}`, {
+    type, timestampMs: String(Date.now()), organizationId: account.suborgId, parameters,
+  });
   const result = activity?.result?.[resultKey];
   if (activity?.status !== 'ACTIVITY_STATUS_COMPLETED' || activity.type !== type
     || activity.organizationId !== account.suborgId || !result) {
@@ -82,9 +89,21 @@ export function validTournamentClientSignature({ verificationToken, publicKey, c
 }
 
 export async function logInTournamentOtp(account, { verificationToken, publicKey, clientSignature }) {
+  const { sessionProfileId } = account;
+  if (!sessionProfileId) throw new Error('turnkey_otp_session_profile_required');
+  const expectedScope = wormTournamentSessionScope(account.solanaAddress);
+  // Read the immutable profile through the child before Turnkey can register the browser key.
+  const { sessionProfile } = await requestTurnkey(account, 'query/get_session_profile', {
+    organizationId: account.suborgId,
+    sessionProfileId,
+  });
+  if (sessionProfile?.sessionProfileId !== sessionProfileId || sessionProfile.scope !== expectedScope) {
+    throw new Error('turnkey_otp_unexpected_session_scope');
+  }
   const { session } = await submitOtp(account, 'otp_login', {
     verificationToken,
     publicKey,
+    sessionProfileId,
     clientSignature: {
       scheme: SIGNATURE_SCHEME, publicKey, message: clientSignature.message, signature: clientSignature.signature,
     },
@@ -92,8 +111,10 @@ export async function logInTournamentOtp(account, { verificationToken, publicKey
   });
   const claims = readJwtClaims(session);
   if (claims?.organization_id !== account.suborgId || claims.public_key !== publicKey
+    || claims.session_profile_id !== sessionProfileId
     || !Number.isInteger(claims.exp) || claims.exp <= Math.floor(Date.now() / 1000)) {
     throw new Error('turnkey_otp_unexpected_session_identity');
   }
+  if (claims.scope !== expectedScope) throw new Error('turnkey_otp_unexpected_session_scope');
   return session;
 }

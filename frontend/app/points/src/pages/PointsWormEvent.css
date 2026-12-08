@@ -171,6 +171,15 @@
 
 .worm-event-buy span { font-variant-numeric: tabular-nums; }
 
+.worm-event-buy .worm-card-quote,
+.worm-event-trade-side .worm-card-quote {
+  display: inline-grid;
+  vertical-align: middle;
+}
+
+.worm-event-buy .worm-card-quote small,
+.worm-event-trade-side .worm-card-quote small { color: inherit; }
+
 .worm-event-buy.is-yes { color: var(--yes, #22c55e); background: color-mix(in srgb, var(--yes, #22c55e) 14%, transparent); }
 .worm-event-buy.is-no { color: var(--danger, #ef4444); background: color-mix(in srgb, var(--danger, #ef4444) 14%, transparent); }
 .worm-event-buy.is-yes[aria-pressed="true"] { color: #fff; background: var(--yes, #22c55e); }

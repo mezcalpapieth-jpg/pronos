@@ -1,10 +1,8 @@
-export function wormLastTradeReference(market, side) {
+export function wormLastYesTrade(market) {
   const raw = market?.lastTradePrice ?? market?.last_trade_price;
-  if ((typeof raw !== 'number' && (typeof raw !== 'string' || !/^\d+(?:\.\d+)?$/.test(raw)))
-    || !['yes', 'no'].includes(side)) return null;
+  if (typeof raw !== 'number' && (typeof raw !== 'string' || !/^\d+(?:\.\d+)?$/.test(raw))) return null;
   const price = Number(raw);
-  if (!Number.isFinite(price) || price < 0 || price > 1) return null;
-  return { price: side === 'yes' ? price : 1 - price, implied: side === 'no' };
+  return Number.isFinite(price) && price >= 0 && price <= 1 ? price : null;
 }
 
 export function hasWormMarketVolume(amount) {

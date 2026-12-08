@@ -10,7 +10,7 @@ import { wormClient } from '../lib/useWormCatalog.js';
 import { useWormQuoteView } from '../lib/useWormQuoteView.js';
 import { wormDisplayedQuote, wormQuoteCache } from '../lib/wormQuoteCache.js';
 import { localizeWormMarket, toWormPronosCard, WORM_CATEGORIES } from '../lib/wormDiscovery.js';
-import { wormLastTradeReference } from '../lib/wormMarketDisplay.js';
+import { wormLastYesTrade } from '../lib/wormMarketDisplay.js';
 import { wormOutcomeOptions } from '../lib/wormOutcomePreview.js';
 import { Card, Tabs } from '../ui/index.jsx';
 import '@app/pages/WormPreviewPage.css';
@@ -325,8 +325,7 @@ function WormMarketDetail({ id, lang, onOpenLogin }) {
   const backToEvent = back === parent;
   const geo = card?.geoLocations[0];
   const localized = market && localizeWormMarket(market, lang);
-  const lastYes = wormLastTradeReference(card, 'yes');
-  const lastNo = wormLastTradeReference(card, 'no');
+  const lastYes = wormLastYesTrade(card);
   const open = card && market.state === 'open';
   const isDemo = market?.solanaDemo?.marketId === id;
   const showMobileBuyBar = isMobile && open && !error;
@@ -391,10 +390,9 @@ function WormMarketDetail({ id, lang, onOpenLogin }) {
                   <h2 id="worm-facts-heading">{en ? 'Market details' : 'Datos del mercado'}</h2>
                   <dl>
                     <WormMarketSchedule market={market} lang={lang} />
-                    {lastYes && lastNo && (
+                    {lastYes != null && (
                       <div><dt>{en ? 'Last-trade reference' : 'Referencia de la última operación'}</dt>
-                        <dd>{outcomeLabel(localized, 'yes', lang)} {odds(lastYes.price, lang)} ·{' '}
-                          {outcomeLabel(localized, 'no', lang)} {odds(lastNo.price, lang)} ({en ? 'implied' : 'implícito'})</dd></div>
+                        <dd>{outcomeLabel(localized, 'yes', lang)} {odds(lastYes, lang)}</dd></div>
                     )}
                     {market.provider && <div><dt>{en ? 'Default venue' : 'Plataforma predeterminada'}</dt>
                       <dd>{market.provider}</dd></div>}

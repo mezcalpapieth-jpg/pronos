@@ -42,6 +42,13 @@ test('preserves a missing ask independently of bids and failed outcomes', () => 
   assert.deepEqual(wormDisplayedQuote(view(), 'no', 'bestAsk'), reference(0, 0.48));
 });
 
+test('displays independent asks at their original precision', () => {
+  const { cache, view } = setup();
+  save(cache, { yes: observation(0, '0.3754', '0.34'), no: observation(0, '0.6686', '0.62') });
+  assert.deepEqual(wormDisplayedQuote(view(), 'yes', 'bestAsk'), reference(0, 0.3754, false));
+  assert.deepEqual(wormDisplayedQuote(view(), 'no', 'bestAsk'), reference(0, 0.6686, false));
+});
+
 test('rejects invented or invalid buy quotes, even when last trade and bid are available', () => {
   const { cache, view } = setup();
   save(cache, { yes: { ...observation(0, null, '0.50'), lastTradePrice: 0.52 } });
@@ -49,6 +56,9 @@ test('rejects invented or invalid buy quotes, even when last trade and bid are a
   save(cache, { yes: observation(0, '1.1', '0.50'), no: observation(6_000, '0.49', null) });
   assert.equal(wormDisplayedQuote(view(), 'yes', 'bestAsk'), null);
   assert.equal(wormDisplayedQuote(view(), 'no', 'bestAsk'), null);
+  save(cache, { no: observation(0, '0.49', null) });
+  assert.equal(wormDisplayedQuote(view(), 'yes', 'bestAsk'), null);
+  assert.deepEqual(wormDisplayedQuote(view(), 'no', 'bestAsk'), reference(0, 0.49, false));
 });
 
 test('retains the newest observation across stale and out-of-order responses', () => {

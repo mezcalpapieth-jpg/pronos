@@ -3,20 +3,20 @@ import { Link } from 'react-router-dom';
 import { wormMarketPath } from '@app/lib/wormRoutes.js';
 import { useWormCardBook } from '../lib/useWormCardBook.js';
 import { localizeWormMarket } from '../lib/wormDiscovery.js';
-import { wormBinaryProbability, wormCents, wormDollars } from '../lib/wormProbability.js';
+import { wormLastYesTrade } from '../lib/wormMarketDisplay.js';
+import { wormCents, wormDollars } from '../lib/wormProbability.js';
+import WormCardQuote from './WormCardQuote.jsx';
 
-// One contract of a multi-binary event, Polymarket style: name and volume, the big
-// probability, then "Comprar Sí / No" priced so the two sides add up to 100¢.
 export default function WormEventRow({ market, lang, volume, selected, onPick, returnState }) {
   const ref = useRef(null);
   const en = lang === 'en';
   const open = market.state === 'open';
   const book = useWormCardBook(open ? market.id : null, ref);
-  const probability = wormBinaryProbability(book, market);
+  const lastTrade = wormLastYesTrade(market);
   const localized = localizeWormMarket(market, lang);
   const amount = volume?.totalVolume;
-  const percent = probability == null ? '—'
-    : probability.yes > 0 && probability.yes < 0.01 ? '<1%' : `${Math.round(probability.yes * 100)}%`;
+  const percent = lastTrade == null ? '—'
+    : lastTrade > 0 && lastTrade < 0.01 ? '<1%' : `${Math.round(lastTrade * 100)}%`;
   const pick = side => event => { event.stopPropagation(); onPick(market, side); };
 
   return (
@@ -31,16 +31,16 @@ export default function WormEventRow({ market, lang, volume, selected, onPick, r
           {Number.isFinite(amount) && amount > 0 ? `${wormDollars(amount, lang)} Vol.` : (en ? 'No volume yet' : 'Sin volumen aún')}
         </span>
       </div>
-      <strong className="worm-event-row-percent points-ui-number" aria-label={en ? 'Chance' : 'Probabilidad'}>{percent}</strong>
+      <strong className="worm-event-row-percent points-ui-number" aria-label={en ? 'Last YES trade' : 'Última operación de Sí'}>{percent}</strong>
       {open ? (
         <div className="worm-event-row-buy">
           <button type="button" className="worm-event-buy is-yes" data-worm-buy-outcome="yes"
             aria-pressed={selected?.side === 'yes'} onClick={pick('yes')}>
-            {en ? 'Buy Yes' : 'Comprar Sí'} <span>{wormCents(probability?.yes)}</span>
+            {en ? 'Buy Yes' : 'Comprar Sí'} <WormCardQuote book={book} outcome="yes" lang={lang} format={wormCents} />
           </button>
           <button type="button" className="worm-event-buy is-no" data-worm-buy-outcome="no"
             aria-pressed={selected?.side === 'no'} onClick={pick('no')}>
-            {en ? 'Buy No' : 'Comprar No'} <span>{wormCents(probability?.no)}</span>
+            {en ? 'Buy No' : 'Comprar No'} <WormCardQuote book={book} outcome="no" lang={lang} format={wormCents} />
           </button>
         </div>
       ) : (

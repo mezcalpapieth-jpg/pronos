@@ -1,7 +1,9 @@
 import React, { useRef, useState } from 'react';
 import { useWormCardBook } from '../lib/useWormCardBook.js';
 import { localizeWormMarket } from '../lib/wormDiscovery.js';
-import { wormBinaryProbability, wormCents, wormDollars } from '../lib/wormProbability.js';
+import { wormCents, wormDollars } from '../lib/wormProbability.js';
+import { wormDisplayedQuote } from '../lib/wormQuoteCache.js';
+import WormCardQuote from './WormCardQuote.jsx';
 
 const STEPS = [1, 5, 10, 100];
 
@@ -15,8 +17,8 @@ export default function WormEventTradePanel({ eventTitle, logo, selection, lang,
   const market = selection?.market;
   const side = selection?.side ?? 'yes';
   const book = useWormCardBook(market?.state === 'open' ? market.id : null, ref);
-  const probability = market ? wormBinaryProbability(book, market) : null;
-  const price = probability?.[side];
+  const quote = wormDisplayedQuote(book, side, 'bestAsk');
+  const price = quote?.reference ? null : quote?.price;
   const shares = amount > 0 && price > 0 ? amount / price : 0;
   const payout = shares;
 
@@ -38,7 +40,7 @@ export default function WormEventTradePanel({ eventTitle, logo, selection, lang,
         {['yes', 'no'].map(option => (
           <button key={option} type="button" className={`worm-event-trade-side is-${option}`}
             aria-pressed={side === option} onClick={() => onSide(option)}>
-            {option === 'yes' ? (en ? 'Yes' : 'Sí') : 'No'} {wormCents(probability?.[option])}
+            {option === 'yes' ? (en ? 'Yes' : 'Sí') : 'No'} <WormCardQuote book={book} outcome={option} lang={lang} format={wormCents} />
           </button>
         ))}
       </div>
@@ -55,7 +57,7 @@ export default function WormEventTradePanel({ eventTitle, logo, selection, lang,
       {amount > 0 && price > 0 && (
         <p className="worm-event-trade-estimate">
           {en ? 'To win' : 'Para ganar'} <strong>{wormDollars(payout, lang)}</strong>
-          <span> · {wormCents(price)} {en ? 'avg.' : 'prom.'}</span>
+          <span> · {wormCents(price)} {en ? 'per share' : 'por acción'}</span>
         </p>
       )}
       <button type="button" className="worm-event-trade-cta" disabled={!tradable || market.state !== 'open'}

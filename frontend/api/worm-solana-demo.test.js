@@ -4,7 +4,7 @@ import test from 'node:test';
 import { Keypair, PublicKey, SystemProgram, Transaction, TransactionInstruction } from '@solana/web3.js';
 import { AccountLayout, MintLayout, TOKEN_PROGRAM_ID } from '@solana/spl-token';
 import { createWormSolanaDemoHandler, openCatalogMarkets } from './worm-solana-demo.js';
-import { createSessionToken } from './_lib/session.js';
+import { createSessionToken, WORM_TOURNAMENT_SESSION_AUDIENCE } from './_lib/session.js';
 import { catalogDigest, devnetCatalog } from './_lib/worm-devnet-catalog.js';
 import { createWormSolanaDemoStore } from './_lib/worm-solana-demo-store.js';
 import { DEVNET_GENESIS, PROGRAM_ID, loadWormSolanaDemoConfig, readWormSolanaDeployment } from './_lib/worm-solana-demo-config.js';
@@ -60,13 +60,25 @@ function memoryStore() {
   };
 }
 
-function arrange({ getSession = () => ({ aud: 'pronos.solana.devnet' }) } = {}) {
+function demoEnrollment(solanaAddress, index) {
+  const digit = String(index);
+  const uuid = value => `${value.repeat(8)}-${value.repeat(4)}-${value.repeat(4)}-${value.repeat(4)}-${value.repeat(12)}`;
+  return { email: `demo${digit}@example.com`, suborgId: uuid(digit), walletAddress: `0x${digit.repeat(40)}`,
+    solanaAddress, sessionProfileId: uuid('a'), apiPublicKey: `02${digit.repeat(64)}`, apiPrivateKey: digit.repeat(64) };
+}
+
+const demoSession = account => ({ aud: WORM_TOURNAMENT_SESSION_AUDIENCE, sub: account.suborgId, email: account.email });
+
+function arrange({ getSession } = {}) {
   const buyer = Keypair.generate();
   const signer = Keypair.generate();
   const admin = Keypair.generate().publicKey;
   const resolver = Keypair.generate().publicKey;
   const alice = buyer.publicKey;
   const other = Keypair.generate().publicKey;
+  const accounts = [demoEnrollment(alice.toBase58(), 1), demoEnrollment(other.toBase58(), 2)];
+  const tournamentEnv = { ...env, POINTS_SESSION_SECRET: 'demo-session-secret-for-tests',
+    WORM_TOURNAMENT_TURNKEY_TEST_ACCOUNTS: JSON.stringify(accounts) };
   const programId = new PublicKey(PROGRAM_ID);
   const mint = Keypair.generate().publicKey;
   const programData = Keypair.generate().publicKey;
@@ -110,8 +122,9 @@ function arrange({ getSession = () => ({ aud: 'pronos.solana.devnet' }) } = {}) 
   const deployment = { marketStatus: 'open', buysPaused: false, vaultBalance: 1_000n * UNIT, liability: 0n,
     activeMarket: { yesShares: 0n, noShares: 0n, maxWalletShares: 200n * UNIT, maxSideShares: 300n * UNIT,
       reserved: 0n, payoutYes: UNIT, payoutNo: 0n } };
-  const handler = createWormSolanaDemoHandler({ env, loadConfig: () => config,
-    readDeployment: async () => deployment, openStore: () => store, getSession, now: () => now });
+  const handler = createWormSolanaDemoHandler({ env: tournamentEnv, loadConfig: () => config,
+    readDeployment: async () => deployment, openStore: () => store,
+    getSession: getSession ?? (req => demoSession(req.headers['x-test-other-wallet'] ? accounts[1] : accounts[0])), now: () => now });
   function recordFinalizedReceipt(quote) {
     const args = { ...quote, side: quote.sideCode };
     const bought = encodeBuyArgs(args);
@@ -192,6 +205,114 @@ test('public visitors can browse but only a Solana session can access wallet ope
     errorIs(await request(handler, { body: { action: 'claim', wallet }, headers: { origin: 'https://pronos.io' } }),
       401, 'not_authenticated');
   }
+});
+
+test('a tournament session can only access the address in its own enrollment', async () => {
+  const { handler, buyer, config } = arrange();
+  const ownWallet = buyer.publicKey.toBase58();
+  const otherWallet = [...config.wallets.keys()].find(wallet => wallet !== ownWallet);
+  for (const view of ['config', 'position']) {
+    assert.equal((await request(handler, { query: `view=${view}&wallet=${ownWallet}` })).code, 200);
+    errorIs(await request(handler, { query: `view=${view}&wallet=${otherWallet}` }), 403, 'demo_wallet_not_allowed');
+  }
+  errorIs(await request(handler, { body: { action: 'quote', wallet: otherWallet, side: 'yes', shares: '10' } }),
+    403, 'demo_wallet_not_allowed');
+  errorIs(await request(handler, { body: { action: 'claim', wallet: otherWallet } }), 403, 'demo_wallet_not_allowed');
+  assert.equal((await request(handler, { query: `view=config&wallet=${otherWallet}`,
+    headers: { 'x-test-other-wallet': 'true' } })).code, 200);
+});
+
+const fundingBody = { action: 'funding_quote', mxnAmount: '300' };
+const fundingAccounts = [1, 2].map(index => demoEnrollment(Keypair.generate().publicKey.toBase58(), index));
+const [fundingSession, secondFundingSession] = fundingAccounts.map(demoSession);
+const dyneroxEnv = { ...env, DYNEROX_API_KEY: 'sk_dev_funding_quote_test',
+  POINTS_SESSION_SECRET: 'demo-session-secret-for-tests',
+  WORM_TOURNAMENT_TURNKEY_TEST_ACCOUNTS: JSON.stringify(fundingAccounts) };
+const quoteResponse = { from_amount: '300.00000000', from_currency: 'MXN', from_network: 'SPEI',
+  to_amount: '17.25123499', to_currency: 'USDC', to_network: 'solana' };
+
+test('funding quote contacts only Stage and returns only a non-executable MXN estimate', async () => {
+  let contactedStage = false;
+  const handler = createWormSolanaDemoHandler({ env: dyneroxEnv, getSession: () => fundingSession,
+    loadConfig: () => assert.fail('Dynerox is independent from the Solana deployment'),
+    openStore: () => assert.fail('A funding quote cannot open the demo operations store'),
+    dyneroxFetch: async (url, options) => {
+      assert.equal(url, 'https://api-stage.dynerox.com/v1/public/quotes');
+      assert.equal(options.method, 'POST');
+      assert.equal(options.redirect, 'error');
+      assert.equal(options.credentials, 'omit');
+      assert.equal(options.cache, 'no-store');
+      assert.ok(options.signal instanceof AbortSignal);
+      assert.deepEqual(options.headers, { 'Content-Type': 'application/json', 'x-api-key': dyneroxEnv.DYNEROX_API_KEY });
+      assert.deepEqual(JSON.parse(options.body), { from_amount: '300', from_currency: 'MXN', from_network: 'spei',
+        to_currency: 'USDC', to_network: 'solana' });
+      contactedStage = true;
+      return Response.json({ ...quoteResponse, checkout_url: 'https://irrelevant.example', token: 'ignore' }, { status: 201 });
+    },
+  });
+  const result = await request(handler, { body: fundingBody });
+  assert.equal(contactedStage, true);
+  assert.equal(result.code, 200);
+  assert.equal(result.headers['Cache-Control'], 'private, no-store');
+  assert.deepEqual(result.value, { ok: true, data: { provider: 'dynerox', environment: 'stage',
+    sourceAmountMxn: '300', netUsdc: '17.251234', executable: false } });
+});
+
+test('funding quote rejects other deployments, sessions, checkout instructions and unsafe keys', async () => {
+  let externalRequests = 0;
+  const setup = (change = {}) => createWormSolanaDemoHandler({ env: dyneroxEnv,
+    getSession: () => fundingSession, dyneroxFetch: async () => { externalRequests += 1; return Response.error(); }, ...change });
+  for (const disabled of [{ VERCEL_ENV: 'production' }, { VERCEL_GIT_COMMIT_REF: 'worm' },
+    { WORM_SOLANA_DEMO_EXECUTION_ENABLED: 'false' }]) {
+    errorIs(await request(setup({ env: { ...dyneroxEnv, ...disabled } }), { body: fundingBody }), 404, 'solana_demo_disabled');
+  }
+  for (const session of [null, { sub: 'standard-points' }, { aud: WORM_TOURNAMENT_SESSION_AUDIENCE },
+    { ...fundingSession, sub: secondFundingSession.sub }, { ...fundingSession, email: 'removed@example.com' }]) {
+    errorIs(await request(setup({ getSession: () => session }), { body: fundingBody }), 401, 'not_authenticated');
+  }
+  for (const apiKey of [undefined, 'sk_live_do_not_send', 'sk_dev_key\nwith_break']) {
+    errorIs(await request(setup({ env: { ...dyneroxEnv, DYNEROX_API_KEY: apiKey } }),
+      { body: fundingBody }), 503, 'dynerox_not_configured');
+  }
+  for (const fields of [{ mxnAmount: 300 }, { mxnAmount: '0' }, { mxnAmount: '1.001' }, { mxnAmount: '1e3' },
+    { mxnAmount: '10000.01' }, { destination: 'https://irrelevant.example' }, { marketId: WORM_SOLANA_DEMO.marketId }]) {
+    errorIs(await request(setup(), { body: { ...fundingBody, ...fields } }), 400, 'invalid_request');
+  }
+  assert.equal(externalRequests, 0);
+});
+
+test('funding quote maps provider errors and bounds the response', async () => {
+  const setup = dyneroxFetch => createWormSolanaDemoHandler({ env: dyneroxEnv, getSession: () => fundingSession, dyneroxFetch });
+  errorIs(await request(setup(async () => Response.json({ message: 'raw provider detail' }, { status: 401 })),
+    { body: fundingBody }), 503, 'dynerox_not_configured');
+  for (const upstream of [() => { throw new Error('fetch detail'); },
+    () => new Response('raw provider detail', { status: 429 }), () => new Response('not json', { status: 201 }),
+    () => new Response(' '.repeat(16_385), { status: 201 }),
+    () => Response.json({ ...quoteResponse, to_network: 'polygon' }, { status: 201 }),
+    () => Response.json({ ...quoteResponse, from_amount: '299.999999999999999' }, { status: 201 }),
+    () => Response.json({ ...quoteResponse, to_amount: '0.0000001' }, { status: 201 }),
+  ]) {
+    errorIs(await request(setup(async () => upstream()), { body: fundingBody }), 502, 'dynerox_quote_unavailable');
+  }
+});
+
+test('funding quote caps Stage calls per session and renews the window', async () => {
+  let calls = 0;
+  let time = now;
+  const handler = createWormSolanaDemoHandler({ env: dyneroxEnv, now: () => time,
+    getSession: req => req.headers['x-test-other-wallet'] ? secondFundingSession : fundingSession,
+    dyneroxFetch: async () => { calls += 1; return Response.json(quoteResponse, { status: 201 }); },
+  });
+  const results = await Promise.all(Array.from({ length: 10 }, () => request(handler, { body: fundingBody })));
+  assert.equal(calls, 8);
+  for (const result of results.slice(8)) {
+    errorIs(result, 429, 'dynerox_rate_limited');
+    assert.equal(result.headers['Retry-After'], '60');
+  }
+  assert.equal((await request(handler, { body: fundingBody, headers: { 'x-test-other-wallet': 'true' } })).code, 200);
+  time += 60_000;
+  assert.equal((await request(handler, { body: fundingBody })).code, 200);
+  assert.equal(calls, 10);
 });
 
 test('requires a Points admin session for the localized frozen Devnet catalog', async t => {
@@ -308,7 +429,9 @@ test('buy stores an immutable quote, prevents competing issues and altered submi
   const statusQuery = `view=status&operationId=${operationId}&wallet=${wallet}`;
   assert.equal((await request(handler, { query: statusQuery })).value.data.operation.state, 'pending');
   const other = [...config.wallets.keys()].find(address => address !== wallet);
-  errorIs(await request(handler, { query: `view=status&operationId=${operationId}&wallet=${other}` }), 404, 'operation_not_found');
+  errorIs(await request(handler, { query: `view=status&operationId=${operationId}&wallet=${other}` }), 403, 'demo_wallet_not_allowed');
+  errorIs(await request(handler, { query: `view=status&operationId=${operationId}&wallet=${other}`,
+    headers: { 'x-test-other-wallet': 'true' } }), 404, 'operation_not_found');
   recordFinalizedReceipt(issued.quote);
   assert.equal((await request(handler, { query: statusQuery })).value.data.operation.state, 'finalized');
   assert.equal((await request(handler, { body: submit })).value.data.operation.state, 'finalized');

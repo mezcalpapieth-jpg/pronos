@@ -1,22 +1,20 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Button, Modal, Tabs } from '../ui/index.jsx';
+import { pilotRequest } from '../lib/wormSolanaPilot.js';
 
-// Sandbox only: shows how a user adds pesos with a card or Apple Pay and lands
-// on a stablecoin balance in their Pronos Solana wallet. Nothing is charged and
-// no tokens move; on Devnet the test MXNP balance is prefunded by the operator.
-// The identity check before the first deposit is simulated too: nothing is
-// sent anywhere, and it is remembered only for this browser tab.
-const AMOUNTS = [100, 200, 500];
+const AMOUNTS = [100, 300, 500];
 const STEP_MS = 1100;
 const label = (en, english, spanish) => en ? english : spanish;
 const KYC_KEY = 'pronos-solana-demo-kyc';
 const cash = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
+const STAGE_QUOTES = import.meta.env.BASE_URL === '/solana/';
+const QUOTE_AMOUNT = /^(?:0|[1-9]\d{0,7})(?:\.\d{1,6})?$/;
 
 function steps(en) {
   return [
-    label(en, 'Payment approved by Apple Pay', 'Pago aprobado con Apple Pay'),
-    label(en, 'On-ramp partner converts pesos to a peso stablecoin', 'El proveedor convierte tus pesos a una stablecoin en pesos'),
-    label(en, 'Stablecoin sent to your Pronos wallet on Solana', 'La stablecoin llega a tu cartera Pronos en Solana'),
+    label(en, 'Simulate Apple Pay approval', 'Simular aprobación de Apple Pay'),
+    label(en, 'Simulate conversion to a stablecoin', 'Simular conversión a una stablecoin'),
+    label(en, 'Simulate a deposit to your Solana wallet', 'Simular un depósito a tu cartera Solana'),
   ];
 }
 
@@ -32,6 +30,16 @@ function kycDone() {
   try { return sessionStorage.getItem(KYC_KEY) === '1'; } catch { return false; }
 }
 
+function quoteErrorMessage(code, en) {
+  if (code === 'not_authenticated') {
+    return label(en, 'Sign in to request a Stage quote.', 'Inicia sesión para solicitar una cotización de Stage.');
+  }
+  if (code === 'dynerox_rate_limited') {
+    return label(en, 'Dynerox Stage is busy. Try again shortly.', 'Dynerox Stage está ocupado. Intenta de nuevo en un momento.');
+  }
+  return label(en, 'Dynerox Stage quote unavailable.', 'La cotización de Dynerox Stage no está disponible.');
+}
+
 export default function OnRampSandbox({ lang, wallet, onDone }) {
   const en = lang === 'en';
   const [open, setOpen] = useState(false);
@@ -39,8 +47,12 @@ export default function OnRampSandbox({ lang, wallet, onDone }) {
   const [stage, setStage] = useState('amount');
   const [done, setDone] = useState(0);
   const [kyc, setKyc] = useState({ id: false, selfie: false });
+  const [quote, setQuote] = useState(null);
+  const quoteRequest = useRef(null);
   const opener = useRef(null);
   const list = stage === 'checking' ? kycSteps(en) : steps(en);
+
+  useEffect(() => () => quoteRequest.current?.abort(), []);
 
   useEffect(() => {
     if (stage !== 'processing' && stage !== 'checking') return;
@@ -60,14 +72,53 @@ export default function OnRampSandbox({ lang, wallet, onDone }) {
 
   function start(event) {
     opener.current = event.currentTarget;
-    setStage(kycDone() ? 'amount' : 'kyc');
+    setStage('amount');
     setDone(0);
     setOpen(true);
   }
 
+  function resetQuote() {
+    quoteRequest.current?.abort();
+    quoteRequest.current = null;
+    setQuote(null);
+  }
+
   function close() {
     if (stage === 'processing' || stage === 'checking') return;
+    resetQuote();
     setOpen(false);
+  }
+
+  function selectAmount(value) {
+    resetQuote();
+    setAmount(value);
+  }
+
+  async function requestQuote() {
+    if (quoteRequest.current) return;
+    const request = new AbortController();
+    quoteRequest.current = request;
+    setQuote({ status: 'loading' });
+    try {
+      const data = await pilotRequest({ action: 'funding_quote', mxnAmount: String(amount) }, { post: true, signal: request.signal });
+      if (request.signal.aborted) return;
+      if (data.provider !== 'dynerox' || data.environment !== 'stage' || data.executable !== false
+        || typeof data.sourceAmountMxn !== 'string' || !QUOTE_AMOUNT.test(data.sourceAmountMxn) || Number(data.sourceAmountMxn) !== amount
+        || typeof data.netUsdc !== 'string' || !QUOTE_AMOUNT.test(data.netUsdc) || Number(data.netUsdc) <= 0) {
+        throw new Error('invalid_stage_quote');
+      }
+      setQuote({ status: 'ready', netUsdc: data.netUsdc });
+    } catch (error) {
+      if (!request.signal.aborted) setQuote({ status: 'error', code: error?.code });
+    } finally {
+      if (quoteRequest.current === request) quoteRequest.current = null;
+    }
+  }
+
+  function startSimulation() {
+    if (quote?.status === 'loading') resetQuote();
+    setKyc({ id: false, selfie: false });
+    setStage(kycDone() ? 'pay' : 'kyc');
   }
 
   function verify(event) {
@@ -81,15 +132,11 @@ export default function OnRampSandbox({ lang, wallet, onDone }) {
   return (
     <div className="onramp-sandbox">
       <Button variant="primary" onClick={start}>
-        {label(en, 'Add pesos with Apple Pay', 'Agregar pesos con Apple Pay')}
+        {label(en, 'Test adding pesos', 'Probar agregar pesos')}
       </Button>
-      <span className="onramp-sandbox-tag">Sandbox</span>
       {open && (
         <Modal className="onramp-sandbox-modal" aria-labelledby="onramp-title" onDismiss={close} returnFocusTo={opener.current}>
-          <h2 id="onramp-title">{label(en, 'Add pesos', 'Agregar pesos')}</h2>
-          <p className="onramp-sandbox-note">
-            {label(en, 'Sandbox: no charge is made and no funds move.', 'Sandbox: no se hace ningún cargo ni se mueven fondos.')}
-          </p>
+          <h2 id="onramp-title">{label(en, 'Test adding pesos', 'Probar agregar pesos')}</h2>
 
           {stage === 'kyc' && (
             <form className="onramp-sandbox-kyc" onSubmit={verify}>
@@ -113,30 +160,42 @@ export default function OnRampSandbox({ lang, wallet, onDone }) {
 
           {stage === 'verified' && <>
             <p role="status"><strong>{label(en, 'Simulation complete. Continue to the test deposit.', 'Simulación completada. Continúa al depósito de prueba.')}</strong></p>
-            <Button variant="primary" onClick={() => setStage('amount')}>{label(en, 'Continue', 'Continuar')}</Button>
+            <Button variant="primary" onClick={() => setStage('pay')}>{label(en, 'Continue', 'Continuar')}</Button>
           </>}
 
           {stage === 'amount' && <>
-            <Tabs label={label(en, 'Amount', 'Monto')} value={amount} onChange={setAmount}
+            <Tabs label={label(en, 'Amount in pesos', 'Monto en pesos')} value={amount} onChange={selectAmount}
               options={AMOUNTS.map(value => ({ value, label: cash.format(value) }))} />
-            <dl className="onramp-sandbox-facts">
-              <div><dt>{label(en, 'You pay', 'Pagas')}</dt><dd>{cash.format(amount)}</dd></div>
-              <div><dt>{label(en, 'You receive', 'Recibes')}</dt><dd>{cash.format(amount)} {label(en, 'to trade', 'para pronosticar')}</dd></div>
-            </dl>
-            <Button className="onramp-sandbox-applepay" onClick={() => setStage('pay')}>
-              {label(en, 'Pay with Apple Pay', 'Pagar con Apple Pay')}
+            {STAGE_QUOTES && <section className="onramp-sandbox-quote" aria-labelledby="onramp-quote-title">
+              <h3 id="onramp-quote-title">{label(en, 'Dynerox Stage quote', 'Cotización de Dynerox Stage')}</h3>
+              <p className="onramp-sandbox-note">
+                {label(en, 'Stage provides an estimate in USDC. The quote cannot be used to pay.',
+                  'Stage estima cuánto recibirías en USDC. La cotización no se puede usar para pagar.')}
+              </p>
+              {quote?.status === 'ready' && <dl className="onramp-sandbox-facts" aria-live="polite">
+                <div><dt>{label(en, 'Amount quoted', 'Monto cotizado')}</dt><dd>{cash.format(amount)} MXN</dd></div>
+                <div><dt>{label(en, 'Estimated USDC', 'USDC estimado')}</dt><dd>{quote.netUsdc} USDC</dd></div>
+              </dl>}
+              {quote?.status === 'error' && <p className="onramp-sandbox-note" role="status">{quoteErrorMessage(quote.code, en)}</p>}
+              <Button variant="primary" onClick={requestQuote} disabled={quote?.status === 'loading'}>
+                {quote?.status === 'loading' ? label(en, 'Requesting quote…', 'Solicitando cotización…') : label(en, 'Get Stage quote', 'Obtener cotización de Stage')}
+              </Button>
+            </section>}
+            <Button onClick={startSimulation}>
+              {label(en, 'Simulate Apple Pay deposit', 'Simular depósito con Apple Pay')}
             </Button>
+            <Button onClick={close}>{label(en, 'Close', 'Cerrar')}</Button>
           </>}
 
           {stage === 'pay' && (
-            <div className="onramp-sandbox-sheet" role="group" aria-label="Apple Pay">
-              <strong>Apple Pay</strong>
+            <div className="onramp-sandbox-sheet" role="group" aria-label={label(en, 'Apple Pay simulation', 'Simulación de Apple Pay')}>
+              <strong>{label(en, 'Apple Pay simulation', 'Simulación de Apple Pay')}</strong>
               <dl className="onramp-sandbox-facts">
-                <div><dt>{label(en, 'Pay to', 'Pagar a')}</dt><dd>Pronos</dd></div>
-                <div><dt>Total</dt><dd>{cash.format(amount)}</dd></div>
+                <div><dt>{label(en, 'Test amount', 'Monto de prueba')}</dt><dd>{cash.format(amount)} MXN</dd></div>
               </dl>
+              <p>{label(en, 'This demo makes no charge and moves no funds.', 'Esta demo no hace cargos ni mueve fondos.')}</p>
               <Button variant="primary" onClick={() => { setDone(0); setStage('processing'); }}>
-                {label(en, 'Confirm with Face ID', 'Confirmar con Face ID')}
+                {label(en, 'Confirm simulation', 'Confirmar simulación')}
               </Button>
               <Button onClick={() => setStage('amount')}>{label(en, 'Cancel', 'Cancelar')}</Button>
             </div>
@@ -152,17 +211,14 @@ export default function OnRampSandbox({ lang, wallet, onDone }) {
 
           {stage === 'done' && <>
             <p role="status"><strong>
-              {label(en, `${cash.format(amount)} ready to trade.`, `${cash.format(amount)} listos para pronosticar.`)}
+              {label(en, 'Deposit simulation complete.', 'Simulación de depósito completada.')}
             </strong></p>
             <details className="onramp-sandbox-details">
-              <summary>{label(en, 'What happened on Solana', 'Qué pasó en Solana')}</summary>
-              <p>{label(en,
-                'The user only saw pesos and Apple Pay. Behind the scenes an on-ramp partner turns pesos into a peso stablecoin and sends it to the user’s Pronos Solana wallet, created at email sign-in with no seed phrase. Every trade after this is signed on Solana.',
-                'El usuario solo vio pesos y Apple Pay. Por detrás, un proveedor de on-ramp convierte los pesos a una stablecoin en pesos y la envía a la cartera Solana de Pronos del usuario, creada al iniciar sesión con su correo y sin frase semilla. Cada operación desde aquí se firma en Solana.')}</p>
+              <summary>{label(en, 'Devnet wallet details', 'Detalles de la cartera Devnet')}</summary>
               {wallet && <p className="onramp-sandbox-wallet">{label(en, 'Wallet', 'Cartera')} <code>{wallet}</code></p>}
               <p>{label(en,
-                'In this Devnet demo the deposit is simulated: the wallet’s test MXNP balance is prefunded by the demo operator.',
-                'En esta demo de Devnet el depósito es simulado: el saldo de MXNP de prueba de la cartera lo precarga el operador de la demo.')}</p>
+                'Your Devnet test MXNP balance is prefunded by the demo operator and is unchanged.',
+                'El operador de la demo precarga tu saldo de MXNP de prueba en Devnet. El saldo no cambia.')}</p>
             </details>
             <Button variant="primary" onClick={close}>{label(en, 'Start trading', 'Empezar a pronosticar')}</Button>
           </>}

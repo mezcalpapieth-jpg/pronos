@@ -216,6 +216,7 @@ function pointsSolanaOwnerClient(suborgId) {
 export const pointsSolanaExternalWalletsForTests = import.meta.env?.VITE_WORM_PILOT_EXTERNAL_WALLETS === 'true';
 export const pointsSolanaWalletEnabled = import.meta.env?.VITE_WORM_PREVIEW_ENABLED === 'true'
   && (import.meta.env.VITE_WORM_SOLANA_WALLET_ENABLED === 'true' || !pointsSolanaExternalWalletsForTests);
+export const pointsSolanaWalletRequiresEnrollment = import.meta.env.BASE_URL === '/solana/';
 
 async function pointsSolanaWallet({ suborgId, ethereumAddress }, enable = false) {
   const client = await pointsSolanaOwnerClient(suborgId);
@@ -226,20 +227,30 @@ async function pointsSolanaWallet({ suborgId, ethereumAddress }, enable = false)
   return lookup();
 }
 
-export function findPointsSolanaWallet(user) {
+export async function findPointsSolanaWallet(user) {
+  if (pointsSolanaWalletRequiresEnrollment) {
+    if (!user.solanaAddress) return null;
+    await pointsSolanaOwnerClient(user.suborgId);
+    return user.solanaAddress;
+  }
   return pointsSolanaWallet(user);
 }
 
 export function enablePointsSolanaWallet(user) {
   if (!pointsSolanaWalletEnabled) throw new Error('worm_solana_wallet_disabled');
+  if (pointsSolanaWalletRequiresEnrollment) throw Object.assign(new Error('embedded_wallet_not_enrolled'), {
+    code: 'embedded_wallet_not_enrolled',
+  });
   return pointsSolanaWallet(user, true);
 }
 
-export async function signPointsSolanaTransaction({ suborgId, ethereumAddress }, address, transaction) {
+export async function signPointsSolanaTransaction({ suborgId, ethereumAddress, solanaAddress }, address, transaction) {
   if (!pointsSolanaWalletEnabled) throw new Error('worm_solana_wallet_disabled');
   const { signPointsSolanaWalletTransaction } = await import('./pointsSolanaSigner.js');
   const client = await pointsSolanaOwnerClient(suborgId);
-  return signPointsSolanaWalletTransaction({ client, organizationId: suborgId, ethereumAddress, address, transaction });
+  const enrolledAddress = pointsSolanaWalletRequiresEnrollment ? solanaAddress ?? null : undefined;
+  return signPointsSolanaWalletTransaction({ client, organizationId: suborgId, ethereumAddress,
+    address, enrolledAddress, transaction });
 }
 
 export async function signPointsWalletTypedData({ address, suborgId, payload }) {
@@ -291,6 +302,7 @@ export function PointsAuthProvider({ children }) {
             phoneRequired: !!me.phoneRequired,
             apiBlockedAt: me.apiBlockedAt || null,
             walletAddress: me.walletAddress,
+            ...(pointsSolanaWalletRequiresEnrollment && { solanaAddress: me.solanaAddress || null }),
             balance: Number(me.balance || 0),
             needsUsername: !!me.needsUsername,
           },

@@ -19,8 +19,9 @@
 import { neon } from '@neondatabase/serverless';
 import { applyCors } from '../../_lib/cors.js';
 import { ensurePointsSchema } from '../../_lib/points-schema.js';
-import { readSession } from '../../_lib/session.js';
+import { readSession, WORM_TOURNAMENT_SESSION_AUDIENCE } from '../../_lib/session.js';
 import { ensurePointsRiskDevice, capturePointsRiskEvent } from '../../_lib/points-risk.js';
+import { resolveWormTournamentAccount } from '../../_lib/worm-tournament-turnkey-auth.js';
 
 const sql = neon(process.env.DATABASE_READ_URL || process.env.DATABASE_URL);
 const schemaSql = neon(process.env.DATABASE_URL);
@@ -46,6 +47,12 @@ export default async function handler(req, res) {
       return res.status(200).json({ authenticated: false });
     }
     if (!session) {
+      return res.status(200).json({ authenticated: false });
+    }
+    const tournamentAccount = session.aud === WORM_TOURNAMENT_SESSION_AUDIENCE
+      ? resolveWormTournamentAccount(session.email).account
+      : null;
+    if (session.aud === WORM_TOURNAMENT_SESSION_AUDIENCE && tournamentAccount?.suborgId !== session.sub) {
       return res.status(200).json({ authenticated: false });
     }
 
@@ -87,6 +94,7 @@ export default async function handler(req, res) {
         phoneRequired: reviewStatus === 'phone_required',
         apiBlockedAt: r.api_blocked_at || null,
         walletAddress: r.wallet_address,
+        ...(tournamentAccount && { solanaAddress: tournamentAccount.solanaAddress }),
         balance: Number(r.balance || 0),
         needsUsername: !r.username,
       });

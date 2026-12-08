@@ -3,17 +3,9 @@ import { time } from '@app/components/WormMarketReadout.jsx';
 import { wormDisplayedQuote } from '../lib/wormQuoteCache.js';
 import './WormCardBook.css';
 
-export default function WormCardQuote({ book, outcome, lang, format, lastTrade }) {
+export default function WormCardQuote({ book, outcome, lang, format }) {
   const en = lang === 'en';
   const quote = wormDisplayedQuote(book, outcome, 'bestAsk');
-  if (!quote && lastTrade) {
-    const title = lastTrade.implied ? (en ? 'Implied from the last Worm YES trade' : 'Implícito a partir de la última operación de Sí en Worm')
-      : (en ? 'Last Worm YES trade' : 'Última operación de Sí en Worm');
-    return <span className="worm-card-quote" title={title} data-worm-quote-reference="last-trade">
-      {format(lastTrade.price)}
-      <small aria-label={title}>Ref.</small>
-    </span>;
-  }
   if (!quote) return <span title={en ? 'No buy price observed' : 'Sin precio de compra observado'}>—</span>;
 
   const title = quote.reference ? (en ? 'Last observed buy price' : 'Último precio de compra observado')

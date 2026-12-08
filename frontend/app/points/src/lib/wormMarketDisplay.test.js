@@ -1,15 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { wormEventVolume, wormLastTradeReference } from './wormMarketDisplay.js';
+import { wormEventVolume, wormLastYesTrade } from './wormMarketDisplay.js';
 
-test('the last YES trade is a display reference, with an explicitly implied NO', () => {
-  assert.deepEqual(wormLastTradeReference({ lastTradePrice: 0 }, 'yes'), { price: 0, implied: false });
-  assert.deepEqual(wormLastTradeReference({ last_trade_price: '0.25' }, 'no'), { price: 0.75, implied: true });
+test('reads the catalog’s reported last YES trade for historical display', () => {
+  assert.equal(wormLastYesTrade({ lastTradePrice: 0 }), 0);
+  assert.equal(wormLastYesTrade({ last_trade_price: '0.25' }), 0.25);
   for (const raw of [null, '', '  ', false, -0.5, '2', 'NaN', '0x1', Infinity]) {
-    assert.equal(wormLastTradeReference({ lastTradePrice: raw }, 'yes'), null);
+    assert.equal(wormLastYesTrade({ lastTradePrice: raw }), null);
   }
-  assert.equal(wormLastTradeReference({ probabilityYes: 0.42 }, 'yes'), null);
-  assert.equal(wormLastTradeReference({ lastTradePrice: 0.5 }, 'other'), null);
+  assert.equal(wormLastYesTrade({ probabilityYes: 0.42 }), null);
 });
 
 test('parent volume sums only positive child amounts and identifies partial or stale data', () => {

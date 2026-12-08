@@ -3,7 +3,7 @@ import MultiSparkline from '@app/components/MultiSparkline.jsx';
 import { WORM_HISTORY_RANGES } from '../../../../shared/worm-history.js';
 import { wormClient } from '../lib/useWormCatalog.js';
 import { localizeWormMarket } from '../lib/wormDiscovery.js';
-import { wormLastTradeReference } from '../lib/wormMarketDisplay.js';
+import { wormLastYesTrade } from '../lib/wormMarketDisplay.js';
 import { Tabs } from '../ui/index.jsx';
 import WormTradeTicker from './WormTradeTicker.jsx';
 import './WormEventChart.css';
@@ -77,8 +77,8 @@ export default function WormEventChart({ markets, volumes, lang, height = 240, i
     const yes = history?.series.find(line => line.key === 'yes');
     let data = (yes?.data ?? []).map(point => ({ ...point, t: point.t + intervalSeconds }))
       .filter(point => point.t <= frame.endTime);
-    const reference = wormLastTradeReference(market, 'yes');
-    const current = data.length ? data.at(-1).p : reference ? reference.price * 100 : null;
+    const lastTrade = wormLastYesTrade(market);
+    const current = data.length ? data.at(-1).p : lastTrade == null ? null : lastTrade * 100;
     // Worm only emits a candle when the market trades, so carry the last price to the right edge
     // (and draw a flat line for a quiet market) rather than leaving the chart empty.
     if (entry && entry.status !== 'pending' && current != null) {

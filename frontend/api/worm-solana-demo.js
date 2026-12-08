@@ -1,6 +1,8 @@
 import { applyCors } from './_lib/cors.js';
+import { createDyneroxFundingQuote } from './_lib/dynerox-funding.js';
 import { requirePointsAdmin } from './_lib/points-admin.js';
 import { readSession, WORM_TOURNAMENT_SESSION_AUDIENCE } from './_lib/session.js';
+import { resolveWormTournamentAccount } from './_lib/worm-tournament-turnkey-auth.js';
 import { isWormSolanaDemoEnabled } from '../shared/worm-solana-demo.js';
 import { demoError, WormSolanaDemoError, loadWormSolanaDemoConfig, publicWormSolanaDemoConfig,
   readWormSolanaDeployment } from './_lib/worm-solana-demo-config.js';
@@ -13,7 +15,7 @@ import { OPERATION_ID, createWormSolanaDemoRuntime } from './_lib/worm-solana-de
 
 const GET_FIELDS = { markets: ['view'], config: ['view'], position: ['view', 'wallet'], status: ['view', 'wallet', 'operationId'] };
 const POST_FIELDS = { quote: ['action', 'wallet', 'side', 'shares'], claim: ['action', 'wallet'],
-  submit: ['action', 'wallet', 'operationId', 'signedTransaction'] };
+  submit: ['action', 'wallet', 'operationId', 'signedTransaction'], funding_quote: ['action', 'mxnAmount'] };
 
 function exactFields(data, allowed) {
   const fields = Object.keys(data ?? {});
@@ -72,14 +74,16 @@ function postInput(req) {
   try { input = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch { throw demoError('invalid_request'); }
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw demoError('invalid_request');
   const { input: fields, marketId } = takeMarketId(input);
-  if (!Object.hasOwn(POST_FIELDS, fields.action) || !exactFields(fields, POST_FIELDS[fields.action])) throw demoError('invalid_request');
+  if (!Object.hasOwn(POST_FIELDS, fields.action) || !exactFields(fields, POST_FIELDS[fields.action])
+    || (fields.action === 'funding_quote' && marketId)) throw demoError('invalid_request');
   return { ...fields, marketId };
 }
 
 export function createWormSolanaDemoHandler({ env = process.env, loadConfig = loadWormSolanaDemoConfig,
   readDeployment = readWormSolanaDeployment, openStore = createWormSolanaDemoStore,
-  getSession = readSession, now = Date.now } = {}) {
+  getSession = readSession, now = Date.now, dyneroxFetch = globalThis.fetch } = {}) {
   const localize = createWormTranslator({ env: {}, now, reviewedCopy: tournamentSpanish });
+  const fundingQuote = createDyneroxFundingQuote({ env, now, fetchImpl: dyneroxFetch });
   const frozenMarketIds = isWormSolanaDemoEnabled(env) && env.WORM_TOURNAMENT_CATALOG_FROZEN === 'true'
     ? new Set(tournamentSnapshot.markets.map(market => market.id)) : null;
   return async function handler(req, res) {
@@ -107,13 +111,22 @@ export function createWormSolanaDemoHandler({ env = process.env, loadConfig = lo
       }
       // Public visitors can browse market configuration. Wallet operations require
       // the allowlisted tournament's own application session.
-      if ((input.view !== 'config' || input.wallet != null)
-        && getSession(req, res)?.aud !== WORM_TOURNAMENT_SESSION_AUDIENCE) {
-        throw demoError('not_authenticated', 401);
+      let session = null;
+      let account = null;
+      if (input.view !== 'config' || input.wallet != null) {
+        session = getSession(req, res);
+        if (session?.aud !== WORM_TOURNAMENT_SESSION_AUDIENCE) throw demoError('not_authenticated', 401);
+        account = resolveWormTournamentAccount(session.email, env).account;
+        if (!account || account.suborgId !== session.sub) throw demoError('not_authenticated', 401);
+      }
+      if (input.action === 'funding_quote') {
+        const data = await fundingQuote({ mxnAmount: input.mxnAmount, session, res });
+        return res.status(200).json({ ok: true, data });
       }
       if ((input.view === 'status' || input.action === 'submit')
         && (typeof input.operationId !== 'string' || !OPERATION_ID.test(input.operationId))) throw demoError('invalid_request');
       if (input.view !== 'config' && typeof input.wallet !== 'string') throw demoError('invalid_wallet');
+      if (input.wallet != null && account.solanaAddress !== input.wallet) throw demoError('demo_wallet_not_allowed', 403);
       const config = input.marketId ? loadConfig(env, input.marketId) : loadConfig(env);
       const wallet = config.wallets.get(input.wallet);
       if (input.wallet != null && !wallet) {

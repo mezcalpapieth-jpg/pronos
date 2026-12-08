@@ -1,13 +1,13 @@
 import { Connection, Keypair, PublicKey } from '@solana/web3.js';
 import { TOKEN_PROGRAM_ID, unpackAccount, unpackMint } from '@solana/spl-token';
-import { WORM_SOLANA_DEMO, WORM_SOLANA_DEMO_CYCLES } from '../../shared/worm-solana-demo.js';
+import { WORM_SOLANA_DEMO, WORM_SOLANA_DEMO_CYCLES, WORM_SOLANA_PROGRAM_ID } from '../../shared/worm-solana-demo.js';
 import { decode, pdas } from './worm-solana-program.js';
 import { marketKey, marketRecordDigest, parseMicro, payoutForSides, sha256Hex, UNIT } from './worm-solana-quote.js';
 import { catalogDigest, catalogRecord, devnetCatalog } from './worm-devnet-catalog.js';
 import { getWormBook } from './worm-public.js';
 
 export const DEVNET_GENESIS = 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG';
-export const PROGRAM_ID = 'FRpkfFXXLHqiqX7gXjcUqbbnLFfVYkyjkTFy8ZaGJAAJ';
+export const PROGRAM_ID = WORM_SOLANA_PROGRAM_ID;
 const UPGRADEABLE_LOADER = new PublicKey('BPFLoaderUpgradeab1e11111111111111111111111');
 const FIXTURE_DIGEST = '0ff8f74e063b746c24d1538f1474b42855b3443efbfc377cc7cad2c52662e87f';
 const MARKET_STATUSES = ['open', 'paused', 'finalized'];

@@ -5,9 +5,8 @@ import { useIsMobile } from '@app/lib/useIsMobile.js';
 import { wormEventPath, wormMarketPath } from '@app/lib/wormRoutes.js';
 import { localizeWormMarket } from '../lib/wormDiscovery.js';
 import { wormClient } from '../lib/useWormCatalog.js';
-import { wormLastTradeReference } from '../lib/wormMarketDisplay.js';
+import { wormLastYesTrade } from '../lib/wormMarketDisplay.js';
 import WormEventChart, { loadWormHistory, topWormMarketsByVolume, WORM_EVENT_LINE_COLORS } from './WormEventChart.jsx';
-import { wormBinaryProbability } from '../lib/wormProbability.js';
 import './WormHotCarousel.css';
 
 // "En tendencia": the eight Worm events with the most traded notional in the last hour.
@@ -161,7 +160,7 @@ export default function WormHotCarousel({ markets, lang }) {
   if (!count) return null;
   const pathFor = event => (event.eventId ? wormEventPath(event.eventId) : wormMarketPath(event.markets[0].id));
   // Leading options first: order an event's contracts by their current chance.
-  const chances = markets => new Map(markets.map(market => [market.id, wormLastTradeReference(market, 'yes')?.price ?? -1]));
+  const chances = markets => new Map(markets.map(market => [market.id, wormLastYesTrade(market) ?? -1]));
 
   return (
     <section
@@ -237,12 +236,12 @@ export default function WormHotCarousel({ markets, lang }) {
                   </button>
                   <ul className="worm-hot-options">
                     {topWormMarketsByVolume(eventMarkets, order).map((market, index) => {
-                      const probability = wormBinaryProbability(null, market);
+                      const lastTrade = order.get(market.id);
                       return (
                         <li key={market.id}>
                           <span className="worm-event-chart-dot" style={{ background: WORM_EVENT_LINE_COLORS[index] }} />
                           <span>{localizeWormMarket(market, lang).title}</span>
-                          <strong>{probability ? `${Math.round(probability.yes * 100)}%` : '—'}</strong>
+                          <strong>{lastTrade >= 0 ? `${Math.round(lastTrade * 100)}%` : '—'}</strong>
                         </li>
                       );
                     })}

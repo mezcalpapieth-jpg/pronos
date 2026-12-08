@@ -7,7 +7,6 @@ import { useWormCardBook } from '../lib/useWormCardBook.js';
 import { wormClient } from '../lib/useWormCatalog.js';
 import { wormSoccerCrest, wormSoccerMatchRows, wormSoccerTeamProfile } from '../lib/wormSoccerMatch.js';
 import { wormOutcomePath, wormTeamMatch, wormTeamScope } from '../lib/wormOutcomePreview.js';
-import { wormLastTradeReference } from '../lib/wormMarketDisplay.js';
 import WormCardQuote from './WormCardQuote.jsx';
 import WormMarketVolume from './WormMarketVolume.jsx';
 import './WormSoccerRows.css';
@@ -112,7 +111,6 @@ export function WormMarketTeams({ market, eventId, lang }) {
 function WormSoccerMatchRow({ row, team, logo, lang, formatPrice, returnState, cardRef, volume }) {
   const book = useWormCardBook(row.state === 'open' ? row.marketId : null, cardRef);
   const en = lang === 'en';
-  const reference = { lastTradePrice: row.yesPrice };
   const title = row.role === 'draw' ? (en ? 'Draw' : 'Empate') : team?.name || row.title;
   return (
     <li className="worm-soccer-row-layout" data-worm-event-market={row.marketId} data-match-outcome={row.role}>
@@ -124,13 +122,11 @@ function WormSoccerMatchRow({ row, team, logo, lang, formatPrice, returnState, c
         </div>
         <Link className="points-card-odds points-ui-number is-yes" data-outcome="yes"
           to={wormOutcomePath(row.marketId, 'yes')} state={returnState}>
-          <span>{en ? 'Yes' : 'Sí'}</span><WormCardQuote book={book} outcome="yes" lang={lang} format={formatPrice}
-            lastTrade={wormLastTradeReference(reference, 'yes')} />
+          <span>{en ? 'Yes' : 'Sí'}</span><WormCardQuote book={book} outcome="yes" lang={lang} format={formatPrice} />
         </Link>
         <Link className="points-card-odds points-ui-number is-no" data-outcome="no"
           to={wormOutcomePath(row.marketId, 'no')} state={returnState}>
-          <span>No</span><WormCardQuote book={book} outcome="no" lang={lang} format={formatPrice}
-            lastTrade={wormLastTradeReference(reference, 'no')} />
+          <span>No</span><WormCardQuote book={book} outcome="no" lang={lang} format={formatPrice} />
         </Link>
       </div>
     </li>

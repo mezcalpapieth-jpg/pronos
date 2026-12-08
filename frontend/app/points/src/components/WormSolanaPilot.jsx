@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  enablePointsSolanaWallet, findPointsSolanaWallet, pointsSolanaWalletEnabled, signPointsSolanaTransaction, usePointsAuth,
+  enablePointsSolanaWallet, findPointsSolanaWallet, pointsSolanaWalletEnabled, pointsSolanaWalletRequiresEnrollment,
+  signPointsSolanaTransaction, usePointsAuth,
 } from '@app/lib/pointsAuth.js';
 import { Button, Modal, Tabs } from '../ui/index.jsx';
 import OnRampSandbox from './OnRampSandbox.jsx';
@@ -63,8 +64,8 @@ function errorText(error, en, operationStarted = false) {
       'Selecciona la cartera con fondos de prueba aprobada para esta demo privada.');
   }
   if (error?.code === 'embedded_wallet_not_enrolled') {
-    return label(en, 'Ask the demo operator to approve and fund this Solana address for Devnet.',
-      'Pide al operador de la demo que apruebe y fondee esta dirección Solana para Devnet.');
+    return label(en, 'Ask the demo operator to register and fund your Solana wallet for Devnet.',
+      'Pide al operador de la demo que registre y fondee tu cartera Solana para Devnet.');
   }
   if (error?.code === 'delegation_owner_login_required') {
     return label(en, 'Sign in to Pronos again to use your Solana wallet.',
@@ -158,7 +159,6 @@ function Participant({ config: publicConfig, en, identity, authLoading, onOpenLo
   // Every request names the Worm child this panel trades.
   const call = (input, options) => request({ ...input, marketId: publicConfig.marketId }, options);
   const [connection, setConnection] = useState(null);
-  const [embeddedAddress, setEmbeddedAddress] = useState(null);
   const [needsActivation, setNeedsActivation] = useState(false);
   const [position, setPosition] = useState(null);
   const [operation, setOperation] = useState(null);
@@ -178,6 +178,7 @@ function Participant({ config: publicConfig, en, identity, authLoading, onOpenLo
   const address = config.wallet;
   const needsReconcile = operation?.state === 'pending'
     || (operation?.state === 'issued' && operation.expiresAt <= now);
+  const walletEnrollmentMissing = pointsSolanaWalletRequiresEnrollment && identity && !identity.solanaAddress;
 
   useEffect(() => {
     const id = setInterval(() => setNow(clockSeconds()), 1000);
@@ -325,10 +326,10 @@ function Participant({ config: publicConfig, en, identity, authLoading, onOpenLo
 
   function connectEmbedded() {
     return perform(async version => {
-      const selected = await (needsActivation ? enablePointsSolanaWallet(identity) : findPointsSolanaWallet(identity));
+      const selected = await (needsActivation && !pointsSolanaWalletRequiresEnrollment
+        ? enablePointsSolanaWallet(identity) : findPointsSolanaWallet(identity));
       if (version !== active.current) return;
-      setEmbeddedAddress(selected);
-      setNeedsActivation(!selected);
+      setNeedsActivation(!selected && !pointsSolanaWalletRequiresEnrollment);
       if (selected) {
         const wallet = {
           publicKey: selected,
@@ -433,10 +434,10 @@ function Participant({ config: publicConfig, en, identity, authLoading, onOpenLo
 
   // Signed-in users go straight to their Pronos wallet when the buy sheet opens.
   useEffect(() => {
-    if (!modal || provider || !identity || needsActivation || autoConnect.current) return;
+    if (!modal || provider || !identity || walletEnrollmentMissing || needsActivation || autoConnect.current) return;
     autoConnect.current = true;
     connectEmbedded();
-  }, [modal, provider, identity, needsActivation]);
+  }, [modal, provider, identity, walletEnrollmentMissing, needsActivation]);
 
   const buyOpen = position?.marketStatus === 'open' && !position.buysPaused && now < config.cutoff;
   const wallets = provider || pointsSolanaWalletEnabled ? [] : pilotWallets();
@@ -509,7 +510,9 @@ function Participant({ config: publicConfig, en, identity, authLoading, onOpenLo
               : !identity ? <>
                 <p>{label(en, 'Sign in with your email to buy.', 'Inicia sesión con tu correo para comprar.')}</p>
                 <Button variant="primary" className="worm-pilot-cta" onClick={signIn}>{label(en, 'Sign in', 'Iniciar sesión')}</Button>
-              </> : busy
+              </> : walletEnrollmentMissing
+                ? <p role="status">{errorText({ code: 'embedded_wallet_not_enrolled' }, en)}</p>
+                : busy
                 ? <p role="status">{label(en, 'Getting your account ready…', 'Preparando tu cuenta…')}</p>
                 : <Button variant="primary" className="worm-pilot-cta" onClick={connectEmbedded}>
                   {needsActivation ? label(en, 'Activate my account', 'Activar mi cuenta') : label(en, 'Continue', 'Continuar')}
@@ -598,7 +601,7 @@ export default function WormSolanaPilot({ marketId, lang, onOpenLogin, side, onS
   const [unavailable, setUnavailable] = useState(false);
   const { authenticated, loading, user } = usePointsAuth();
   const identity = pointsSolanaWalletEnabled && authenticated && user?.suborgId && user.walletAddress
-    ? { suborgId: user.suborgId, ethereumAddress: user.walletAddress }
+    ? { suborgId: user.suborgId, ethereumAddress: user.walletAddress, solanaAddress: user.solanaAddress }
     : null;
   useEffect(() => {
     const controller = new AbortController();
@@ -616,7 +619,7 @@ export default function WormSolanaPilot({ marketId, lang, onOpenLogin, side, onS
     return () => controller.abort();
   }, [marketId]);
   const participant = config?.marketId === marketId && (
-    <Participant key={JSON.stringify([config.market, identity?.suborgId, identity?.ethereumAddress])}
+    <Participant key={JSON.stringify([config.market, identity?.suborgId, identity?.ethereumAddress, identity?.solanaAddress])}
       config={config} en={en} identity={identity} authLoading={loading} onOpenLogin={onOpenLogin}
       side={side} onSideChange={onSideChange} outcomes={outcomes} title={title} buyRequest={buyRequest}
       sheetOnly={sheetOnly} onClose={onClose} />

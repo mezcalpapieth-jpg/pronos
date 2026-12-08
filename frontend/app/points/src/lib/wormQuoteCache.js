@@ -137,8 +137,10 @@ export function wormQuoteView(snapshot, now) {
 }
 
 export function wormDisplayedQuote(view, outcome, field) {
-  const quote = view?.outcomes[outcome];
-  const reference = view?.references[outcome]?.[field];
-  if (quote?.[field] != null) return { price: quote[field], observedAt: quote.observedAt, reference: false };
-  return reference ? { ...reference, reference: true } : null;
+  const quote = view?.outcomes?.[outcome];
+  const currentPrice = price(quote?.[field]);
+  if (currentPrice != null) return { price: currentPrice, observedAt: quote.observedAt, reference: false };
+  const reference = view?.references?.[outcome]?.[field];
+  const referencePrice = price(reference?.price);
+  return referencePrice == null ? null : { price: referencePrice, observedAt: reference.observedAt, reference: true };
 }

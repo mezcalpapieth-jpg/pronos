@@ -65,6 +65,7 @@ const openPosition = {
 const marketRows = marketIds.map((id, index) => ({
   id, title: id === marketId ? '↓ 50' : id === siblingId ? '↓ 40' : 'SOL threshold ' + (index + 1),
   source: 'worm', readOnly: true, category: 'crypto', state: 'open', resolutionAt: '2027-01-01T05:00:00Z',
+  ...(id === siblingId ? { lastTradePrice: 0.43 } : {}),
   eventId, eventTitle: marketTitle, outcomes: [{ is_yes: true, text: 'Yes' }, { is_yes: false, text: 'No' }],
 }));
 
@@ -104,6 +105,7 @@ async function run(browser, origin) {
   const context = await browser.newContext({ serviceWorkers: 'block' });
   const attempts = new Map();
   const submittedBytes = new Map();
+  const fundingQuotes = [];
   let position = openPosition;
   let serial = 0;
   let gate = 'bad-genesis';
@@ -188,6 +190,15 @@ async function run(browser, origin) {
       }
 
       const body = request.postDataJSON();
+      if (body.action === 'funding_quote') {
+        assert.equal(buildTarget, 'solana');
+        assert.equal(url.pathname, '/solana/api/worm-solana-demo');
+        assert.deepEqual(body, { action: 'funding_quote', mxnAmount: body.mxnAmount });
+        fundingQuotes.push(body.mxnAmount);
+        if (body.mxnAmount === '500') return error(502, 'dynerox_quote_unavailable');
+        assert.equal(body.mxnAmount, '300');
+        return success({ provider: 'dynerox', environment: 'stage', sourceAmountMxn: '300', netUsdc: '17.25', executable: false });
+      }
       assert.equal(body.wallet, wallet);
       if (['quote', 'claim'].includes(body.action)) {
         const kind = body.action === 'quote' ? 'buy' : 'claim';
@@ -230,6 +241,16 @@ async function run(browser, origin) {
     }
     if (path === '/api/worm-preview') {
       const view = url.searchParams.get('view');
+      if (view === 'card_books') {
+        const observedAt = new Date().toISOString();
+        const book = (bestAsk, bestBid) => ({ bestAsk, bestBid, observedAt });
+        const quotes = {
+          [marketId]: { yes: book('0.3754', '0.34'), no: book('0.6686', '0.62') },
+          [siblingId]: { yes: book('0.2191', '0.16'), no: book(null, '0.739') },
+        };
+        const marketIds = url.searchParams.get('marketIds').split(',');
+        return success({ books: marketIds.map(marketId => ({ marketId, outcomes: quotes[marketId] ?? {} })) });
+      }
       if (view === 'markets') {
         const category = url.searchParams.get('category');
         const markets = category === 'crypto' ? marketRows : category ? [] : [marketRows[0]];
@@ -310,26 +331,41 @@ async function run(browser, origin) {
   await see(review);
   assert.equal(await count(button('Review claim')), 0);
 
-  // Sandbox on-ramp: simulated Apple Pay deposit, no API call or signature.
-  await button('Add pesos with Apple Pay').click();
-  const onRamp = page.getByRole('dialog', { name: 'Add pesos' });
+  // The Stage quote and the Apple Pay simulation never sign or submit a transaction.
+  await button('Test adding pesos').click();
+  const onRamp = page.getByRole('dialog', { name: 'Test adding pesos' });
+  const requestFundingQuote = onRamp.getByRole('button', { name: 'Get Stage quote' });
+  if (buildTarget === 'solana') {
+    await see(onRamp.getByRole('heading', { name: 'Dynerox Stage quote' }));
+    await requestFundingQuote.click();
+    const usdcEstimate = onRamp.getByText('17.25 USDC', { exact: true });
+    await see(usdcEstimate);
+    await onRamp.getByRole('button', { name: /500/ }).click();
+    assert.equal(await usdcEstimate.count(), 0, 'Changing the amount left the previous quote visible');
+    await requestFundingQuote.click();
+    await see(onRamp.getByText('Dynerox Stage quote unavailable.'));
+  } else {
+    assert.equal(await requestFundingQuote.count(), 0, 'The Points build exposes Stage quotes');
+  }
+  await onRamp.getByRole('button', { name: 'Simulate Apple Pay deposit' }).click();
   await see(onRamp.getByText('The demo uses a test identity.'));
   assert.equal(await onRamp.locator('input').count(), 0);
   await onRamp.getByRole('button', { name: 'Use test ID' }).click();
   await onRamp.getByRole('button', { name: 'Use test selfie' }).click();
   await onRamp.getByRole('button', { name: 'Run simulation' }).click();
   await onRamp.getByRole('button', { name: 'Continue', exact: true }).click();
-  await onRamp.getByRole('button', { name: 'Pay with Apple Pay' }).click();
   await Promise.all([
     page.waitForResponse(item => new URL(item.url()).searchParams.get('view') === 'position'),
-    onRamp.getByRole('button', { name: 'Confirm with Face ID' }).click(),
+    onRamp.getByRole('button', { name: 'Confirm simulation' }).click(),
   ]);
-  await see(onRamp.getByText(/ready to trade/));
-  await onRamp.getByText('What happened on Solana').click();
+  await see(onRamp.getByText('Deposit simulation complete.'));
+  await onRamp.getByText('Devnet wallet details').click();
   await see(onRamp.getByText(wallet, { exact: true }));
   await onRamp.getByRole('button', { name: 'Start trading' }).click();
   assert.equal(await onRamp.count(), 0);
+  assert.deepEqual(fundingQuotes, buildTarget === 'solana' ? ['300', '500'] : []);
   assert.equal(signatures, 0);
+  assert.equal(submits, 0);
 
   for (const tamper of ['metas', 'signature']) {
     tamperQuote = tamper;
@@ -386,12 +422,20 @@ async function run(browser, origin) {
 
   // Event rows open the same buy sheet in place, without leaving the event page.
   await page.goto(origin + parentPath);
-  // Picking any row's Sí/No loads that contract and side into the trade box.
-  await page.locator('[data-worm-event-market="' + siblingId + '"] [data-worm-buy-outcome="no"]').first().click();
-  await see(page.locator('[data-worm-trade-panel="' + siblingId + '"]'));
+  const siblingRow = page.locator(`[data-worm-event-market="${siblingId}"]`).first();
+  await siblingRow.scrollIntoViewIfNeeded();
+  await see(siblingRow.getByRole('button', { name: 'Buy Yes 21.9¢' }));
+  await siblingRow.getByRole('button', { name: 'Buy No —' }).click();
+  const siblingTrade = page.locator(`[data-worm-trade-panel="${siblingId}"]`);
+  await see(siblingTrade.getByRole('button', { name: 'No —' }));
   assert.equal(await page.locator('.worm-event-trade-side.is-no').getAttribute('aria-pressed'), 'true');
-  await page.locator('[data-worm-event-market="' + marketId + '"] [data-worm-buy-outcome="yes"]').first().click();
-  await see(page.locator('[data-worm-trade-panel="' + marketId + '"]'));
+  const primaryRow = page.locator(`[data-worm-event-market="${marketId}"]`).first();
+  await primaryRow.scrollIntoViewIfNeeded();
+  await see(primaryRow.getByRole('button', { name: 'Buy No 66.9¢' }));
+  await primaryRow.getByRole('button', { name: 'Buy Yes 37.5¢' }).click();
+  const primaryTrade = page.locator(`[data-worm-trade-panel="${marketId}"]`);
+  await see(primaryTrade.getByRole('button', { name: 'Yes 37.5¢' }));
+  await see(primaryTrade.getByRole('button', { name: 'No 66.9¢' }));
   await page.getByRole('button', { name: '+$10', exact: true }).click();
   await page.locator('[data-worm-trade-submit]').click();
   await see(page.locator('.worm-pilot-modal'));
@@ -438,7 +482,7 @@ try {
   const port = server.httpServer.address().port;
   browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || undefined });
   await run(browser, 'http://127.0.0.1:' + port);
-  console.log('Passed localhost SOL pilot smoke: full event, test deposit, gated wallets, tamper/cancel, buy recovery, finalized claim and Solana admin isolation.');
+  console.log('Passed localhost SOL pilot smoke: funding simulation and scoped Stage quotes, full event, gated wallets, tamper/cancel, buy recovery, finalized claim and Solana admin isolation.');
 } finally {
   await browser?.close();
   if (outDir) await new Promise(resolve => server.httpServer.close(resolve));

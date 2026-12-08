@@ -21,10 +21,11 @@ function rehearsalTransaction(buy, payer = owner) {
 }
 
 function signer({ transaction, account = owner, sign = unsigned => unsigned.partialSign(owner),
-  status = 'ACTIVITY_STATUS_COMPLETED' }) {
+  status = 'ACTIVITY_STATUS_COMPLETED', enrolledAddress }) {
   const calls = [];
   const client = {
     async getWalletAccounts(input) {
+      assert.equal(enrolledAddress, undefined, 'Scoped signing must not need wallet discovery');
       assert.equal(input.organizationId, organizationId);
       if (!input.walletId) return { accounts: [{ organizationId, walletId,
         addressFormat: 'ADDRESS_FORMAT_ETHEREUM', address: ethereumAddress }] };
@@ -45,7 +46,8 @@ function signer({ transaction, account = owner, sign = unsigned => unsigned.part
         signedTransaction: unsigned.serialize({ requireAllSignatures: false }).toString('hex') };
     },
   };
-  return { calls, run: () => signPointsSolanaWalletTransaction({ client, organizationId, ethereumAddress, address, transaction }) };
+  return { calls, run: () => signPointsSolanaWalletTransaction({ client, organizationId, ethereumAddress,
+    address, enrolledAddress, transaction }) };
 }
 
 test('the owner’s Turnkey address signs the same bytes and preserves the local quote co-signature', async () => {
@@ -73,6 +75,18 @@ test('a different Turnkey Solana address or transaction payer cannot request a s
   const wrongPayer = signer({ transaction: rehearsalTransaction(false, other) });
   await assert.rejects(wrongPayer.run, { code: 'unverified_transaction' });
   assert.equal(wrongAccount.calls.length + wrongPayer.calls.length, 0);
+});
+
+test('a scoped browser signs only as its enrolled wallet without discovering other accounts', async () => {
+  const transaction = rehearsalTransaction(true);
+  const approved = signer({ transaction, enrolledAddress: address });
+  assert.ok((await approved.run()).verifySignatures());
+  assert.equal(approved.calls.length, 1);
+  for (const enrolledAddress of [null, other.publicKey.toBase58()]) {
+    const rejected = signer({ transaction, enrolledAddress });
+    await assert.rejects(rejected.run, { code: 'wrong_wallet' });
+    assert.equal(rejected.calls.length, 0);
+  }
 });
 
 test('no signature is accepted from a pending activity or a tampered transaction', async () => {
