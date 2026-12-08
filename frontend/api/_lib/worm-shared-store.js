@@ -1,7 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 
 const WINDOW_MS = 60_000;
-const LIMITS = { cards: 60, pages: 20 };
+// Worm allows 120 public reads per minute per IP; keep the two lanes together under that.
+const LIMITS = { cards: 60, pages: 45 };
 const TIMEOUT_MS = 1_500;
 const MAX_TTL_MS = 86_400_000;
 

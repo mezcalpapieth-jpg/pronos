@@ -420,6 +420,13 @@ function Participant({ config: publicConfig, en, identity, authLoading, onOpenLo
   useEffect(() => {
     if (!buyRequest) return;
     onSideChange(buyRequest.side);
+    // An amount picked in the event's trade box selects the nearest Devnet ticket.
+    const price = outcomes.find(option => option.side === buyRequest.side)?.buyPrice;
+    if (buyRequest.amount > 0 && price > 0) {
+      const wanted = buyRequest.amount / price;
+      setShares(publicConfig.ticketShares.reduce((best, option) =>
+        Math.abs(Number(option) - wanted) < Math.abs(Number(best) - wanted) ? option : best));
+    }
     setError('');
     setModal('buy');
   }, [buyRequest]);
