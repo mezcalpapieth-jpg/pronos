@@ -64,13 +64,12 @@ test('the simulated API is limited to the Solana route on the exact Worm tournam
   }
 });
 
-test('recording guests start at zero and cannot self-grant admin, funds or trades', (t) => {
+test('recording guests start at zero and cannot self-grant admin, funds, trades or withdrawals', (t) => {
   t.mock.method(globalThis, 'fetch', () => assert.fail('recording mode must never call a service'));
   const login = request({ body: { action: 'login', email: 'Guest@Example.invalid' } });
   assert.equal(login.code, 200);
   assert.deepEqual(login.body.session, {
-    role: 'guest', email: 'guest@example.invalid', balanceMinor: 0, walletApproved: false, trade: null,
-    withdrawQuote: null, withdrawal: null,
+    role: 'guest', email: 'guest@example.invalid', balanceMinor: 0, walletApproved: false, trade: null, withdrawal: null,
   });
   assert.match(login.setCookie, /^pronos_sol_recording=.*; Path=\/solana; Max-Age=28800; HttpOnly; Secure; SameSite=Strict$/);
   const approved = request({ body: { action: 'approve_wallet' }, cookie: login.cookie });
@@ -78,7 +77,7 @@ test('recording guests start at zero and cannot self-grant admin, funds or trade
   assert.equal(approved.body.session.balanceMinor, 0);
   for (const body of [
     { action: 'add_demo_funds' }, { action: 'reset' }, { action: 'buy', side: 'yes', amountMinor: 2500 },
-    { action: 'withdraw_quote' }, { action: 'withdraw', amountMinor: 100, clabe: '012180001234567890' },
+    { action: 'withdraw_spei', amountMinor: 10000 },
   ]) assert.equal(request({ body, cookie: approved.cookie }).body.error, 'recording_admin_required');
   assert.equal(request({ body: { action: 'login', email: 'guest@example.invalid', code } }).code, 400);
   const tampered = login.cookie.replace(/\.[\w-]{43}$/, `.${'A'.repeat(43)}`);
@@ -94,9 +93,7 @@ test('each exact admin email requires its own case-sensitive code and produces a
   assert.equal(req({ action: 'login', email: fran, code: code.toLowerCase() }).body.error, 'recording_invalid_code');
   assert.equal(req({ action: 'login', email: simon, code }).body.error, 'recording_invalid_code');
   const login = req({ action: 'login', email: fran, code });
-  assert.deepEqual(login.body.session, {
-    role: 'admin', email: fran, balanceMinor: 0, walletApproved: false, trade: null, withdrawQuote: null, withdrawal: null,
-  });
+  assert.deepEqual(login.body.session, { role: 'admin', email: fran, balanceMinor: 0, walletApproved: false, trade: null, withdrawal: null });
   assert.equal(req({ action: 'login', email: simon, code: otherCode }).body.session.role, 'admin');
   const stake = { action: 'buy', side: 'yes', amountMinor: 2500 };
   assert.equal(req(stake, login.cookie).body.error, 'recording_wallet_approval_required');
@@ -113,64 +110,24 @@ test('each exact admin email requires its own case-sensitive code and produces a
   assert.deepEqual(trade, { marketId: WORM_SOLANA_DEMO.marketId, side: 'yes', amountMinor: 2500, priceMinor: 50, shares: 50 });
   assert.deepEqual(request({ cookie: bought.cookie }).body, bought.body);
   assert.equal(req(stake, bought.cookie).body.error, 'recording_trade_completed');
-  const reset = req({ action: 'reset' }, bought.cookie);
+  const withdrawal = { action: 'withdraw_spei', amountMinor: 10000 };
+  assert.equal(req(withdrawal).code, 401);
+  assert.equal(req(withdrawal, login.cookie).body.error, 'recording_wallet_approval_required');
+  assert.equal(req({ action: 'add_demo_funds' }, login.cookie).body.error, 'recording_wallet_approval_required');
+  assert.equal(req(withdrawal, approved.cookie).body.error, 'recording_insufficient_demo_funds');
+  assert.equal(req({ ...withdrawal, amountMinor: 11000 }, bought.cookie).body.error, 'recording_invalid_withdrawal_amount');
+  assert.equal(req({ ...withdrawal, bankAccount: 'test' }, bought.cookie).body.error, 'recording_invalid_input');
+  const withdrawn = req(withdrawal, bought.cookie);
+  assert.equal(withdrawn.body.session.balanceMinor, 12500);
+  assert.deepEqual(withdrawn.body.session.trade, bought.body.session.trade);
+  assert.match(withdrawn.body.session.withdrawal.id, /^sim-spei-/);
+  assert.equal(withdrawn.body.session.withdrawal.amountMinor, 10000);
+  assert.deepEqual(req(undefined, withdrawn.cookie).body, withdrawn.body);
+  assert.equal(req(withdrawal, withdrawn.cookie).body.error, 'recording_withdrawal_completed');
+  assert.equal(req({ action: 'add_demo_funds' }, withdrawn.cookie).body.error, 'recording_withdrawal_completed');
+  const reset = req({ action: 'reset' }, withdrawn.cookie);
   assert.deepEqual(reset.body.session, login.body.session);
   const loggedOut = req({ action: 'logout' }, reset.cookie);
   assert.equal(loggedOut.body.session, null);
   assert.match(loggedOut.setCookie, /Max-Age=0/);
-});
-
-test('admins withdraw the demo balance by simulated SPEI with a read-only Dynerox Stage off-ramp quote', async (t) => {
-  const deployment = { ...env, DYNEROX_API_KEY: 'sk_dev_offramp_test' };
-  const req = (body, cookie) => request({ body, cookie, deployment, ip: '192.0.2.3' });
-  const calls = [];
-  t.mock.method(globalThis, 'fetch', async (url, options) => {
-    calls.push({ url, body: JSON.parse(options.body), key: options.headers['x-api-key'] });
-    return new Response(JSON.stringify({ from_amount: '10', from_currency: 'USDC', from_network: 'solana',
-      to_currency: 'MXN', to_network: 'spei', to_amount: '181.234567' }), { status: 201 });
-  });
-  const login = req({ action: 'login', email: fran, code });
-  const approved = req({ action: 'approve_wallet' }, login.cookie);
-  const funded = req({ action: 'add_demo_funds' }, approved.cookie);
-
-  const quoteRes = {};
-  const quoted = await new Promise(resolve => {
-    const headers = {};
-    const res = {
-      getHeader: name => headers[name.toLowerCase()], setHeader: (name, value) => (headers[name.toLowerCase()] = value),
-      status: c => { res.code = c; return res; }, json: value => { res.body = value; resolve({ res, headers }); },
-    };
-    recordingSession({ method: 'POST', body: { action: 'withdraw_quote' }, headers: {
-      host, referer: `${origin}/solana`, cookie: funded.cookie, 'x-real-ip': '192.0.2.3', origin, 'content-type': 'application/json',
-    } }, res, deployment);
-  });
-  quoteRes.cookie = quoted.headers['set-cookie'].split(';')[0];
-  assert.equal(quoted.res.code, 200);
-  assert.deepEqual(quoted.res.body.session.withdrawQuote, { mxnPerUsdc: '18.1235' });
-  assert.deepEqual(calls, [{ url: 'https://api-stage.dynerox.com/v1/public/quotes', key: 'sk_dev_offramp_test',
-    body: { from_currency: 'USDC', from_network: 'solana', to_currency: 'MXN', to_network: 'spei', from_amount: '10' } }]);
-
-  const clabe = '012180001234567890';
-  assert.equal(req({ action: 'withdraw', amountMinor: 100, clabe: '0121' }, quoteRes.cookie).body.error, 'recording_invalid_clabe');
-  assert.equal(req({ action: 'withdraw', amountMinor: 25_001, clabe }, quoteRes.cookie).body.error, 'recording_invalid_amount');
-  const done = req({ action: 'withdraw', amountMinor: 20_000, clabe }, quoteRes.cookie);
-  assert.equal(done.body.session.balanceMinor, 5_000);
-  const { id, ...withdrawal } = done.body.session.withdrawal;
-  assert.match(id, /^spei-/);
-  assert.deepEqual(withdrawal, { amountMinor: 20_000, clabeLast4: '7890', mxnPerUsdc: '18.1235' });
-  assert.equal(req({ action: 'withdraw', amountMinor: 100, clabe }, done.cookie).body.error, 'recording_withdrawal_completed');
-  assert.equal(req({ action: 'reset' }, done.cookie).body.session.withdrawal, null);
-});
-
-test('the off-ramp quote reports a missing Dynerox key without calling the service', async (t) => {
-  t.mock.method(globalThis, 'fetch', () => assert.fail('no key, no call'));
-  const login = request({ body: { action: 'login', email: simon, code: otherCode }, ip: '192.0.2.4' });
-  const approved = request({ body: { action: 'approve_wallet' }, cookie: login.cookie, ip: '192.0.2.4' });
-  const body = await new Promise(resolve => {
-    const res = { setHeader() {}, getHeader() {}, status: c => { res.code = c; return res; }, json: v => resolve({ code: res.code, v }) };
-    recordingSession({ method: 'POST', body: { action: 'withdraw_quote' }, headers: {
-      host, referer: `${origin}/solana`, cookie: approved.cookie, 'x-real-ip': '192.0.2.4', origin, 'content-type': 'application/json',
-    } }, res, env);
-  });
-  assert.deepEqual(body, { code: 503, v: { error: 'dynerox_not_configured' } });
 });

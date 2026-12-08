@@ -1,5 +1,4 @@
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
-import { requestDyneroxOffRampRate } from './_lib/dynerox-funding.js';
 import { WORM_SOLANA_DEMO } from '../shared/worm-solana-demo.js';
 import { readCookie } from './_lib/mvp-access-gate.js';
 import { clientIp, rateLimit } from './_lib/rate-limit.js';
@@ -10,18 +9,17 @@ const COOKIE = 'pronos_sol_recording';
 const SESSION_SECONDS = 8 * 60 * 60;
 const FUNDS_MINOR = 25_000;
 const SHARE_PRICE_MINOR = 50;
+const WITHDRAWAL_AMOUNTS_MINOR = [10_000, 20_000];
 const HEX_32 = /^[a-f0-9]{64}$/;
 const EMAIL = /^(?=.{1,254}$)(?=.{1,64}@)[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
-const ADMIN_ACTIONS = ['reset', 'add_demo_funds', 'buy', 'withdraw_quote', 'withdraw'];
-const CLABE = /^\d{18}$/;
+const ADMIN_ACTIONS = ['reset', 'add_demo_funds', 'buy', 'withdraw_spei'];
 const ACTION_FIELDS = {
   approve_wallet: [],
   logout: [],
   reset: [],
   add_demo_funds: [],
   buy: ['side', 'amountMinor'],
-  withdraw_quote: [],
-  withdraw: ['amountMinor', 'clabe'],
+  withdraw_spei: ['amountMinor'],
 };
 
 function previewOrigin(req, env) {
@@ -85,8 +83,8 @@ function sendSession(res, state, secret, origin, writeCookie = false) {
     appendResponseCookie(res, `${COOKIE}=${value}; Path=/solana; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Strict`);
   }
   const session = state && {
-    role: state.role, email: state.email, balanceMinor: state.balanceMinor, walletApproved: state.walletApproved, trade: state.trade,
-    withdrawQuote: state.withdrawQuote ?? null, withdrawal: state.withdrawal ?? null,
+    role: state.role, email: state.email, balanceMinor: state.balanceMinor, walletApproved: state.walletApproved,
+    trade: state.trade, withdrawal: state.withdrawal ?? null,
   };
   return res.status(200).json({ enabled: true, session });
 }
@@ -96,7 +94,7 @@ function fail(res, status, error) {
 }
 
 function resetState(role, email, exp) {
-  return { role, email, exp, balanceMinor: 0, walletApproved: false, trade: null, withdrawQuote: null, withdrawal: null };
+  return { role, email, exp, balanceMinor: 0, walletApproved: false, trade: null, withdrawal: null };
 }
 
 function login(req, res, body, config, origin) {
@@ -140,34 +138,12 @@ function buy(res, state, input, config, origin) {
   return sendSession(res, { ...state, balanceMinor: state.balanceMinor - amountMinor, trade }, config.secret, origin, true);
 }
 
-async function withdrawQuote(req, res, state, env, config, origin) {
-  if (!state.walletApproved) return fail(res, 409, 'recording_wallet_approval_required');
-  if (rateLimit(req, res, {
-    key: `solana-recording-quote:${state.email}`, limit: 6, windowMs: 60_000, structuredError: true,
-  })) return;
-  let quote;
-  try {
-    quote = await requestDyneroxOffRampRate({ apiKey: env.DYNEROX_API_KEY?.trim(), fetchImpl: globalThis.fetch });
-  } catch (error) {
-    return fail(res, error?.status === 503 ? 503 : 502,
-      error?.message === 'dynerox_not_configured' ? 'dynerox_not_configured' : 'dynerox_quote_unavailable');
-  }
-  return sendSession(res, { ...state, withdrawQuote: { mxnPerUsdc: quote.mxnPerUsdc } }, config.secret, origin, true);
-}
-
-function withdraw(res, state, input, config, origin) {
-  const { amountMinor, clabe } = input;
-  if (!Number.isSafeInteger(amountMinor) || amountMinor < 100 || amountMinor > FUNDS_MINOR) {
-    return fail(res, 400, 'recording_invalid_amount');
-  }
-  if (typeof clabe !== 'string' || !CLABE.test(clabe)) return fail(res, 400, 'recording_invalid_clabe');
+function withdrawSpei(res, state, amountMinor, config, origin) {
+  if (!WITHDRAWAL_AMOUNTS_MINOR.includes(amountMinor)) return fail(res, 400, 'recording_invalid_withdrawal_amount');
   if (!state.walletApproved) return fail(res, 409, 'recording_wallet_approval_required');
   if (state.withdrawal) return fail(res, 409, 'recording_withdrawal_completed');
   if (amountMinor > state.balanceMinor) return fail(res, 409, 'recording_insufficient_demo_funds');
-  const withdrawal = {
-    id: `spei-${randomUUID()}`, amountMinor, clabeLast4: clabe.slice(-4),
-    mxnPerUsdc: state.withdrawQuote?.mxnPerUsdc ?? null,
-  };
+  const withdrawal = { id: `sim-spei-${randomUUID()}`, amountMinor };
   return sendSession(res, { ...state, balanceMinor: state.balanceMinor - amountMinor, withdrawal }, config.secret, origin, true);
 }
 
@@ -207,14 +183,14 @@ export default function recordingSession(req, res, env = process.env) {
     case 'reset':
       return sendSession(res, resetState(state.role, state.email, state.exp), config.secret, origin, true);
     case 'add_demo_funds':
+      if (!state.walletApproved) return fail(res, 409, 'recording_wallet_approval_required');
+      if (state.withdrawal) return fail(res, 409, 'recording_withdrawal_completed');
       if (state.trade) return fail(res, 409, 'recording_trade_completed');
       return sendSession(res, { ...state, balanceMinor: FUNDS_MINOR }, config.secret, origin, true);
     case 'buy':
       return buy(res, state, body, config, origin);
-    case 'withdraw_quote':
-      return withdrawQuote(req, res, state, env, config, origin);
-    case 'withdraw':
-      return withdraw(res, state, body, config, origin);
+    case 'withdraw_spei':
+      return withdrawSpei(res, state, body.amountMinor, config, origin);
     default:
       return fail(res, 400, 'recording_invalid_input');
   }

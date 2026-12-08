@@ -112,6 +112,7 @@
   margin: 0;
 }
 
-.solana-recording-account dd { overflow-wrap: anywhere; }
+.solana-recording-account dd,
+.solana-recording-receipt dd { min-width: 0; overflow-wrap: anywhere; }
 .solana-recording-outcomes label { max-width: 11rem; }
 .solana-recording-trade a { color: inherit; }
