@@ -12,7 +12,7 @@ import { wormDisplayedQuote, wormQuoteCache } from '../lib/wormQuoteCache.js';
 import { localizeWormMarket, toWormPronosCard, WORM_CATEGORIES } from '../lib/wormDiscovery.js';
 import { wormLastYesTrade } from '../lib/wormMarketDisplay.js';
 import { wormOutcomeOptions } from '../lib/wormOutcomePreview.js';
-import { Button, Card, Tabs } from '../ui/index.jsx';
+import { Card, Tabs } from '../ui/index.jsx';
 import { solanaRecordingDemoEnabled } from '../lib/solanaRecordingDemo.js';
 import '@app/pages/WormPreviewPage.css';
 import './PointsExternalMarkets.css';
@@ -20,6 +20,7 @@ import { WormMarketTeams } from '../components/WormSoccerRows.jsx';
 import WormFeeEstimate from '../components/WormFeeEstimate.jsx';
 import MobileMarketBuyBar from '../components/MobileMarketBuyBar.jsx';
 import WormMarketVolume from '../components/WormMarketVolume.jsx';
+import WormRecordingTrade from '../components/WormRecordingTrade.jsx';
 import WormResolvedResult from '../components/WormResolvedResult.jsx';
 import WormTradeTicker from '../components/WormTradeTicker.jsx';
 import './PointsWormMarket.css';
@@ -329,7 +330,7 @@ function WormMarketDetail({ id, lang, onOpenLogin }) {
   const lastYes = wormLastYesTrade(card);
   const open = card && market.state === 'open';
   const isDemo = market?.solanaDemo?.marketId === id;
-  const isRecording = isDemo && solanaRecordingDemoEnabled;
+  const isRecording = open && solanaRecordingDemoEnabled;
   const showMobileBuyBar = isMobile && open && !error;
   const tradeOutcome = tradeSelection && tradeSelection.routeOutcome === selectedOutcome
     ? tradeSelection.outcome : selectedOutcome ?? 'yes';
@@ -339,7 +340,7 @@ function WormMarketDetail({ id, lang, onOpenLogin }) {
     buyPrice: quotes?.outcomes[option.side]?.bestAsk,
     sellPrice: quotes?.outcomes[option.side]?.bestBid,
   })) : [];
-  const tradeLabel = isRecording ? (en ? 'Simulate purchase' : 'Simular compra') : (en ? 'Trade' : 'Operar');
+  const tradeLabel = en ? 'Trade' : 'Operar';
 
   function chooseTradeOutcome(outcome) {
     setTradeSelection({ routeOutcome: selectedOutcome, outcome });
@@ -404,15 +405,14 @@ function WormMarketDetail({ id, lang, onOpenLogin }) {
             )}
           </div>
           <aside className="external-detail-secondary worm-market-sidebar" aria-label={en ? 'Market actions and rules' : 'Operaciones y reglas del mercado'}>
-            {(open || isDemo) && (
+            {(open || (isDemo && !solanaRecordingDemoEnabled)) && (
               <section className="external-panel worm-trade-rail" ref={tradePanelRef} tabIndex={-1} aria-label={tradeLabel}>
-                {open && !isDemo && <WormFeeEstimate marketId={id} lang={lang}
+                {open && !isDemo && !isRecording && <WormFeeEstimate marketId={id} lang={lang}
                   side={tradeSide} onSideChange={setTradeSide} outcome={tradeOutcome} onOutcomeChange={chooseTradeOutcome}
                   outcomes={tradeOutcomes} />}
-                {isRecording && <Button variant="primary" onClick={() => onOpenLogin?.({ recordingSide: tradeOutcome })}>
-                  {tradeLabel}
-                </Button>}
-                {isDemo && !isRecording && (
+                {isRecording && <WormRecordingTrade market={localized} lang={lang} quotes={quotes}
+                  side={tradeSide} onSide={setTradeSide} outcome={tradeOutcome} onOutcome={chooseTradeOutcome} onOpenLogin={onOpenLogin} />}
+                {isDemo && !solanaRecordingDemoEnabled && (
                   <Suspense fallback={null}>
                     <WormSolanaPilot marketId={id} lang={lang} onOpenLogin={onOpenLogin}
                       side={tradeOutcome} onSideChange={chooseTradeOutcome} outcomes={tradeOutcomes}
@@ -435,7 +435,7 @@ function WormMarketDetail({ id, lang, onOpenLogin }) {
             label: option.label,
             percent: option.buyPrice == null ? null : Math.round(option.buyPrice * 100),
             onBuy: () => {
-              if (isRecording) onOpenLogin?.({ recordingSide: option.side });
+              if (isRecording) openBuyEstimate(option.side);
               else if (isDemo) setDemoBuyRequest({ side: option.side });
               else openBuyEstimate(option.side);
             },

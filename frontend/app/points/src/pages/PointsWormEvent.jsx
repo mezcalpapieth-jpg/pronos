@@ -2,11 +2,11 @@ import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'rea
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useLang } from '@app/lib/i18n.js';
 import { validWormEventId, wormMarketPath } from '@app/lib/wormRoutes.js';
-import { WORM_SOLANA_DEMO } from '../../../../shared/worm-solana-demo.js';
 import WormEventChart from '../components/WormEventChart.jsx';
 import WormEventContract from '../components/WormEventContract.jsx';
 import WormEventRow from '../components/WormEventRow.jsx';
 import WormEventTradePanel from '../components/WormEventTradePanel.jsx';
+import WormRecordingTrade from '../components/WormRecordingTrade.jsx';
 import WormEventSort, { useWormEventSort } from '../components/WormEventSort.jsx';
 import { WormEventVolume } from '../components/WormMarketVolume.jsx';
 import WormSoccerRows, { WormMarketTeams } from '../components/WormSoccerRows.jsx';
@@ -37,6 +37,7 @@ function WormEventDetail({ eventId, onOpenLogin }) {
   const [expanded, setExpanded] = useState(order !== 'in-order');
   const [sheet, setSheet] = useState(null);
   const [picked, setPicked] = useState(null);
+  const [recordingTradeSide, setRecordingTradeSide] = useState('buy');
   const panelRef = useRef(null);
   const navigate = useNavigate();
   useEffect(() => {
@@ -70,14 +71,8 @@ function WormEventDetail({ eventId, onOpenLogin }) {
     ? event?.localizedTitle || event?.markets.find(market => market.translations?.es?.eventTitle)?.translations.es.eventTitle || event?.title
     : event?.title;
   const markets = event?.markets ?? EMPTY_MARKETS;
-  const tradable = new Set(solanaRecordingDemoEnabled
-    ? [WORM_SOLANA_DEMO.marketId]
-    : [...(event?.solanaDemo?.marketIds ?? []), event?.solanaDemo?.marketId].filter(Boolean));
+  const tradable = new Set([...(event?.solanaDemo?.marketIds ?? []), event?.solanaDemo?.marketId].filter(Boolean));
   const openBuy = (market, side, amount = 0) => {
-    if (solanaRecordingDemoEnabled) {
-      if (market.id === WORM_SOLANA_DEMO.marketId) onOpenLogin?.({ recordingSide: side });
-      return;
-    }
     setSheet({ market, side, request: { side, amount } });
   };
   const defaultPick = useMemo(() => {
@@ -92,6 +87,7 @@ function WormEventDetail({ eventId, onOpenLogin }) {
   const selection = pickedMarket ? { market: pickedMarket, side: picked.side } : defaultPick;
   const pick = (market, side) => {
     setPicked({ market, side });
+    if (solanaRecordingDemoEnabled) setRecordingTradeSide('buy');
     if (window.matchMedia?.('(max-width: 1023px)').matches) {
       panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
@@ -121,7 +117,7 @@ function WormEventDetail({ eventId, onOpenLogin }) {
   const renderContract = market => binaryRows ? renderRow(market) : (
     <WormEventContract key={market.id} market={{ ...market, sport: market.sport ?? event.sport, league: market.league ?? event.league,
       eventLogo: market.eventLogo ?? event.logo }} lang={lang} returnState={returnState}
-      volume={volumeDetail?.rows?.get(market.id) ?? null} onBuy={tradable.has(market.id) ? openBuy : undefined} />
+      volume={volumeDetail?.rows?.get(market.id) ?? null} onBuy={!solanaRecordingDemoEnabled && tradable.has(market.id) ? openBuy : undefined} />
   );
 
   return (
@@ -202,11 +198,18 @@ function WormEventDetail({ eventId, onOpenLogin }) {
       </div>
       {binaryRows && selection && (
         <div className="worm-event-side" ref={panelRef}>
-          <WormEventTradePanel eventTitle={title} logo={event?.logo ?? selection.market.eventLogo} selection={selection} lang={lang}
-            tradable={tradable.has(selection.market.id)}
-            simulated={solanaRecordingDemoEnabled}
-            onSide={side => setPicked({ market: selection.market, side })}
-            onTrade={({ market, side, amount }) => openBuy(market, side, amount)} />
+          {solanaRecordingDemoEnabled ? (
+            <div className="worm-event-trade">
+              <WormRecordingTrade key={selection.market.id} market={localizeWormMarket(selection.market, lang)} lang={lang}
+                side={recordingTradeSide} onSide={setRecordingTradeSide} outcome={selection.side} showMarketTitle
+                onOutcome={side => setPicked({ market: selection.market, side })} onOpenLogin={onOpenLogin} />
+            </div>
+          ) : (
+            <WormEventTradePanel eventTitle={title} logo={event?.logo ?? selection.market.eventLogo} selection={selection} lang={lang}
+              tradable={tradable.has(selection.market.id)}
+              onSide={side => setPicked({ market: selection.market, side })}
+              onTrade={({ market, side, amount }) => openBuy(market, side, amount)} />
+          )}
         </div>
       )}
       </div>
