@@ -14,6 +14,22 @@ settlement and claims execute on **Solana Devnet** against a Pronos-owned vault.
 **211 Devnet market accounts** for the catalog. The on-chain evidence below covers a complete
 $50 SOL rehearsal through the operator CLI, with a simulated settlement.
 
+## Seamless by design: pesos in, Solana underneath
+
+Our users should never have to know they are on Solana. The target flow is:
+
+1. Sign in with an email. Turnkey creates a Solana wallet in the background, with no seed phrase.
+2. Tap **Add pesos with Apple Pay** (or card or SPEI). An on-ramp partner takes the pesos and sends a
+   peso stablecoin to that wallet.
+3. Trade. The user sees prices and balances in pesos; every buy and claim is a Solana transaction.
+
+The Devnet panel on each market includes a **sandbox on-ramp** that walks through steps 2 and 3:
+amount in pesos, an Apple Pay confirmation, the conversion to a peso stablecoin, and the deposit into
+the user's Pronos Solana wallet, with a "What happened on Solana" view that shows the wallet address.
+The sandbox charges nothing and moves no tokens; the wallet's test MXNP is prefunded by the demo
+operator. We are in talks with Mexican on/off-ramp providers to replace the sandbox with a live
+partner sandbox and then production rails.
+
 ## The model: mirror pricing, Solana execution
 
 ```text
@@ -92,6 +108,7 @@ The table above was derived from the committed catalog with `solana/client/src/p
 | Solana program (Anchor 0.31.1): config, PDA vault, markets, positions, one-time quote receipts, `buy`, `finalize`, `claim`, `withdraw`, pause controls | [`solana/programs/pronos_tournament`](solana/programs/pronos_tournament) |
 | Quote engine: live Worm book → integer price, 5% fee, signed quote pinned to the market record | [`frontend/api/_lib/worm-solana-quote.js`](frontend/api/_lib/worm-solana-quote.js) |
 | Gated Devnet execution API and in-app buy/claim flow signed by the user's Turnkey Solana wallet | `frontend/api/worm-solana-demo.js`, `frontend/app/points/src/components/WormSolanaPilot.jsx` |
+| Sandbox on-ramp (Apple Pay → peso stablecoin → Pronos Solana wallet), simulated | `frontend/app/points/src/components/OnRampSandbox.jsx` |
 | Operator CLIs: rehearsal (setup, buy, finalize, claim, reconcile, proof) and catalog (build, create, fund, settle) | [`solana/client/bin`](solana/client/bin) |
 | Tests: Rust flow tests (native `solana-program-test`), JS quote and encoding vectors shared with Rust | `solana/programs/pronos_tournament/tests`, `solana/client` |
 
@@ -127,6 +144,7 @@ A fresh hosted Turnkey buy and claim remains unverified.
 ## Limits, stated plainly
 
 - Devnet and test MXNP only. No real money moves and no orders reach Worm.
+- The on-ramp is a sandbox simulation. No payment provider is connected yet.
 - The Pronos vault is the counterparty, so the program caps exposure per wallet and per side,
   and rejects any buy the vault could not pay in the worst case.
 - Catalog settlement remains experimental. It needs verified final Polymarket payouts, reliable

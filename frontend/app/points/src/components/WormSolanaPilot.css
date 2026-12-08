@@ -55,3 +55,102 @@
 .worm-pilot-review > .worm-pilot-actions {
   margin-top: 12px;
 }
+
+.onramp-sandbox {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.onramp-sandbox-tag {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+.onramp-sandbox-modal {
+  display: grid;
+  gap: 12px;
+}
+
+.onramp-sandbox-modal h2 {
+  margin: 0;
+}
+
+.onramp-sandbox-note,
+.onramp-sandbox-details p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.onramp-sandbox-facts {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.onramp-sandbox-facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.onramp-sandbox-facts dt {
+  color: var(--text-secondary);
+}
+
+.onramp-sandbox-facts dd {
+  margin: 0;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.onramp-sandbox-applepay.points-ui-button,
+.onramp-sandbox-sheet {
+  background: #000;
+  color: #fff;
+}
+
+.onramp-sandbox-sheet {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 12px;
+}
+
+.onramp-sandbox-sheet dt {
+  color: #bbb;
+}
+
+.onramp-sandbox-steps {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 20px;
+}
+
+.onramp-sandbox-steps li[data-state='waiting'] {
+  color: var(--text-secondary);
+}
+
+.onramp-sandbox-steps li[data-state='active']::after {
+  content: ' …';
+}
+
+.onramp-sandbox-steps li[data-state='done']::marker {
+  content: '✓  ';
+  color: var(--green, #22c55e);
+}
+
+.onramp-sandbox-details {
+  display: grid;
+  gap: 8px;
+}
+
+.onramp-sandbox-wallet {
+  overflow-wrap: anywhere;
+}
