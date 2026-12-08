@@ -77,7 +77,9 @@ function WormEventDetail({ eventId, onOpenLogin }) {
     // tradable is rebuilt each render from the event; the event identity is enough here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [markets, event]);
-  const selection = picked && markets.includes(picked.market) ? picked : defaultPick;
+  // Rows hand back a copy of the market, so match the pick by id.
+  const pickedMarket = picked && markets.find(market => market.id === picked.market.id);
+  const selection = pickedMarket ? { market: pickedMarket, side: picked.side } : defaultPick;
   const pick = (market, side) => {
     setPicked({ market, side });
     if (window.matchMedia?.('(max-width: 1023px)').matches) {

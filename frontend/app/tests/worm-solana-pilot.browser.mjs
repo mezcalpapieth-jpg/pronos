@@ -386,6 +386,10 @@ async function run(browser, origin) {
 
   // Event rows open the same buy sheet in place, without leaving the event page.
   await page.goto(origin + parentPath);
+  // Picking any row's Sí/No loads that contract and side into the trade box.
+  await page.locator('[data-worm-event-market="' + siblingId + '"] [data-worm-buy-outcome="no"]').first().click();
+  await see(page.locator('[data-worm-trade-panel="' + siblingId + '"]'));
+  assert.equal(await page.locator('.worm-event-trade-side.is-no').getAttribute('aria-pressed'), 'true');
   await page.locator('[data-worm-event-market="' + marketId + '"] [data-worm-buy-outcome="yes"]').first().click();
   await see(page.locator('[data-worm-trade-panel="' + marketId + '"]'));
   await page.getByRole('button', { name: '+$10', exact: true }).click();
