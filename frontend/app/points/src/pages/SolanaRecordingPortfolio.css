@@ -1,0 +1,73 @@
+.solana-recording-portfolio-header {
+  margin-bottom: 24px;
+}
+
+.solana-recording-portfolio-header h1 {
+  margin: 0 0 8px;
+  color: var(--text-primary);
+  font: normal clamp(32px, 5vw, 52px)/1.1 var(--font-display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.solana-recording-portfolio h2 {
+  margin: 0 0 12px;
+  color: var(--text-primary);
+  font: 700 16px/1.35 var(--font-body);
+}
+
+.solana-recording-portfolio p {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.solana-recording-portfolio dt {
+  margin-bottom: 6px;
+  color: var(--text-secondary);
+  font: 500 11px/1.35 var(--font-mono);
+}
+
+.solana-recording-portfolio dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.solana-recording-portfolio .points-portfolio-stat-card:first-child dd {
+  color: var(--green);
+}
+
+.solana-recording-portfolio .points-position-metrics {
+  justify-content: flex-start;
+  gap: 16px 36px;
+  margin: 0;
+}
+
+.solana-recording-portfolio-positions {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.solana-recording-portfolio-positions .points-ui-pill {
+  align-self: flex-start;
+}
+
+.solana-recording-portfolio-empty,
+.solana-recording-portfolio-summary {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+
+.solana-recording-portfolio-summary h2 {
+  margin: 0;
+}
+
+.solana-recording-portfolio-summary dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+}
