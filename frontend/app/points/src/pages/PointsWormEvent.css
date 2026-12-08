@@ -92,3 +92,115 @@
 .worm-oscars-events .worm-event-contracts {
   margin-top: 6px;
 }
+
+.worm-event-layout {
+  display: grid;
+  gap: var(--points-space-4);
+  align-items: start;
+}
+
+.worm-event-main,
+.worm-event-estimate {
+  min-width: 0;
+}
+
+.worm-event-history {
+  margin-bottom: var(--points-space-4);
+}
+
+.worm-event-estimate {
+  scroll-margin-block-start: 112px;
+}
+
+.worm-event-estimate-title {
+  margin: 0 0 var(--points-space-3);
+  color: var(--text-primary);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+@media (width > 920px) {
+  .worm-event-layout.has-estimate {
+    grid-template-columns: minmax(0, 1fr) clamp(290px, 30vw, 350px);
+  }
+
+  .worm-event-estimate {
+    position: sticky;
+    top: 96px;
+  }
+}
+
+.worm-event-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(175px, 40%);
+  align-items: center;
+  gap: 12px;
+  padding: 14px clamp(12px, 2vw, 20px);
+}
+
+.worm-event-row[data-selected] {
+  background: var(--surface2);
+}
+
+.worm-event-row-name {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.worm-event-row-name a {
+  color: var(--text-primary);
+  font: 600 16px/1.3 var(--font-body);
+  text-decoration: none;
+}
+
+.worm-event-row-name a:is(:hover, :focus-visible) {
+  color: var(--orange);
+  text-decoration: underline;
+}
+
+.worm-event-row-percent {
+  font-size: var(--text-lg);
+  text-align: right;
+}
+
+.worm-event-row-buy {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.worm-event-buy {
+  min-height: 44px;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--points-radius-sm);
+  background: color-mix(in srgb, currentColor 12%, var(--points-control));
+  color: var(--outcome-ink);
+  cursor: pointer;
+  font: 700 var(--text-sm) var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.worm-event-buy.is-yes { --outcome-ink: var(--points-yes-ink); }
+.worm-event-buy.is-no { --outcome-ink: var(--points-no-ink); }
+.worm-event-buy[aria-pressed='true'] { border-color: currentColor; }
+.worm-event-buy:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+
+.worm-event-buy .worm-card-quote {
+  display: inline-grid;
+  vertical-align: middle;
+}
+
+.worm-event-row-result {
+  grid-column: 2 / -1;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+@media (width <= 650px) {
+  .worm-event-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .worm-event-row-buy,
+  .worm-event-row-result { grid-column: 1 / -1; }
+}

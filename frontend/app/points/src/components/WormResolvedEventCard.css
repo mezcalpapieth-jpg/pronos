@@ -1,0 +1,40 @@
+.worm-resolved-event-card .worm-resolved-event-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.worm-resolved-event-card .worm-resolved-event-title .mock-card-title {
+  margin: 0;
+}
+
+.worm-resolved-event-results {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.worm-resolved-event-result {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.worm-resolved-event-result .mock-card-badge {
+  flex-shrink: 0;
+}
+
+.worm-resolved-event-result:hover {
+  text-decoration: underline;
+}
+
+.worm-resolved-event-result:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 2px;
+}

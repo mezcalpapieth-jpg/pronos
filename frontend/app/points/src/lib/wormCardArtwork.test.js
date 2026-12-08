@@ -10,6 +10,12 @@ test('Worm league badges use scoped metadata or a recognizably specific catalog 
   const market = { category: 'deportes', contracts: [{ eventLogo: epl }] };
   assert.deepEqual(wormCardArtwork(market).league, { name: 'Premier League', badge: 'Premier League' });
   assert.equal(wormCardArtwork({ ...market, contracts: [{ league: 'por.1', eventLogo: epl }] }).league.name, 'Primeira Liga');
+  for (const [artwork, name] of [['mex', 'Liga MX'], ['col1', 'Liga BetPlay']]) {
+    const eventLogo = `${cdn}/events/logos/sports/${artwork}.png`;
+    const card = wormCardArtwork({ ...market, contracts: [{ eventLogo }] });
+    assert.equal(card.league.name, name);
+    assert.deepEqual(card.images, [eventLogo]);
+  }
   assert.equal(wormCardArtwork({ ...market, contracts: [{ league: 'gre.1', eventLogo: generic }] }, 'Greek Super League').league.name,
     'Greek Super League');
   assert.equal(wormCardArtwork({ ...market, contracts: [{ eventLogo: generic }] }).league, null);

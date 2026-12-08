@@ -156,7 +156,7 @@ function MarketThumbnail({ market }) {
   );
 }
 
-export default function PointsMarketCard({ market, userPosition, returnState }) {
+export default function PointsMarketCard({ market, userPosition, returnState, wormVolume }) {
   const navigate = useNavigate();
   const location = useLocation();
   const t = useT();
@@ -498,7 +498,7 @@ export default function PointsMarketCard({ market, userPosition, returnState }) 
       )}
       {isWorm && !isResolved && (
         <WormCardBook marketId={market.id} cardRef={cardRef} lang={lang} market={market} live={market.status === 'active'}
-          returnState={wormState} linkOutcomes />
+          cachedVolume={wormVolume} returnState={wormState} linkOutcomes />
       )}
       <div className="mock-card-footer">
         {isWorm ? (

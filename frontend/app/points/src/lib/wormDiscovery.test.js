@@ -77,13 +77,19 @@ test('uses Pronos categories and preserves weather, Other and raw provider categ
 
 test('recognizes esports by provider metadata or the official league artwork', () => {
   const logo = 'https://cdn.worm.wtf/events/logos/esports/cs2.png';
-  for (const context of [{ sport: 'esports' }, { eventLogo: logo }]) {
+  for (const context of [{ sport: 'esports' }, { eventLogo: logo }, { event: { logo } }]) {
     const card = toWormPronosCard({ id: 'cs2-test', category: 'sports', title: 'CS2 event', ...context });
     assert.equal(card.sport, 'esports');
     assert.equal(card.category, 'esports');
-    assert.ok(marketInCategory(card, 'deportes'));
+    assert.ok(marketInCategory(card, 'esports'));
+    assert.ok(marketInTopic(card, 'esports'));
+    assert.equal(marketInCategory(card, 'deportes'), false);
+    assert.equal(marketInTopic(card, 'deportes'), false);
   }
-  assert.equal(classifyWormMarket({ category: 'sports', logo: logo.replace('cdn.worm.wtf', 'cdn.worm.wtf.example.org') }).category, 'deportes');
+  for (const unsafeLogo of [logo.replace('cdn.worm.wtf', 'cdn.worm.wtf.example.org'),
+    logo.replace('cdn.worm.wtf', 'user@cdn.worm.wtf'), logo.replace('events/logos/esports', 'teams/esports')]) {
+    assert.equal(classifyWormMarket({ category: 'sports', logo: unsafeLogo }).category, 'deportes');
+  }
 });
 
 test('routes Worm entertainment contracts and their children to one matching topic', () => {
@@ -392,12 +398,18 @@ test('regional membership rejects incidental country names, false artwork, and c
     const card = toWormPronosCard({ id: 'some-id', title: 'Market outcome', ...example });
     assert.deepEqual(card.geoTags, [], example.eventTitle);
   }
-  for (const scope of [{ sport: 'soccer', league: 'mex.1' }, { eventLogo: 'https://cdn.worm.wtf/events/logos/sports/ligamx.png' }]) {
+  for (const scope of [{ sport: 'soccer', league: 'mex.1' }, { eventLogo: 'https://cdn.worm.wtf/events/logos/sports/ligamx.png' },
+    { eventLogo: 'https://cdn.worm.wtf/events/logos/sports/mex.png' }]) {
     const card = toWormPronosCard({ id: 'some-id', title: 'Cruz Azul', category: 'sports', eventTitle: 'Cruz Azul vs. Toluca', ...scope });
     assert.ok(marketInCategory(card, 'mexico'));
     assert.ok(marketInTopic(card, 'deportes'));
     assert.deepEqual(card.geoTags, ['mexico']);
   }
+  const colombian = toWormPronosCard({ id: 'some-id', title: 'CD Once Caldas', category: 'sports',
+    eventTitle: 'CD Once Caldas vs. Millonarios FC', eventLogo: 'https://cdn.worm.wtf/events/logos/sports/col1.png' });
+  assert.ok(marketInCategory(colombian, 'mexico'));
+  assert.ok(marketInTopic(colombian, 'deportes'));
+  assert.deepEqual(colombian.geoTags, ['latam']);
 });
 
 

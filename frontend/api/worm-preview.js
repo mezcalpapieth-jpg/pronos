@@ -10,6 +10,8 @@ import { getWormSportsCatalog } from './_lib/worm-sports-catalog.js';
 import { createWormTranslator } from './_lib/worm-translation.js';
 import { WORM_HISTORY_RANGES } from '../shared/worm-history.js';
 import { WORM_CARD_BOOK_BATCH_SIZE } from '../shared/worm-card-books.js';
+import { WORM_CACHED_VOLUME_BATCH_SIZE } from '../shared/worm-volumes.js';
+import { wormTradeAmount } from '../shared/worm-trade-amounts.js';
 import { createWormCardBooks } from './_lib/worm-card-books.js';
 import { createWormSnapshotService } from './_lib/worm-snapshot.js';
 import { createWormStreamService } from './_lib/worm-stream.js';
@@ -18,7 +20,10 @@ import { createWormSharedStore } from './_lib/worm-shared-store.js';
 import { createWormBudgetFetch, createWormSharedReads, wormSharedStoreUnavailable } from './_lib/worm-shared-reads.js';
 import { getWormFeaturedFeed } from './_lib/worm-featured-feed.js';
 import { rankWormMarkets, wormYesReference, wormContractIsOpen } from '../shared/worm-child-markets.js';
-import { createWormEventVolumes, readCachedWormMarketVolumes, WORM_EVENT_VOLUME_BATCH_SIZE } from './_lib/worm-event-volumes.js';
+import {
+  createWormEventVolumes, createWormMarketVolume, readCachedWormMarketVolumes,
+  WORM_EVENT_VOLUME_BATCH_SIZE,
+} from './_lib/worm-event-volumes.js';
 
 const POLICY = Object.freeze({
   mode: 'read_only', tradingEnabled: false, fundingEnabled: false, leverage: 1,
@@ -30,9 +35,11 @@ const KEYS = {
   resolved_markets: ['view'],
   featured: ['view'],
   market: ['view', 'marketId'],
+  market_volume: ['view', 'marketId'],
   event: ['view', 'eventId'],
   ranked_event: ['view', 'eventId'],
   event_volumes: ['view', 'eventId'],
+  cached_volumes: ['view', 'marketIds'],
   weather_events: ['view'],
   weather_event: ['view', 'eventId'],
   sports_catalog: ['view'],
@@ -44,7 +51,7 @@ const KEYS = {
   card_books: ['view', 'marketIds'],
   snapshot: ['view', 'marketId'],
   stream: ['view'],
-  trade: ['view', 'marketId', 'outcome', 'side', 'mxnAmount'],
+  trade: ['view', 'marketId', 'outcome', 'side'],
   funding: ['view', 'direction', 'mxnAmount'],
 };
 const MARKET_ID = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
@@ -106,6 +113,9 @@ function readQuery(req) {
     for (const key of ['limit', 'cursor', 'league', 'sort', 'resolutionAfter']) if (Object.hasOwn(query, key)) keys.push(key);
   }
   if (query.view === 'funding' && Object.hasOwn(query, 'usdcAmount')) keys.push('usdcAmount');
+  if (query.view === 'trade') {
+    for (const key of ['mxnAmount', 'maxSpendMxn', 'shareAmount']) if (Object.hasOwn(query, key)) keys.push(key);
+  }
   if (query.view === 'history' && Object.hasOwn(query, 'range')) keys.push('range');
   if (query.view === 'book' && Object.hasOwn(query, 'depth')) keys.push('depth');
   if (query.view === 'event_volumes' && Object.hasOwn(query, 'offset')) keys.push('offset');
@@ -130,12 +140,14 @@ function readQuery(req) {
     || (only != null && only !== 'onair')
     || (direction != null && !['deposit', 'cashout'].includes(direction))
     || (mxnAmount != null && !AMOUNTS.includes(mxnAmount))
+    || (query.view === 'trade' && !wormTradeAmount(query, AMOUNTS))
     || (usdcAmount != null && (direction !== 'cashout' || !/^(?:0|[1-9]\d{0,3})(?:\.\d{1,6})?$/.test(usdcAmount) || Number(usdcAmount) <= 0))) {
     throw checkoutError('invalid_query');
   }
-  if (query.view === 'card_books') {
+  if (query.view === 'card_books' || query.view === 'cached_volumes') {
     const marketIds = query.marketIds.split(',');
-    if (marketIds.length > WORM_CARD_BOOK_BATCH_SIZE || marketIds.some(id => !MARKET_ID.test(id))
+    const limit = query.view === 'card_books' ? WORM_CARD_BOOK_BATCH_SIZE : WORM_CACHED_VOLUME_BATCH_SIZE;
+    if (marketIds.length > limit || marketIds.some(id => !MARKET_ID.test(id))
       || new Set(marketIds).size !== marketIds.length) throw checkoutError('invalid_query');
     return { ...query, marketIds };
   }
@@ -170,13 +182,13 @@ function tradeFx(fx, side, mxnAmount, now) {
   const ask = units(fx.ask, 'invalid_fx');
   if (bid > ask) throw checkoutError('invalid_fx');
   const price = side === 'buy' ? ask : bid;
-  const amount = mxnAmount * UNIT * UNIT / price;
   const decimal = value => `${value / UNIT}.${(value % UNIT).toString().padStart(6, '0')}`;
-  return { usdcAmount: decimal(amount), fxRate: decimal(price), fxObservedAt: new Date(timeMs).toISOString() };
+  return { fxRate: decimal(price), fxObservedAt: new Date(timeMs).toISOString(),
+    ...(mxnAmount != null ? { usdcAmount: decimal(units(mxnAmount, 'invalid_query') * UNIT / price) } : {}) };
 }
 
 // No builder payment is inferred from a fee Worm charges the customer.
-function tradePreview(estimate, fx, mxnAmount) {
+function tradePreview(estimate, fx, amount) {
   let disclosedFeeBps = null;
   let feeCapStatus = 'unverified';
   if (estimate.fees?.providerFeeAmount != null) {
@@ -190,7 +202,7 @@ function tradePreview(estimate, fx, mxnAmount) {
     }
   }
   return {
-    ...estimate, ...fx, mxnAmount, feeCapBps: FEE_CAP_BPS, disclosedFeeBps, feeCapStatus,
+    ...estimate, ...fx, ...amount, feeCapBps: FEE_CAP_BPS, disclosedFeeBps, feeCapStatus,
     matchingBuilderRevenueMxn: '0', executable: false,
   };
 }
@@ -244,10 +256,11 @@ export function createWormPreviewHandler({
   const eventVolumes = createWormEventVolumes({
     event: loadSharedEvent, fetchImpl: cardsFetch, now, readShared,
   });
+  const marketVolume = createWormMarketVolume({ fetchImpl: pagesFetch, now, readShared });
   const loadSnapshot = snapshot ?? createWormSnapshotService({ market, book, fetchImpl: pagesFetch, now });
   const loadStream = stream ?? createWormStreamService({ snapshot: loadSnapshot, now });
 
-  async function readView({ view, marketId, marketIds, eventId, outcome, side, direction, mxnAmount, usdcAmount,
+  async function readView({ view, marketId, marketIds, eventId, outcome, side, direction, mxnAmount, usdcAmount, maxSpendMxn, shareAmount,
     cursor, limit, category, q, sort, sport, league, tag, group, geo, resolutionAfter, range, depth, live, only, offset }, req, res) {
     switch (view) {
       case 'markets':
@@ -269,6 +282,9 @@ export function createWormPreviewHandler({
       }
       case 'event_volumes':
         return eventVolumes(eventId, Number(offset ?? 0));
+      case 'cached_volumes':
+        return { source: 'worm', readOnly: true,
+          markets: (await readCachedWormMarketVolumes(marketIds, { store, now })) ?? [] };
       case 'weather_events':
         return weatherEvents({ fetchImpl: pagesFetch, now, limit, cursor, resolutionAfter });
       case 'weather_event':
@@ -283,6 +299,8 @@ export function createWormPreviewHandler({
         return sportsEvent({ fetchImpl: pagesFetch, eventId });
       case 'market':
         return market({ marketId, fetchImpl: pagesFetch });
+      case 'market_volume':
+        return { source: 'worm', readOnly: true, ...await marketVolume(marketId) };
       case 'history':
         return history({ marketId, range, fetchImpl: pagesFetch, now });
       case 'book':
@@ -301,9 +319,22 @@ export function createWormPreviewHandler({
       case 'stream':
         return loadStream({ only });
       case 'trade': {
-        const conversion = tradeFx(await fx(), side, BigInt(mxnAmount), now());
-        const estimate = await trade({ marketId, outcome, side, usdcAmount: conversion.usdcAmount, fetchImpl: pagesFetch });
-        return tradePreview(estimate, conversion, Number(mxnAmount));
+        const request = { marketId, outcome, side, fetchImpl: pagesFetch };
+        const convert = async amount => tradeFx(await fx(), side, amount, now());
+        if (shareAmount != null) {
+          // A share quantity only needs the reference FX to display MXNB proceeds.
+          const [estimate, conversion] = await Promise.all([
+            trade({ ...request, shareAmount }), convert().catch(() => ({})),
+          ]);
+          return tradePreview(estimate, conversion, { shareAmount });
+        }
+        const conversion = await convert(maxSpendMxn ?? mxnAmount);
+        if (maxSpendMxn != null) {
+          const estimate = await trade({ ...request, maxSpendUSDC: conversion.usdcAmount });
+          return tradePreview(estimate, conversion, { maxSpendMxn });
+        }
+        const estimate = await trade({ ...request, usdcAmount: conversion.usdcAmount });
+        return tradePreview(estimate, conversion, { mxnAmount: Number(mxnAmount) });
       }
       case 'funding':
         return funding({ direction, mxnAmount: Number(mxnAmount), usdcAmount, fetchImpl, env, now, fx,

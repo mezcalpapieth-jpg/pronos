@@ -37,8 +37,9 @@ import { AICM_HUB_PATH, isAicmDelayMarket } from '../lib/aicmMarkets.js';
 import PointsMarketCard from '../components/PointsMarketCard.jsx';
 import WormCatalogPager from '../components/WormCatalogPager.jsx';
 import WormEventCard from '../components/WormEventCard.jsx';
+import WormResolvedEventCard from '../components/WormResolvedEventCard.jsx';
 import WormWeatherCityCard from '../components/WormWeatherCityCard.jsx';
-import { groupWormEventCards } from '../lib/wormEvents.js';
+import { groupResolvedWormEventCards, groupWormEventCards } from '../lib/wormEvents.js';
 import { groupWormWeatherCards } from '../lib/wormWeatherCities.js';
 import { useWormCatalog, wormClient } from '../lib/useWormCatalog.js';
 import { interleaveWormMarkets, toWormPronosCard, WORM_CATEGORIES } from '../lib/wormDiscovery.js';
@@ -552,12 +553,14 @@ export default function PointsCategoryPage() {
     geo, topic, supportsGeoFilters, supportsTopicFilters, selectedWormTopic, searchQuery, wormSearch, featuredTeamKeys, sort]);
 
   const browseCards = useMemo(() => {
-    if (isResueltos) return filtered;
+    if (isResueltos) return groupResolvedWormEventCards(filtered);
     const cards = groupWormEventCards(groupWormWeatherCards(filtered, lang));
     if (!weatherShelf) return cards;
     return [...cards.filter(card => card.weatherCity), ...cards.filter(card => !card.weatherCity)];
   }, [filtered, isResueltos, lang, weatherShelf]);
-  const resolvedWormCount = isResueltos ? filtered.filter(market => market.source === 'worm').length : 0;
+  const resolvedWormCount = isResueltos
+    ? new Set(filtered.filter(market => market.source === 'worm' && market.status === 'resolved').map(market => market.id)).size : 0;
+  const listedCount = isResueltos ? filtered.filter(market => market.source !== 'worm').length + resolvedWormCount : browseCards.length;
   const wormCatalogs = [wormCatalog, entertainmentCatalog, weatherCatalog, regionalSoccerCatalog, latamSoccerCatalog];
   const wormPending = leaguePending || wormCatalogs.some(page => page.pending);
   const wormCanLoadMore = wormCatalogs.some(page => page.nextCursor);
@@ -683,11 +686,11 @@ export default function PointsCategoryPage() {
         textTransform: 'uppercase',
         margin: '0 0 20px',
       }}>
-        {t('points.catpage.eyebrow', { n: browseCards.length })}
+        {t('points.catpage.eyebrow', { n: listedCount })}
         {isResueltos && wormEnabled && (resolvedWormCount > 0 || (!wormCatalog.pending && !wormCatalog.error)) && (
           <span aria-live="polite">{lang === 'en'
-            ? ` · ${resolvedWormCount} resolved Worm markets shown`
-            : ` · ${resolvedWormCount} mercados resueltos de Worm en pantalla`}</span>
+            ? ` · ${resolvedWormCount} resolved Worm markets loaded`
+            : ` · ${resolvedWormCount} mercados resueltos de Worm cargados`}</span>
         )}
         {showAicmHubCard && ' · Hub AICM'}
       </p>
@@ -1088,12 +1091,12 @@ function MarketGridResults({ loading, error, browseCards, wormLeagueName, positi
   return (
     <div className="markets-grid">
       {before}
-      {browseCards.map(m => m.weatherCity
-        ? <WormWeatherCityCard key={m.id} market={m} />
-        : m.wormEventId
-          ? <WormEventCard key={m.id} market={m} leagueName={wormLeagueName} />
-          : <PointsMarketCard key={m.id} market={m} userPosition={m.source === 'worm' ? undefined : positionByMarket[m.id]} />
-      )}
+      {browseCards.map(m => {
+        if (m.weatherCity) return <WormWeatherCityCard key={m.id} market={m} />;
+        if (m.wormResolvedEvent) return <WormResolvedEventCard key={m.id} market={m} leagueName={wormLeagueName} />;
+        if (m.wormEventId) return <WormEventCard key={m.id} market={m} leagueName={wormLeagueName} />;
+        return <PointsMarketCard key={m.id} market={m} userPosition={m.source === 'worm' ? undefined : positionByMarket[m.id]} />;
+      })}
     </div>
   );
 }

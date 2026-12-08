@@ -108,7 +108,7 @@ export function WormMarketTeams({ market, eventId, lang }) {
   );
 }
 
-function WormSoccerMatchRow({ row, team, logo, lang, formatPrice, returnState, cardRef }) {
+function WormSoccerMatchRow({ row, team, logo, lang, formatPrice, returnState, cardRef, cachedVolume }) {
   const { book, volume } = useWormCardBook(row.state === 'open' ? row.marketId : null, cardRef);
   const en = lang === 'en';
   const title = row.role === 'draw' ? (en ? 'Draw' : 'Empate') : team?.name || row.title;
@@ -118,7 +118,7 @@ function WormSoccerMatchRow({ row, team, logo, lang, formatPrice, returnState, c
       <div className="points-card-outcome worm-soccer-match-row">
         <div className="worm-soccer-row-market">
           <Link className="points-card-outcome-label" to={wormMarketPath(row.marketId)} state={returnState}>{title}</Link>
-          <WormCardVolume volume={volume} lang={lang} />
+          <WormCardVolume volume={volume} cachedVolume={cachedVolume} lang={lang} />
         </div>
         <Link className="points-card-odds points-ui-number is-yes" data-outcome="yes"
           to={wormOutcomePath(row.marketId, 'yes')} state={returnState}>
@@ -135,7 +135,7 @@ function WormSoccerMatchRow({ row, team, logo, lang, formatPrice, returnState, c
   );
 }
 
-export default function WormSoccerRows({ rows, lang, league, eventLogo, returnState }) {
+export default function WormSoccerRows({ rows, lang, league, eventLogo, returnState, volumes }) {
   const cardRef = useRef(null);
   const en = lang === 'en';
   const percent = new Intl.NumberFormat(en ? 'en-US' : 'es-MX', { style: 'percent', maximumFractionDigits: 2 });
@@ -146,7 +146,7 @@ export default function WormSoccerRows({ rows, lang, league, eventLogo, returnSt
       <ul className="points-card-outcomes worm-soccer-match-rows" aria-label={en ? 'Match result markets' : 'Mercados de resultado del partido'}>
         {outcomes.map(({ row, team, logo }) => (
           <WormSoccerMatchRow key={row.marketId} row={row} team={team} logo={logo} lang={lang}
-            formatPrice={formatPrice} returnState={returnState} cardRef={cardRef} />
+            formatPrice={formatPrice} returnState={returnState} cardRef={cardRef} cachedVolume={volumes?.get(row.marketId)} />
         ))}
       </ul>
     </div>

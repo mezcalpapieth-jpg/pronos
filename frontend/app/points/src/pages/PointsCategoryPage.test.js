@@ -20,7 +20,7 @@ test('category page exposes the infrastructure taxonomy route and resolved chip'
 
 test('category page keeps AI links valid and hides the resolved chip in Worm browsing', () => {
   assert.match(source, /ai:\s*'points\.cat\.ai'/);
-  assert.match(source, /RESUELTOS_CATEGORIES\.filter\(c => !wormPreview \|\| c\.key !== 'ai'\)/);
+  assert.match(source, /wormPreview\s*\?\s*\[\.\.\.RESUELTOS_CATEGORIES\.filter\(c => c\.key !== 'ai'\),\s*\{ key: 'neta',[^}]+\},\s*\{ key: 'weather',[^}]+\}\]\s*:\s*RESUELTOS_CATEGORIES/);
   assert.match(source, /GEO_FILTER_EXCLUDED_CATEGORIES[\s\S]*?'ai'/);
 });
 
@@ -36,7 +36,8 @@ test('infrastructure page renders AICM as a hub and gates child markets behind p
 test('the infrastructure hub respects search and region filters and survives market-list failures', () => {
   assert.match(source, /normalizeSearchText\(searchQuery\)[\s\S]*?q\.split\(\/\\s\+\/\)\.every/);
   assert.match(source, /showAicmHubCard = slug === 'infraestructura'\s+&& \(geo === 'all' \|\| geo === 'mexico'\)/);
-  assert.match(source, /'points\.catpage\.eyebrow', \{ n: browseCards\.length \}/);
+  assert.match(source, /'points\.catpage\.eyebrow', \{ n: listedCount \}/);
+  assert.match(source, /const listedCount = isResueltos \? [^\n]+ : browseCards\.length/);
   assert.match(source, /<MarketGridSkeleton count=\{before \? 5 : 6\} before=\{before\} \/>/);
   assert.match(source, /if \(error\) \{\s+return \(\s+<>\s+\{before && <div className="markets-grid">\{before\}<\/div>\}/);
 });

@@ -51,6 +51,8 @@ import { openWormTrendingMarkets, orderWormTrendingCards } from '../lib/wormTren
 import PointsMarketSort from '../components/PointsMarketSort.jsx';
 import { orderPointsMarkets, resolvePointsMarketSort } from '@app/lib/pointsMarketOrdering.js';
 import PointsActivityCarousel from '../components/PointsActivityCarousel.jsx';
+import WormHotCarousel from '../components/WormHotCarousel.jsx';
+import { wormHotSlides } from '../lib/wormHotSlides.js';
 import { ActivityCarouselSkeleton, MarketGridSkeleton } from '../components/PointsSkeleton.jsx';
 import CombinadaMarketPickerDrawer from '../components/CombinadaMarketPickerDrawer.jsx';
 import {
@@ -206,7 +208,10 @@ export default function PointsHome({ onOpenLogin }) {
     const controller = new AbortController();
     const load = () => wormClient.featured({ signal: controller.signal, lang })
       .then(data => { if (!controller.signal.aborted) setFeaturedWorm(data); })
-      .catch(() => { /* Keep the last featured list while the feed recovers. */ });
+      .catch(() => {
+        // Keep the last featured list while the feed recovers.
+        if (!controller.signal.aborted) setFeaturedWorm(previous => previous ?? {});
+      });
     load();
     const timer = window.setInterval(() => { if (!document.hidden) load(); }, 60_000);
     return () => { controller.abort(); window.clearInterval(timer); };
@@ -340,6 +345,9 @@ export default function PointsHome({ onOpenLogin }) {
     const cards = groupWormEventCards(groupWormWeatherCards(filtered, lang));
     return curateWorm ? orderWormTrendingCards(cards, filtered, featuredWorm?.pins ?? []) : cards;
   }, [filtered, lang, curateWorm, featuredWorm]);
+  const wormSlides = useMemo(() => (
+    curateWorm && featuredWorm ? wormHotSlides(browseCards) : []
+  ), [browseCards, curateWorm, featuredWorm]);
 
   const carouselMarkets = useMemo(() => (
     sortMarketsByLiveThenEndDate(mapMarkets.filter(m => onchain ? m.executionReady : shouldShowOnHome(m, featuredTeamKeys)))
@@ -472,16 +480,9 @@ export default function PointsHome({ onOpenLogin }) {
   return (
     <>
 
-      {/* ── Most-traded carousel ──────────────────────────────
-          Seven hidden editorial slots: last-hour, four-hour, seven-day
-          volume/activity, all-time volume, and the live rapid Bitcoin
-          market when available. Each slide pairs the price chart with a
-          live buy/sell tape. Reads from the same `markets` list the grid
-          below already fetched, so it costs no extra market call — only
-          the chart + tape batches it fires itself. Hidden while searching:
-          a query means the user is hunting for one market, not browsing
-          what's hot. */}
-      {!error && !searchQuery && trendingView === 'markets' && (
+      {wormSlides.length > 0 && <WormHotCarousel slides={wormSlides} lang={lang} />}
+      {(!wormDiscovery || (curateWorm && featuredWorm && !wormMarketPending && !wormSlides.length))
+        && !error && !searchQuery && trendingView === 'markets' && (
         loading
           ? <ActivityCarouselSkeleton isMobile={isMobile} />
           : <PointsActivityCarousel markets={carouselMarkets} count={7} />

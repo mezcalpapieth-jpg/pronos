@@ -8,7 +8,7 @@ import WormCardQuote from './WormCardQuote.jsx';
 import WormCardVolume from './WormCardVolume.jsx';
 import './WormCardBook.css';
 
-export default function WormCardBook({ marketId, cardRef, lang, label, market, returnState, linkOutcomes = false, live = true }) {
+export default function WormCardBook({ marketId, cardRef, lang, label, market, returnState, cachedVolume, linkOutcomes = false, live = true }) {
   const { book, volume } = useWormCardBook(live ? marketId : null, cardRef);
   const en = lang === 'en';
   const percent = new Intl.NumberFormat(en ? 'en-US' : 'es-MX', { style: 'percent', maximumFractionDigits: 2 });
@@ -49,7 +49,7 @@ export default function WormCardBook({ marketId, cardRef, lang, label, market, r
           );
         })}
       </ul>
-      <WormCardVolume volume={volume} lang={lang} />
+      <WormCardVolume volume={volume} cachedVolume={cachedVolume} lang={lang} />
     </div>
   );
 }

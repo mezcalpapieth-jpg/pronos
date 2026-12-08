@@ -40,7 +40,7 @@ function fake({ detail = market(), depth = book(), preview = estimate(), listing
     else if (url.pathname === `/markets/${ID}/`) data = detail;
     else if (url.pathname === `/events/${FIXTURE}/`) data = event;
     else if (url.pathname === `/markets/${ID}/book/`) data = depth;
-    else if (url.pathname === '/margin/positions/estimate/') data = preview;
+    else if (url.pathname === '/margin/positions/estimate/') data = typeof preview === 'function' ? preview(url) : preview;
     else assert.fail(`Unexpected public endpoint ${url.pathname}`);
     assert.equal(url.origin, 'https://api.worm.wtf');
     assert.ok(!options.method || options.method === 'GET');
@@ -463,6 +463,51 @@ test('external partial buy estimate remains partial', async () => {
   assert.equal(result.status, 'partial');
 });
 
+test('budgeted buy verifies the reported opening debit up to the exact converted cap', async () => {
+  const { fetchImpl, calls } = fake();
+  const result = await getWormTradeEstimate({ marketId: ID, maxSpendUSDC: '10', fetchImpl });
+  assert.equal(result.amountBasis, 'max_spend');
+  assert.equal(result.budgetStatus, 'within_budget');
+  assert.equal(result.usdcAmount, '10');
+  assert.equal(result.fees.providerFundsNeeded, '10');
+  assert.equal(result.executable, false);
+  assert.equal(calls.length, 2);
+});
+
+test('over-budget opening gets one round-down retry and blocks if the new debit is still high', async () => {
+  const run = async secondDebit => {
+    const { fetchImpl, calls } = fake({ preview: url => url.searchParams.get('funds') === '10'
+      ? estimate({ user_funds_needed: '10.5' })
+      : estimate({ total_cost: '9.5', total_shares: '18.60', user_funds_needed: secondDebit }) });
+    const result = await getWormTradeEstimate({ marketId: ID, maxSpendUSDC: '10', fetchImpl });
+    assert.deepEqual(calls.map(call => call.url.searchParams.get('funds')), [null, '10', '9.523809']);
+    return result;
+  };
+  const verified = await run('9.9');
+  assert.equal(verified.budgetStatus, 'within_budget');
+  assert.equal(verified.usdcAmount, '10');
+  assert.equal(verified.shares, '18.60');
+  const blocked = await run('10.000000000001');
+  assert.equal(blocked.budgetStatus, 'exceeds_budget');
+  assert.equal(blocked.status, 'unavailable');
+  assert.equal(blocked.shares, null);
+  assert.equal(blocked.estimatedGrossUSDC, null);
+  assert.equal(blocked.fees.providerFundsNeeded, '10.000000000001');
+});
+
+test('budgeted buy with absent or inconsistent debit and native-book estimates stay unverified', async () => {
+  for (const user_funds_needed of [null, '0', '9.99']) {
+    const { fetchImpl } = fake({ preview: estimate({ user_funds_needed }) });
+    const result = await getWormTradeEstimate({ marketId: ID, maxSpendUSDC: '10', fetchImpl });
+    assert.equal(result.budgetStatus, 'unverified');
+  }
+  const { fetchImpl } = fake({ detail: market({ config: { kind: 'orderbook', taker_fee_rate: '0.002' } }) });
+  const native = await getWormTradeEstimate({ marketId: ID, maxSpendUSDC: '51', fetchImpl });
+  assert.equal(native.kind, 'visible_book_simulation');
+  assert.equal(native.budgetStatus, 'unverified');
+  assert.equal(native.fees.providerFundsNeeded, null);
+});
+
 test('sell sweeps bids toward gross proceeds without calling margin estimate or claiming fees', async () => {
   const { fetchImpl, calls } = fake();
   const result = await getWormTradeEstimate({ marketId: ID, side: 'sell', usdcAmount: '49', fetchImpl });
@@ -484,6 +529,25 @@ test('insufficient sell depth stays partial with actual visible proceeds', async
   assert.equal(result.status, 'partial');
   assert.equal(result.shares, '150');
   assert.equal(result.estimatedGrossUSDC, '73');
+});
+
+test('exact-share sell consumes visible bids across price levels and keeps fees unverified', async () => {
+  const { fetchImpl, calls } = fake();
+  const result = await getWormTradeEstimate({ marketId: ID, side: 'sell', shareAmount: '100.123456', fetchImpl });
+  assert.equal(result.status, 'estimated');
+  assert.equal(result.amountBasis, 'exact_shares');
+  assert.equal(result.shares, '100.123456');
+  assert.equal(result.estimatedGrossUSDC, '49.05925888');
+  assert.equal(result.usdcAmount, null);
+  assert.equal(result.fees.providerFeeAmount, null);
+  assert.equal(result.fees.providerFundsNeeded, null);
+  assert.equal(result.executable, false);
+  assert.equal(calls.length, 2);
+  assert.match(calls[1].url.pathname, /\/book\/$/);
+  const partial = await getWormTradeEstimate({ marketId: ID, side: 'sell', shareAmount: '150.000001', fetchImpl });
+  assert.equal(partial.status, 'partial');
+  assert.equal(partial.shares, '150');
+  assert.equal(partial.estimatedGrossUSDC, '73');
 });
 
 test('native buy uses asks and no margin quote', async () => {
@@ -521,6 +585,11 @@ test('zero, huge, nonfinite, exponent and unknown-side inputs are rejected befor
     await assert.rejects(getWormTradeEstimate({ marketId: ID, usdcAmount, fetchImpl }), { code: 'invalid_query' });
   }
   await assert.rejects(getWormTradeEstimate({ marketId: ID, usdcAmount: '10', side: 'short', fetchImpl }), { code: 'invalid_query' });
+  for (const incompatible of [{ shareAmount: '1' }, { side: 'sell', maxSpendUSDC: '10' },
+    { usdcAmount: '10', maxSpendUSDC: '10' }, { side: 'sell', usdcAmount: '10', shareAmount: '1' },
+    { side: 'sell', shareAmount: '0.0000001' }]) {
+    await assert.rejects(getWormTradeEstimate({ marketId: ID, ...incompatible, fetchImpl }), { code: 'invalid_query' });
+  }
   assert.equal(calls.length, 0);
 });
 

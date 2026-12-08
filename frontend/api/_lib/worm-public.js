@@ -3,6 +3,7 @@ import { validWormGeoFilter, wormGeoSearchTags, WORM_LATAM_SOCCER_LEAGUES } from
 import { WORM_HISTORY_RANGES } from '../../shared/worm-history.js';
 import { wormSoccerArtworkScope, wormSoccerFixtureNames } from '../../shared/worm-soccer-artwork.js';
 import { validWormTopicCutoff, wormTopicFilter } from '../../shared/worm-topic-filters.js';
+import { isWormShareAmount } from '../../shared/worm-trade-amounts.js';
 import { publicJson } from './mxn-checkout-data.js';
 import { readWormOddsHistory } from './worm-odds-history.js';
 import { wormSportsSchedule } from './worm-schedule.js';
@@ -10,6 +11,7 @@ import { rankWormMarkets, wormYesReference } from '../../shared/worm-child-marke
 
 const BASE = 'https://api.worm.wtf';
 const SCALE = 1_000_000_000_000n;
+const USDC_QUANTUM = SCALE / 1_000_000n;
 const EXTERNAL_BACKENDS = new Set(['polymarket', 'hyperliquid', 'kalshi', 'betdex']);
 const CONFIG_FIELDS = [
   'kind', 'min_price', 'max_price', 'min_amount', 'max_amount', 'min_funds', 'max_funds',
@@ -567,13 +569,46 @@ function sweepCash(rows, target) {
     full: remaining <= 1n };
 }
 
-export async function getWormTradeEstimate({ marketId, outcome = 'yes', side = 'buy', usdcAmount,
+function sweepShares(rows, target) {
+  let remaining = target;
+  let gross = 0n;
+  for (const row of rows) {
+    const available = fixed(row.shares);
+    const taken = available < remaining ? available : remaining;
+    gross += taken * fixed(row.price) / SCALE;
+    remaining -= taken;
+    if (remaining === 0n) break;
+  }
+  const shares = target - remaining;
+  return { shares: wire(shares), gross: wire(gross), average: shares ? wire(gross * SCALE / shares) : null,
+    full: remaining === 0n };
+}
+
+async function readWormOpeningEstimate({ key, selected, venue, funds, budgeted, fetchImpl }) {
+  // The public estimate endpoint models an opening position.
+  const { data } = await get('/margin/positions/estimate/', { market_condition_id: key,
+    funds: wire(funds), leverage: '1', is_yes: selected === 'yes', venue }, fetchImpl);
+  const estimate = scalarFields(data, ESTIMATE_FIELDS);
+  if (!estimate || typeof estimate.is_fully_filled !== 'boolean') fail('worm_invalid_data');
+  fixed(estimate.average_price, { zero: true });
+  const shares = fixed(estimate.total_shares, { zero: true });
+  const gross = fixed(estimate.total_cost, { zero: true });
+  if (!budgeted || estimate.fee_amount != null) fixed(estimate.fee_amount, { zero: true });
+  const debit = budgeted && estimate.user_funds_needed == null ? null : fixed(estimate.user_funds_needed, { zero: true });
+  return { estimate, shares, gross, debit };
+}
+
+export async function getWormTradeEstimate({ marketId, outcome = 'yes', side = 'buy', usdcAmount, maxSpendUSDC, shareAmount,
   fetchImpl = globalThis.fetch } = {}) {
   const key = id(marketId);
   const selected = outcomeName(outcome);
-  if (!['buy', 'sell'].includes(side)) fail('invalid_query');
-  let funds;
-  try { funds = fixed(usdcAmount, { max: SCALE * 100_000n }); } catch { fail('invalid_query'); }
+  const budgeted = maxSpendUSDC != null;
+  const exactShares = shareAmount != null;
+  if (!['buy', 'sell'].includes(side) || (budgeted && side !== 'buy') || (exactShares && side !== 'sell')
+    || ((budgeted || exactShares) && usdcAmount != null) || (exactShares && !isWormShareAmount(shareAmount))) fail('invalid_query');
+  let funds = null;
+  try { if (!exactShares) funds = fixed(maxSpendUSDC ?? usdcAmount, { max: SCALE * 100_000n }); }
+  catch { fail('invalid_query'); }
   const market = await getWormMarket({ marketId: key, fetchImpl, includeEventSchedule: false });
   const external = EXTERNAL_BACKENDS.has(market.provider);
   const open = market.state === 'open' && (external || market.provider === 'orderbook');
@@ -587,33 +622,41 @@ export async function getWormTradeEstimate({ marketId, outcome = 'yes', side = '
     'Default backend metadata and listed venues do not prove which venue would execute a trade.',
   ];
   const base = { source: 'worm', readOnly: true, executable: false, marketId: key, outcome: selected,
-    side, leverage: 1, usdcAmount: wire(funds), observedAt: new Date().toISOString(), expiresAt: null,
+    side, leverage: 1, usdcAmount: funds == null ? null : wire(funds), observedAt: new Date().toISOString(), expiresAt: null,
     market, book, fees, warnings, providerEstimate: null, executionVenue: null,
-    amountBasis: side === 'buy' ? 'input_funds' : 'target_gross_proceeds' };
+    amountBasis: budgeted ? 'max_spend' : exactShares ? 'exact_shares' : side === 'buy' ? 'input_funds' : 'target_gross_proceeds',
+    ...(budgeted ? { budgetStatus: 'unverified' } : {}) };
   if (!open) return { ...base, status: 'unavailable', kind: 'unsupported',
     shares: null, averagePrice: null, estimatedGrossUSDC: null,
     warnings: [...warnings, 'Market is not open or has no supported trading backend.'] };
 
   if (usesProviderEstimate) {
-    // The public estimate endpoint models an opening position. It is not a sell quote.
-    const { data } = await get('/margin/positions/estimate/', { market_condition_id: key,
-      funds: wire(funds), leverage: '1', is_yes: selected === 'yes', venue: market.provider }, fetchImpl);
-    const estimate = scalarFields(data, ESTIMATE_FIELDS);
-    if (!estimate || typeof estimate.is_fully_filled !== 'boolean') fail('worm_invalid_data');
-    for (const field of ['average_price', 'total_shares', 'total_cost', 'fee_amount', 'user_funds_needed']) {
-      fixed(estimate[field], { zero: true });
+    const request = { key, selected, venue: market.provider, budgeted, fetchImpl };
+    let opening = await readWormOpeningEstimate({ ...request, funds });
+    if (budgeted && opening.debit != null && opening.debit > funds) {
+      // Try one smaller opening. Round down to USDC's precision and verify the new reported debit.
+      const reducedFunds = funds * funds / opening.debit / USDC_QUANTUM * USDC_QUANTUM;
+      if (reducedFunds > 0n) opening = await readWormOpeningEstimate({ ...request, funds: reducedFunds });
     }
+    const { estimate, debit, shares, gross } = opening;
+    const quoteFees = { ...fees, providerFeeAmount: estimate.fee_amount ?? null, providerFundsNeeded: estimate.user_funds_needed ?? null };
+    if (budgeted && debit != null && debit > funds) return { ...base, kind: 'provider_estimate', status: 'unavailable',
+      budgetStatus: 'exceeds_budget', shares: null, averagePrice: null, estimatedGrossUSDC: null, fees: quoteFees,
+      warnings: [...warnings, 'The reported opening debit is above the maximum opening budget.'] };
+    const withinBudget = budgeted && debit != null && shares > 0n && gross > 0n && debit >= gross;
     return { ...base, kind: 'provider_estimate', status: estimate.is_fully_filled ? 'estimated' : 'partial',
       shares: estimate.total_shares, averagePrice: estimate.average_price, estimatedGrossUSDC: estimate.total_cost,
-      providerEstimate: estimate, fees: { ...fees, providerFeeAmount: estimate.fee_amount,
-        providerFundsNeeded: estimate.user_funds_needed },
+      ...(withinBudget ? { budgetStatus: 'within_budget' } : {}), providerEstimate: estimate, fees: quoteFees,
       warnings: [...warnings, 'Provider fee_amount, total_cost and user_funds_needed are separate reported fields. Their all-in accounting is unverified.'] };
   }
 
-  const quote = sweepCash(side === 'buy' ? book.asks : book.bids, funds);
+  const quote = exactShares ? sweepShares(book.bids, fixed(shareAmount))
+    : sweepCash(side === 'buy' ? book.asks : book.bids, funds);
   return { ...base, kind: 'visible_book_simulation', status: quote.full ? 'estimated' : 'partial',
     shares: quote.shares, averagePrice: quote.average, estimatedGrossUSDC: quote.gross,
-    warnings: [...warnings, side === 'sell'
+    warnings: [...warnings, exactShares
+      ? 'Sell preview sweeps visible bids for the requested shares. Fees are excluded and owned shares are unverified.'
+      : side === 'sell'
       ? 'Sell preview sweeps visible bids toward the requested gross proceeds. Fees are excluded and owned shares are unverified.'
       : 'Buy preview sweeps visible asks with the input funds before fees. No provider execution quote was obtained.'] };
 }

@@ -1,16 +1,28 @@
+import { wormContractIsOpen } from '../../../../shared/worm-child-markets.js';
 import { getWormWeatherCity } from './wormWeatherCities.js';
 
+function hasTrendingSchedule(market) {
+  return market.upcomingEvent === true || [market.endAt, market.resolutionAt]
+    .some(value => Number.isFinite(Date.parse(value)));
+}
+
 export function openWormTrendingMarkets(markets, featuredMarkets, now) {
+  const isUpcoming = market => wormContractIsOpen(market, now) && hasTrendingSchedule(market);
   const byId = new Map(markets.map(market => [market.id, market]));
   for (const market of featuredMarkets) {
-    if (!byId.has(market.id)) byId.set(market.id, market);
+    const catalog = byId.get(market.id);
+    if (!catalog) {
+      byId.set(market.id, market);
+    } else if (catalog.state === 'open' && !hasTrendingSchedule(catalog) && isUpcoming(market)) {
+      byId.set(market.id, {
+        ...catalog,
+        endAt: market.endAt ?? null,
+        resolutionAt: market.resolutionAt ?? null,
+        ...(market.upcomingEvent === true ? { upcomingEvent: true } : {}),
+      });
+    }
   }
-  return [...byId.values()].filter(market => {
-    if (market.state !== 'open') return false;
-    const deadlines = [market.endAt, market.resolutionAt].map(Date.parse).filter(Number.isFinite);
-    return (deadlines.length > 0 || market.upcomingEvent === true)
-      && deadlines.every(deadline => deadline > now);
-  });
+  return [...byId.values()].filter(isUpcoming);
 }
 
 export function orderWormTrendingCards(cards, markets, pins) {

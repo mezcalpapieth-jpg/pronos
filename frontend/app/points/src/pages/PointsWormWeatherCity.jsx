@@ -3,7 +3,9 @@ import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-r
 import { useLang } from '@app/lib/i18n.js';
 import { wormMarketPath } from '@app/lib/wormRoutes.js';
 import WormCardBook from '../components/WormCardBook.jsx';
+import { WormEventPageVolume } from '../components/WormPageVolume.jsx';
 import { useWormCatalog, wormClient } from '../lib/useWormCatalog.js';
+import { useCachedWormEventVolumes } from '../lib/useWormEventVolumes.js';
 import { localizeWormMarket, toWormPronosCard } from '../lib/wormDiscovery.js';
 import {
   getWormWeatherCity,
@@ -34,14 +36,15 @@ function cityContracts(markets, slug, lang) {
   return { cityName, contracts };
 }
 
-function WeatherContract({ market, lang, returnState }) {
+function WeatherContract({ market, lang, returnState, cachedVolume }) {
   const ref = useRef(null);
   return (
     <li>
       <Link ref={ref} to={wormMarketPath(market.id)} state={returnState}>
         <div className="worm-weather-contract-title">
           <span>{market.contractTitle}</span>
-          <WormCardBook marketId={market.id} cardRef={ref} lang={lang} market={market} live={market.state === 'open'} />
+          <WormCardBook marketId={market.id} cardRef={ref} lang={lang} market={market} cachedVolume={cachedVolume}
+            live={market.state === 'open'} />
         </div>
         <span className="worm-weather-row-arrow" aria-hidden="true">→</span>
       </Link>
@@ -95,6 +98,7 @@ function WeatherCity({ slug }) {
 
   const selectedDetail = detail?.key === detailKey ? detail : null;
   const shownContracts = useMarketCatalog ? selectedEvent?.markets : selectedDetail?.contracts;
+  const volumes = useCachedWormEventVolumes(shownContracts);
 
   useEffect(() => {
     if (lookup.current.key !== lookupKey) lookup.current = { key: lookupKey, requests: 0 };
@@ -172,10 +176,11 @@ function WeatherCity({ slug }) {
           {shownContracts?.length === 0 && (
             <p className="external-empty">{en ? 'This event has no open markets.' : 'Este evento no tiene mercados abiertos.'}</p>
           )}
+          {shownContracts?.length > 0 && <WormEventPageVolume markets={shownContracts} volumes={volumes} lang={lang} openOnly />}
           {shownContracts?.length > 0 && <ul className="worm-weather-contract-list" aria-label={en ? 'Markets' : 'Mercados'}>
             {shownContracts.map(market => (
               <WeatherContract
-                key={market.id} market={market} lang={lang}
+                key={market.id} market={market} lang={lang} cachedVolume={volumes?.get(market.id)}
                 returnState={{ from: location.pathname + location.search, returnState: { from } }}
               />
             ))}

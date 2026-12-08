@@ -405,6 +405,75 @@ test('trade quotes use the directional MXN rate and fail closed on stale FX', as
   assert.equal((await request(staleHandler, `view=trade&marketId=${ID}&outcome=yes&side=buy&mxnAmount=100`)).body.error, 'stale_fx');
 });
 
+test('custom trade amounts keep cents and shares exact under the disabled checkout and Meld flags', async () => {
+  const submitted = [];
+  const handler = createWormPreviewHandler({
+    env: { ...ENABLED, MXN_CHECKOUT_ENABLED: 'false', VITE_MXN_CHECKOUT_ENABLED: 'false', WORM_MELD_ENABLED: 'false' }, now: () => NOW,
+    fx: async () => ({ bid: '19.9', ask: '23.73', timeMs: NOW - 1_000 }),
+    trade: async ({ marketId, side, outcome, maxSpendUSDC, shareAmount, usdcAmount }) => {
+      submitted.push({ marketId, side, outcome, maxSpendUSDC, shareAmount, usdcAmount });
+      return { readOnly: true, executable: false, amountBasis: side === 'buy' ? 'max_spend' : 'exact_shares' };
+    },
+    funding: () => assert.fail('Unexpected funding lookup'),
+  });
+  const base = `view=trade&marketId=${ID}&outcome=no&side=`;
+  const buy = await request(handler, `${base}buy&maxSpendMxn=247.50`);
+  assert.equal(buy.code, 200);
+  assert.equal(buy.body.data.maxSpendMxn, '247.50');
+  assert.equal(buy.body.data.usdcAmount, '10.429835');
+  assert.equal(buy.body.data.fxRate, '23.730000');
+  const sell = await request(handler, `${base}sell&shareAmount=12.345678`);
+  assert.equal(sell.code, 200);
+  assert.equal(sell.body.data.shareAmount, '12.345678');
+  assert.equal(sell.body.data.fxRate, '19.900000');
+  assert.equal(sell.body.data.mxnAmount, undefined);
+  assert.deepEqual(submitted, [
+    { marketId: ID, side: 'buy', outcome: 'no', maxSpendUSDC: '10.429835', shareAmount: undefined, usdcAmount: undefined },
+    { marketId: ID, side: 'sell', outcome: 'no', maxSpendUSDC: undefined, shareAmount: '12.345678', usdcAmount: undefined },
+  ]);
+  for (const quote of [buy, sell]) {
+    assert.equal(quote.headers['Cache-Control'], 'no-store');
+    assert.equal(quote.body.data.executable, false);
+    assert.equal(quote.body.policy.tradingEnabled, false);
+    assert.equal(quote.body.policy.fundingEnabled, false);
+  }
+  assert.equal((await request(handler, `${base}buy&maxSpendMxn=247.50`, 'POST')).code, 405);
+});
+
+test('custom trades reject incompatible, ambiguous, or noncanonical amounts before FX or funding lookup', async () => {
+  const called = () => assert.fail('Invalid amount must not call a provider');
+  const handler = createWormPreviewHandler({ env: ENABLED, fx: called, trade: called, funding: called });
+  const base = `view=trade&marketId=${ID}&outcome=yes&side=`;
+  for (const query of ['buy', 'buy&shareAmount=1', 'sell&maxSpendMxn=12.50', 'buy&mxnAmount=100&maxSpendMxn=1',
+    'sell&mxnAmount=100&shareAmount=1', 'buy&maxSpendMxn=1&maxSpendMxn=2', 'buy&maxSpendMxn=1e2',
+    'buy&maxSpendMxn=0', 'buy&maxSpendMxn=01.50', 'buy&maxSpendMxn=1.001', 'buy&maxSpendMxn=100000.01',
+    'buy&maxSpendMxn=1%0A', 'sell&shareAmount=0.0000001', 'sell&shareAmount=100000.000001']) {
+    assert.equal((await request(handler, base + query)).code, 400, query);
+  }
+  assert.equal((await request(handler, 'view=funding&direction=deposit&mxnAmount=247.50')).code, 400);
+  assert.equal((await request(handler, 'view=funding&direction=cashout&mxnAmount=300&shareAmount=12')).code, 400);
+});
+
+test('exact-share sells retain USDC proceeds when the reference FX is stale or unavailable', async () => {
+  for (const fx of [() => ({ bid: '20', ask: '25', timeMs: NOW - 120_000 }), () => { throw new Error('Unreachable'); }]) {
+    const handler = createWormPreviewHandler({
+      env: ENABLED, now: () => NOW, fx,
+      trade: async input => {
+        assert.equal(input.shareAmount, '2');
+        return { shares: '2', executable: false, estimatedGrossUSDC: '0.97', amountBasis: 'exact_shares' };
+      },
+    });
+    const base = `view=trade&marketId=${ID}&outcome=no&side=`;
+    const sell = await request(handler, `${base}sell&shareAmount=2`);
+    assert.equal(sell.code, 200);
+    assert.equal(sell.body.data.estimatedGrossUSDC, '0.97');
+    assert.equal(sell.body.data.fxRate, undefined);
+    assert.equal(sell.body.data.fxObservedAt, undefined);
+    assert.notEqual((await request(handler, `${base}buy&maxSpendMxn=247.50`)).code, 200);
+    assert.notEqual((await request(handler, `${base}sell&mxnAmount=100`)).code, 200);
+  }
+});
+
 test('anonymous funding comparisons receive the direction and ticket with zero subsidy', async () => {
   const handler = createWormPreviewHandler({
     env: ENABLED,

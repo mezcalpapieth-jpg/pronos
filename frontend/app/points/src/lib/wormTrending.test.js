@@ -32,3 +32,26 @@ test('Tendencia expires cached children and pins at either deadline while retain
   assert.deepEqual(openWormTrendingMarkets(markets, featured, now), [open, upcoming, pin]);
   assert.deepEqual(openWormTrendingMarkets(markets, featured, Date.parse(future)), [upcoming]);
 });
+
+test('Tendencia fills missing catalog schedules from open pins without restoring closed markets', () => {
+  const now = Date.parse('2026-12-05T18:00:00Z');
+  const future = '2026-12-05T19:00:00Z';
+  const missing = { id: 'missing-schedule', state: 'open', title: 'Catalog title', endAt: 'invalid' };
+  const upcoming = { id: 'upcoming', state: 'open', upcomingEvent: true };
+  const closed = { id: 'closed', state: 'closed' };
+  const expired = { id: 'expired', state: 'open', endAt: future, resolutionAt: '2026-12-05T17:00:00Z' };
+  const unverified = { id: 'unverified', state: 'open' };
+  const markets = [missing, upcoming, closed, expired, unverified];
+  const featured = [
+    { id: missing.id, state: 'open', title: 'Cached title', endAt: future },
+    { id: upcoming.id, state: 'open', endAt: future },
+    { id: closed.id, state: 'open', endAt: future },
+    { id: expired.id, state: 'open', endAt: future },
+    { id: unverified.id, state: 'resolved', endAt: future },
+  ];
+  assert.deepEqual(openWormTrendingMarkets(markets, featured, now), [
+    { ...missing, endAt: future, resolutionAt: null },
+    upcoming,
+  ]);
+  assert.deepEqual(openWormTrendingMarkets(markets, featured, Date.parse(future)), [upcoming]);
+});

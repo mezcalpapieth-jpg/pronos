@@ -38,6 +38,23 @@ test('Worm Liga MX names resolve to the existing Pronos crests', () => {
   }
 });
 
+test('Worm Liga BetPlay names resolve to their existing Pronos crests and team links', () => {
+  const teams = [
+    ['Atletico Nacional Medellin', 'atletico-nacional', 5264],
+    ['CA Bucaramanga', 'atletico-bucaramanga', 6137],
+    ['CD Once Caldas', 'once-caldas', 2919],
+    ['Millonarios FC', 'millonarios', 5484],
+  ];
+  for (const [title, slug, espnId] of teams) {
+    const row = { ...arsenal, title };
+    const team = wormSoccerTeamProfile(row, 'col.1');
+    assert.equal(teamProfilePath(team), `/teams/soccer/${slug}`, title);
+    assert.equal(wormSoccerCrest(row, team, {}, leagueLogo),
+      `https://a.espncdn.com/i/teamlogos/soccer/500/${espnId}.png`, title);
+    assert.equal(wormSoccerTeamProfile(row, 'mex.1'), null, title);
+  }
+});
+
 test('full Worm club names find the native crest and team route', () => {
   const teams = [
     ['PSG', 'fra.1', 'psg', 160],

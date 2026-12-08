@@ -167,6 +167,46 @@ test('the selected outcome and requested ticket must match the trade response', 
   }
 });
 
+test('custom bets send a buy budget or a share quantity and verify the corresponding response', async () => {
+  const seen = [];
+  const base = { marketId, outcome: 'yes' };
+  const buy = { ...base, side: 'buy', maxSpendMxn: '247.50' };
+  const sell = { ...base, side: 'sell', shareAmount: '0.000001' };
+  const quotes = [
+    { ...buy, readOnly: true, executable: false, amountBasis: 'max_spend', budgetStatus: 'within_budget' },
+    { ...sell, readOnly: true, executable: false, amountBasis: 'exact_shares' },
+  ];
+  const client = createWormPreviewClient({ fetchImpl: async (target, options) => {
+    seen.push(Object.fromEntries(new URL(target, 'https://pronos.example').searchParams));
+    assert.equal(options.method, 'GET');
+    assert.equal(options.cache, 'no-store');
+    return response(quotes[seen.length - 1]);
+  } });
+  assert.deepEqual(await client.trade(buy), quotes[0]);
+  assert.deepEqual(await client.trade(sell), quotes[1]);
+  assert.deepEqual(seen, [{ view: 'trade', ...buy }, { view: 'trade', ...sell }]);
+
+  for (const mismatch of [{ maxSpendMxn: '247.5' }, { amountBasis: 'input_funds' }, { budgetStatus: null },
+    { budgetStatus: 'exceeds_budget', status: 'estimated' }, { readOnly: false }, { executable: true }]) {
+    const invalid = createWormPreviewClient({ fetchImpl: async () => response({ ...quotes[0], ...mismatch }) });
+    await assert.rejects(invalid.trade(buy), /no corresponde a esta operación/);
+  }
+  const wrongShares = createWormPreviewClient({ fetchImpl: async () => response({ ...quotes[1], shareAmount: '1' }) });
+  await assert.rejects(wrongShares.trade(sell), /no corresponde a esta operación/);
+});
+
+test('custom trade parameters must be canonical, bounded, and compatible with the side', async () => {
+  const client = createWormPreviewClient({ fetchImpl: () => assert.fail('Unexpected provider lookup') });
+  const common = { marketId, outcome: 'yes' };
+  for (const input of [{ side: 'buy', maxSpendMxn: '100000.01' }, { side: 'buy', maxSpendMxn: 12.5 },
+    { side: 'buy', maxSpendMxn: '12.5\n' }, { side: 'buy', maxSpendMxn: '12.5', mxnAmount: 100 },
+    { side: 'sell', shareAmount: '01.5' }, { side: 'sell', shareAmount: '0.0000001' },
+    { side: 'sell', shareAmount: '100000.000001' }, { side: 'sell', shareAmount: '1', maxSpendMxn: '1' },
+    { side: 'sell', maxSpendMxn: '1' }, { side: 'buy', shareAmount: '1' }]) {
+    await assert.rejects(client.trade({ ...common, ...input }), /monto válido/);
+  }
+});
+
 test('unsupported tickets and arbitrary market IDs are rejected before fetching', async () => {
   let fetched = false;
   const client = createWormPreviewClient({ fetchImpl: async () => { fetched = true; return response({}); } });
@@ -436,6 +476,50 @@ test('event volume reads are event-scoped, paginate, and keep missing totals dis
   assert.equal(calls[1], `/api/worm-preview?view=event_volumes&eventId=${eventId}&offset=32`);
   page.eventId = 'C'.repeat(43);
   await assert.rejects(client.eventVolumes(eventId), /no corresponde/);
+});
+
+test('market volume validates the selected ID and keeps a reported stale zero distinct from missing', async () => {
+  const missing = { id: marketId, totalVolume: null, observedAt: null, stale: false };
+  const zero = { id: marketId, totalVolume: 0, observedAt: new Date(0).toISOString(), stale: true };
+  const payload = { source: 'worm', readOnly: true, volume: missing };
+  const client = createWormPreviewClient({ fetchImpl: async (target, options) => {
+    assert.equal(target, '/api/worm-preview?view=market_volume&marketId=' + marketId);
+    assert.equal(options.method, 'GET');
+    assert.equal(options.cache, 'no-store');
+    return response(payload);
+  } });
+  assert.deepEqual(await client.marketVolume(marketId), payload);
+  payload.volume = zero;
+  assert.deepEqual(await client.marketVolume(marketId), payload);
+  for (const volume of [{ ...zero, id: 'B'.repeat(43) }, { ...zero, observedAt: null }, { ...missing, stale: true }]) {
+    payload.volume = volume;
+    await assert.rejects(client.marketVolume(marketId), /no corresponde/);
+  }
+});
+
+test('cached market volume accepts only known requested rows and rejects duplicate or malformed IDs', async () => {
+  const secondId = 'B'.repeat(43);
+  const zero = { id: marketId, totalVolume: 0, observedAt: new Date(0).toISOString(), stale: false };
+  const payload = { source: 'worm', readOnly: true, markets: [zero] };
+  const requests = [];
+  const client = createWormPreviewClient({ fetchImpl: async (target, options) => {
+    requests.push(new URL(target, 'https://pronos.example').searchParams);
+    assert.equal(options.method, 'GET');
+    assert.equal(options.cache, 'no-store');
+    return response(payload);
+  } });
+  assert.deepEqual(await client.cachedMarketVolumes([secondId, marketId]), payload);
+  assert.deepEqual(Object.fromEntries(requests[0]), { view: 'cached_volumes', marketIds: [marketId, secondId].join(',') });
+  for (const ids of [[], [marketId, marketId], [marketId, 'bad']]) {
+    await assert.rejects(client.cachedMarketVolumes(ids), /Selecciona mercados/);
+  }
+  assert.equal(requests.length, 1);
+  for (const markets of [[zero, zero], [{ ...zero, id: 'C'.repeat(43) }], [{ ...zero, totalVolume: null }]]) {
+    payload.markets = markets;
+    await assert.rejects(client.cachedMarketVolumes([marketId, secondId]), /no corresponde/);
+  }
+  payload.markets = [];
+  assert.deepEqual(await client.cachedMarketVolumes([marketId, secondId]), payload);
 });
 
 test('ranked event uses the selected parent and accepts a verified empty list', async () => {

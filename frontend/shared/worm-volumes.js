@@ -1,0 +1,1 @@
+export const WORM_CACHED_VOLUME_BATCH_SIZE = 32;

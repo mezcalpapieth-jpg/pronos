@@ -44,8 +44,8 @@ async function readVolume(id, { fetchImpl, now }) {
   return { id, totalVolume: Number(volume), observedAt: new Date(now()).toISOString(), stale: false };
 }
 
-export function createWormEventVolumes({ event, fetchImpl, now, readShared }) {
-  async function load(id) {
+export function createWormMarketVolume({ fetchImpl, now, readShared }) {
+  return async id => {
     const refresh = async previous => {
       try {
         return await readVolume(id, { fetchImpl, now });
@@ -54,13 +54,21 @@ export function createWormEventVolumes({ event, fetchImpl, now, readShared }) {
         throw error;
       }
     };
-    try {
-      if (!readShared) return { data: await refresh() };
-      return await readShared(volumeCacheKey(id), refresh, CACHE_POLICY);
-    } catch (error) {
-      return { data: missingVolume(id), retryAfterMs: error?.retryAfterMs ?? RETRY_MS };
-    }
-  }
+    const result = await (readShared ? readShared(volumeCacheKey(id), refresh, CACHE_POLICY)
+      : refresh().then(data => ({ data }))).catch(error => ({ retryAfterMs: error?.retryAfterMs ?? RETRY_MS }));
+    const retryAfterMs = result.retryAfterMs ?? (result.stale ? RETRY_MS : 0);
+    return { volume: volumeResult(id, result), ...(retryAfterMs > 0 ? { retryAfterMs } : {}) };
+  };
+}
+
+function volumeResult(id, { data, stale }) {
+  if (data?.id !== id || !Number.isFinite(data.totalVolume) || data.totalVolume < 0
+    || typeof data.observedAt !== 'string' || !Number.isFinite(Date.parse(data.observedAt))) return missingVolume(id);
+  return { id, totalVolume: data.totalVolume, observedAt: data.observedAt, stale: stale === true };
+}
+
+export function createWormEventVolumes({ event, fetchImpl, now, readShared }) {
+  const load = createWormMarketVolume({ fetchImpl, now, readShared });
 
   return async (eventId, offset) => {
     // Verify membership through Worm's event before reserving any stats reads.
@@ -74,8 +82,8 @@ export function createWormEventVolumes({ event, fetchImpl, now, readShared }) {
     for (let index = 0; index < ids.length; index += CONCURRENCY) {
       results.push(...await Promise.all(ids.slice(index, index + CONCURRENCY).map(load)));
     }
-    const markets = results.map(({ data, stale }) => stale && data.totalVolume != null ? { ...data, stale: true } : data);
-    const retryAfterMs = Math.max(0, ...results.map(result => result.retryAfterMs ?? (result.stale ? RETRY_MS : 0)));
+    const markets = results.map(result => result.volume);
+    const retryAfterMs = Math.max(0, ...results.map(result => result.retryAfterMs ?? 0));
     const nextOffset = offset + ids.length;
     return {
       source: 'worm', readOnly: true, eventId, markets,

@@ -4,8 +4,10 @@ import { useLang } from '@app/lib/i18n.js';
 import { orderPointsMarkets } from '@app/lib/pointsMarketOrdering.js';
 import { validWormEventId } from '@app/lib/wormRoutes.js';
 import PointsMarketCard from '../components/PointsMarketCard.jsx';
+import { WormEventPageVolume } from '../components/WormPageVolume.jsx';
 import { WormMarketTeams } from '../components/WormSoccerRows.jsx';
 import { wormClient } from '../lib/useWormCatalog.js';
+import { useCachedWormEventVolumes } from '../lib/useWormEventVolumes.js';
 import { toWormPronosCard } from '../lib/wormDiscovery.js';
 import { formatWormEventDate, wormEventSchedule } from '../lib/wormEvents.js';
 import './PointsExternalMarkets.css';
@@ -36,6 +38,7 @@ function SportsEvent({ eventId }) {
 
   const active = detail?.key === key ? detail : null;
   const cards = active?.cards ?? [];
+  const volumes = useCachedWormEventVolumes(cards);
   const { startAt, startAtSource } = wormEventSchedule(cards);
   const startLabel = startAtSource === 'original_schedule' ? (en ? 'Original start' : 'Inicio original')
     : (en ? 'Scheduled start' : 'Inicio previsto');
@@ -57,6 +60,7 @@ function SportsEvent({ eventId }) {
             {startLabel} · <time dateTime={startAt}>{formatWormEventDate(startAt, lang)}</time> CDMX
           </p>
         )}
+        <WormEventPageVolume markets={cards} volumes={volumes} lang={lang} openOnly />
       </header>
       {!active && <p className="external-empty" role="status">{en ? 'Loading markets…' : 'Cargando mercados…'}</p>}
       {active?.error && (
@@ -73,7 +77,8 @@ function SportsEvent({ eventId }) {
       {cards.length > 0 && (
         <div className="markets-grid">
           {cards.map(market => (
-            <PointsMarketCard key={market.id} market={{ ...market, displayTitle: market.contractTitle }} returnState={location.state} />
+            <PointsMarketCard key={market.id} market={{ ...market, displayTitle: market.contractTitle }}
+              returnState={location.state} wormVolume={volumes?.get(market.id)} />
           ))}
         </div>
       )}

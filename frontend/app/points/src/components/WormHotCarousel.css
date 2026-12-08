@@ -1,0 +1,143 @@
+.worm-hot {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 32px 48px 8px;
+}
+
+.worm-hot-head,
+.worm-hot-nav,
+.worm-hot-identity,
+.worm-hot-footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.worm-hot-head {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.worm-hot-head h2 {
+  margin: 0;
+  color: var(--text-primary);
+  font: 400 32px/1 var(--font-display);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.worm-hot-count {
+  color: var(--text-secondary);
+  font: 400 var(--fs-xs)/1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.worm-hot-arrow,
+.worm-hot-dots button {
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.worm-hot-arrow {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  color: var(--text-secondary);
+  background: var(--surface1);
+}
+
+.worm-hot-arrow:hover,
+.worm-hot-arrow:focus-visible,
+.worm-hot-identity:hover,
+.worm-hot-identity:focus-visible {
+  border-color: var(--orange);
+  color: var(--orange);
+}
+
+.worm-hot-slide {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  padding: 20px 24px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface1);
+}
+
+.worm-hot-identity {
+  width: fit-content;
+  max-width: 100%;
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.worm-hot-identity h3 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.worm-hot-slide .worm-event-chart {
+  min-width: 0;
+}
+
+.worm-hot-status {
+  min-height: 220px;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.worm-hot-footer {
+  justify-content: flex-end;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.worm-hot-footer a {
+  color: var(--orange);
+  font: 400 var(--fs-xs)/1.5 var(--font-mono);
+}
+
+.worm-hot-dots {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  margin-top: 5px;
+}
+
+.worm-hot-dots button {
+  width: 26px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.worm-hot-dots button::after {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--text-muted);
+  content: '';
+}
+
+.worm-hot-dots button[aria-current='true']::after {
+  width: 18px;
+  background: var(--orange);
+}
+
+@media (max-width: 640px) {
+  .worm-hot { padding: 24px 16px 8px; }
+  .worm-hot-slide { padding: 16px; }
+  .worm-hot-head h2 { font-size: 26px; }
+  .worm-hot-identity h3 { font-size: 17px; }
+  .worm-hot-status { min-height: 180px; }
+}

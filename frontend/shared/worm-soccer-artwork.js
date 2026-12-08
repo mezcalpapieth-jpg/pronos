@@ -5,6 +5,7 @@ export const WORM_SOCCER_LEAGUES = [
   ['fra.1', 'fl1', 'Ligue 1', 'LIGUE 1'],
   ['ger.1', 'bun', 'Bundesliga', 'BUND'],
   ['mex.1', 'ligamx', 'Liga MX', 'LIGA MX'],
+  ['col.1', 'col1', 'Liga BetPlay', 'LIGA BETPLAY'],
   ['usa.1', 'mls', 'MLS', 'MLS'],
   ['uefa.champions', 'ucl', 'Champions League', 'UCL'],
   ['uefa.europa', 'uel', 'Europa League', 'UEL'],
@@ -25,7 +26,7 @@ const leagueByArtwork = new Map(WORM_SOCCER_LEAGUES
   .map(([league, key]) => [key, league]));
 for (const [key, league] of Object.entries({
   soccer: null, laliga: 'esp.1', 'serie-a': 'ita.1', 'ligue-1': 'fra.1',
-  bundesliga: 'ger.1', 'liga-mx': 'mex.1',
+  bundesliga: 'ger.1', 'liga-mx': 'mex.1', mex: 'mex.1',
 })) leagueByArtwork.set(key, league);
 
 export function wormSoccerArtworkScope(logo) {

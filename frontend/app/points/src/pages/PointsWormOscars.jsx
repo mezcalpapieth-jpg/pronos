@@ -3,7 +3,9 @@ import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-r
 import { useLang } from '@app/lib/i18n.js';
 import { validWormEventId } from '@app/lib/wormRoutes.js';
 import WormEventContract from '../components/WormEventContract.jsx';
+import { WormEventPageVolume } from '../components/WormPageVolume.jsx';
 import { useWormCatalog, wormClient } from '../lib/useWormCatalog.js';
+import { useCachedWormEventVolumes } from '../lib/useWormEventVolumes.js';
 import { localizeWormMarket } from '../lib/wormDiscovery.js';
 import { wormOscarsCatalogYear, wormOscarsTitle, wormOscarsYear } from '../lib/wormOscars.js';
 import './PointsExternalMarkets.css';
@@ -27,6 +29,8 @@ function OscarContracts({ eventId, lang, returnState }) {
   }, [eventId, lang, retry]);
 
   const active = detail?.lang === lang && detail.retry === retry ? detail : null;
+  const markets = active?.event?.markets ?? [];
+  const volumes = useCachedWormEventVolumes(markets);
   if (!active) return <p className="external-empty" role="status">{en ? 'Loading markets…' : 'Cargando mercados…'}</p>;
   if (active.error) return (
     <div>
@@ -36,14 +40,17 @@ function OscarContracts({ eventId, lang, returnState }) {
       </button>
     </div>
   );
-  const markets = active.event.markets;
   if (!markets.length) return <p className="external-empty">{en ? 'No markets available.' : 'No hay mercados disponibles.'}</p>;
   return (
-    <ul className="worm-event-contracts" aria-label={en ? 'Markets in this category' : 'Mercados de esta categoría'}>
-      {markets.map(market => (
-        <WormEventContract key={market.id} market={market} lang={lang} returnState={returnState} />
-      ))}
-    </ul>
+    <>
+      <WormEventPageVolume markets={markets} volumes={volumes} lang={lang} />
+      <ul className="worm-event-contracts" aria-label={en ? 'Markets in this category' : 'Mercados de esta categoría'}>
+        {markets.map(market => (
+          <WormEventContract key={market.id} market={market} lang={lang} returnState={returnState}
+            cachedVolume={volumes?.get(market.id)} />
+        ))}
+      </ul>
+    </>
   );
 }
 

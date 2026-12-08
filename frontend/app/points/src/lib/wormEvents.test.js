@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { toWormPronosCard } from './wormDiscovery.js';
-import { groupWormEventCards, wormEventSchedule } from './wormEvents.js';
+import { groupResolvedWormEventCards, groupWormEventCards, wormEventSchedule } from './wormEvents.js';
 import { isWormOscarsMarket, wormOscarsCatalogYear, wormOscarsYear } from './wormOscars.js';
 
 const EVENT = '79xjtUL7Z9b5kq6KNhjJykFsrRvbhqZZdFc4DZEjY2XL';
@@ -44,6 +44,37 @@ test('one Treasury parent preserves its thresholds without conflating another ev
   assert.deepEqual(groups[0].contracts, [first, second]);
   assert.deepEqual(groups[1].contracts, [anotherDay]);
   assert.equal(groups[2], standalone);
+});
+
+test('the resolved archive groups unique loaded Worm contracts by exact event ID', () => {
+  const first = card('first', { state: 'resolved', eventTitle: null, translations: null });
+  const second = card('second', { state: 'resolved' });
+  const standalone = card('same-title', { state: 'resolved', eventId: OTHER_EVENT });
+  const unlinked = card('unlinked', { state: 'resolved', eventId: null });
+  const active = card('active');
+  const native = { id: 'first', source: 'points', eventId: EVENT, status: 'resolved' };
+  const [event, ...rest] = groupResolvedWormEventCards([first, native, standalone, active, second, first, unlinked, unlinked]);
+  assert.equal(event.wormResolvedEvent, true);
+  assert.equal(event.wormEventId, EVENT);
+  assert.equal(event.displayTitle, second.eventLabel);
+  assert.deepEqual(event.contracts, [first, second]);
+  assert.deepEqual(rest, [native, standalone, active, unlinked]);
+  assert.deepEqual(groupResolvedWormEventCards([first, first]), [first]);
+});
+
+test('the resolved archive lists only loaded Yes results verified by the designated venue', () => {
+  const venue = (venue, outcome) => ({ venue, settlement: { state: 'settled', outcome } });
+  const resolved = (id, fields) => card(id, { state: 'resolved', provider: 'polymarket', lastTradePrice: '1', ...fields });
+  const yes = resolved('yes', { venues: [venue('polymarket', 'yes')] });
+  const no = resolved('no', { venues: [venue('polymarket', 'no'), venue('kalshi', 'yes')] });
+  const unknown = resolved('unknown', { provider: null, venues: [venue('kalshi', 'yes')] });
+  const voided = resolved('void', { venues: [venue('polymarket', 'void')] });
+  const otherEvent = resolved('other-event', { eventId: OTHER_EVENT, venues: [venue('polymarket', 'yes')] });
+  const [event, other] = groupResolvedWormEventCards([yes, no, unknown, voided, otherEvent]);
+  assert.deepEqual(event.winners, [yes]);
+  assert.deepEqual(other, otherEvent);
+  const [withoutYes] = groupResolvedWormEventCards([no, unknown, voided]);
+  assert.deepEqual(withoutYes.winners, []);
 });
 
 test('Oscar cards combine different provider events by ceremony and preserve their child contracts', () => {

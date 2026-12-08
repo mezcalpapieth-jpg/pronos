@@ -1,4 +1,5 @@
 import { extractNewsLocations, normalizeGeoLocationToCountry } from '../../../src/lib/newsGeo.js';
+import { wormEsportsArtworkLeague } from '../../../../shared/worm-esports-artwork.js';
 import { wormRegionalSubject } from '../../../../shared/worm-geography.js';
 import { isWormOscarsMarket } from './wormOscars.js';
 
@@ -78,18 +79,6 @@ function unknown(reason = 'location_not_provided') {
   return { status: 'unknown', reason, location: null };
 }
 
-function isWormEsports(market) {
-  return market.sport === 'esports' || [market.logo, market.eventLogo, market.event?.logo].some(value => {
-    try {
-      const url = new URL(value);
-      return url.origin === 'https://cdn.worm.wtf' && !url.username && !url.password
-        && /^\/events\/logos\/esports\/[a-z0-9-]+\.png$/i.test(url.pathname);
-    } catch {
-      return false;
-    }
-  });
-}
-
 function isAlbumFeatureMarket(eventTitle, artist, description) {
   const album = normalized(text(eventTitle).match(/^(.+?)\s*[·:]\s*features$/i)?.[1]);
   if (!album || !artist) return false;
@@ -111,8 +100,8 @@ function entertainmentTopic(market) {
 
 export function classifyWormMarket(market = {}, { lang = 'es' } = {}) {
   const providerCategory = text(market?.providerCategory ?? market?.category, 128).toLowerCase();
-  if (providerCategory === 'sports' && isWormEsports(market)) {
-    return { providerCategory, category: 'esports', categoryTags: ['esports', 'deportes'], topicTags: ['esports', 'deportes'],
+  if (providerCategory === 'sports' && (market.sport === 'esports' || wormEsportsArtworkLeague(market))) {
+    return { providerCategory, category: 'esports', categoryTags: ['esports'], topicTags: ['esports'],
       categoryLabel: 'Esports', providerCategoryLabel: lang === 'en' ? 'Sports' : 'Deportes', categoryTranslationKey: 'points.cat.esports' };
   }
   const mapped = CATEGORY_BY_PROVIDER.get(providerCategory) ?? OTHER;

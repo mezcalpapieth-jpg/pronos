@@ -1,21 +1,25 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useLang } from '@app/lib/i18n.js';
+import { useIsMobile } from '@app/lib/useIsMobile.js';
 import { WORM_HISTORY_RANGES } from '../../../../shared/worm-history.js';
 import { validWormEventId, wormEventPath } from '@app/lib/wormRoutes.js';
 import MultiSparkline from '@app/components/MultiSparkline.jsx';
-import { priceDomain } from '@app/components/Sparkline.jsx';
 import { MarketRules, WormMarketSchedule, odds, time } from '@app/components/WormMarketReadout.jsx';
 import { wormClient } from '../lib/useWormCatalog.js';
+import { loadWormHistory, wormCandleCloses } from '../lib/wormChartHistory.js';
 import { useWormQuoteView } from '../lib/useWormQuoteView.js';
 import { wormDisplayedQuote, wormQuoteCache } from '../lib/wormQuoteCache.js';
 import { wormLastTradeReference } from '../lib/wormCardQuoteDisplay.js';
 import { localizeWormMarket, toWormPronosCard, WORM_CATEGORIES } from '../lib/wormDiscovery.js';
+import { wormOutcomeOptions } from '../lib/wormOutcomePreview.js';
 import { Card, Tabs } from '../ui/index.jsx';
 import '@app/pages/WormPreviewPage.css';
 import './PointsExternalMarkets.css';
 import { WormMarketTeams } from '../components/WormSoccerRows.jsx';
+import MobileMarketBuyBar from '../components/MobileMarketBuyBar.jsx';
 import WormFeeEstimate from '../components/WormFeeEstimate.jsx';
+import { WormMarketPageVolume } from '../components/WormPageVolume.jsx';
 import WormResolvedResult from '../components/WormResolvedResult.jsx';
 import './PointsWormMarket.css';
 
@@ -26,6 +30,23 @@ function outcomeLabel(market, outcome, lang) {
 
 const CHART_TIME_ZONE = 'America/Mexico_City';
 
+function RecentCandleChanges({ points, en, locale }) {
+  if (points.length < 2) return null;
+  const recent = points.slice(-4);
+  const formatChange = new Intl.NumberFormat(locale, { signDisplay: 'exceptZero', maximumFractionDigits: 2 });
+  return (
+    <div className="worm-recent-closes">
+      <span id="worm-recent-closes-label">{en ? 'Changes between candle closes' : 'Cambios entre cierres'}</span>
+      <ul aria-labelledby="worm-recent-closes-label">
+        {recent.slice(1).map((point, index) => {
+          const change = Number((point.p - recent[index].p).toFixed(2));
+          return <li key={point.t} data-direction={Math.sign(change)}>{formatChange.format(change)} pp</li>;
+        })}
+      </ul>
+    </div>
+  );
+}
+
 function MarketChart({ id, market, lang, initialOutcome }) {
   const en = lang === 'en';
   const [range, setRange] = useState('7d');
@@ -33,7 +54,7 @@ function MarketChart({ id, market, lang, initialOutcome }) {
   const [result, setResult] = useState(null);
   useEffect(() => {
     const controller = new AbortController();
-    wormClient.history(id, { range, includeWindow: true, signal: controller.signal }).then(history => {
+    loadWormHistory(id, range, controller.signal).then(history => {
       if (!controller.signal.aborted) setResult({ range, history });
     }).catch(() => {
       if (!controller.signal.aborted) setResult({ range, error: true });
@@ -42,19 +63,18 @@ function MarketChart({ id, market, lang, initialOutcome }) {
   }, [id, range]);
   const active = result?.range === range ? result : null;
   const history = active?.history;
-  const selectedSeries = history?.series.find(line => line.key === outcome);
+  const selectedSeries = history?.series?.find(line => line.key === outcome);
   const label = outcomeLabel(market, outcome, lang);
   const color = outcome === 'yes' ? 'var(--yes)' : 'var(--red)';
   const intervalSeconds = WORM_HISTORY_RANGES[range].intervalSeconds;
-  // Worm timestamps buckets at their start. Plot each close when the bucket ends.
-  const points = selectedSeries?.data.map(point => ({ ...point, t: point.t + intervalSeconds }));
-  const latest = points?.at(-1);
-  const hasGaps = points?.some((point, index) => index > 0 && point.t - points[index - 1].t > intervalSeconds);
+  const points = wormCandleCloses(history, outcome, range);
+  const latest = points.at(-1);
+  const holdsLastClose = latest && (history.endTime - latest.t >= intervalSeconds
+    || points.some((point, index) => index > 0 && point.t - points[index - 1].t > intervalSeconds));
   const locale = en ? 'en-US' : 'es-MX';
   const percent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 });
   const formatPrice = value => percent.format(value / 100);
   const closedAt = latest && new Date(latest.t * 1000);
-  const domain = latest && priceDomain(points.map(point => point.p));
 
   return (
     <Card className="worm-chart" aria-labelledby="worm-chart-heading" aria-busy={!active}>
@@ -77,11 +97,10 @@ function MarketChart({ id, market, lang, initialOutcome }) {
         {latest ? (
           <MultiSparkline
             key={outcome} series={[{ key: outcome, label, color, data: points }]}
-            height={240} strokeWidth={2} domainMin={domain.min} domainMax={domain.max}
+            height={240} domainMin={0} domainMax={100}
             showActivity={false} showLegend={false} showEndValue formatValue={formatPrice}
             inspectionLabel={en ? 'Price history. Use the arrow keys to inspect prices.' : 'Historial de precios. Usa las flechas para consultar los precios.'}
             timeZone={CHART_TIME_ZONE} timeMin={history.startTime} timeMax={history.endTime}
-            maxGapSeconds={intervalSeconds} connectGaps
           />
         ) : (
           <p className="worm-chart-status" role={active?.error ? 'alert' : 'status'}>
@@ -91,12 +110,11 @@ function MarketChart({ id, market, lang, initialOutcome }) {
           </p>
         )}
         <footer className="worm-chart-footer">
-          {latest && (hasGaps || selectedSeries.derived) && (
-            <div className="worm-chart-notes">
-              {hasGaps && <small>{en ? 'Faint segments carry forward the last close.' : 'Los tramos tenues conservan el cierre anterior.'}</small>}
-              {selectedSeries.derived && <small>{label} = 100% − {outcomeLabel(market, 'yes', lang)}</small>}
-            </div>
-          )}
+          <div className="worm-chart-notes">
+            <RecentCandleChanges points={points} en={en} locale={locale} />
+            {holdsLastClose && <small>{en ? 'Periods without candles keep the previous close.' : 'Los periodos sin velas conservan el cierre anterior.'}</small>}
+            {latest && selectedSeries?.derived && <small>{label} = 100% − {outcomeLabel(market, 'yes', lang)}</small>}
+          </div>
           <Tabs label={en ? 'Time range' : 'Periodo'} value={range} onChange={setRange}
             options={Object.entries(WORM_HISTORY_RANGES).map(([value, { label }]) => ({ value, label: en ? label.en : label.es }))} />
         </footer>
@@ -289,9 +307,13 @@ function WormMarketDetail({ id, lang }) {
   const [params] = useSearchParams();
   const selectedOutcome = ['yes', 'no'].includes(params.get('outcome')) ? params.get('outcome') : undefined;
   const previous = location.state?.from;
+  const isMobile = useIsMobile(741);
   const [market, setMarket] = useState(null);
   const [error, setError] = useState('');
+  const [tradeSide, setTradeSide] = useState('buy');
+  const [tradeSelection, setTradeSelection] = useState(null);
   const titleRef = useRef(null);
+  const tradePanelRef = useRef(null);
   useEffect(() => {
     const controller = new AbortController();
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -317,8 +339,30 @@ function WormMarketDetail({ id, lang }) {
   const localized = market && localizeWormMarket(market, lang);
   const lastYes = wormLastTradeReference(card?.lastTradePrice, 'yes');
   const lastNo = wormLastTradeReference(card?.lastTradePrice, 'no');
+  const open = Boolean(card && market.state === 'open');
+  const showMobileBuyBar = isMobile && open && !error;
+  const tradeOutcome = tradeSelection && tradeSelection.routeOutcome === selectedOutcome
+    ? tradeSelection.outcome : selectedOutcome ?? 'yes';
+  const quotes = useWormQuoteView(open ? id : null);
+  const tradeOutcomes = open ? wormOutcomeOptions(localized, lang).map(option => ({
+    ...option,
+    buyQuote: wormDisplayedQuote(quotes, option.side, 'bestAsk'),
+    sellQuote: wormDisplayedQuote(quotes, option.side, 'bestBid'),
+  })) : [];
+
+  function chooseTradeOutcome(outcome) {
+    setTradeSelection({ routeOutcome: selectedOutcome, outcome });
+  }
+
+  function openBuyEstimate(outcome) {
+    setTradeSide('buy');
+    chooseTradeOutcome(outcome);
+    tradePanelRef.current?.focus({ preventScroll: true });
+    tradePanelRef.current?.scrollIntoView({ block: 'start' });
+  }
+
   return (
-    <main className="external-markets external-market-detail worm-catalog-detail">
+    <main className={`external-markets external-market-detail worm-catalog-detail${showMobileBuyBar ? ' points-mobile-buy-clearance' : ''}`}>
       <Link className="external-market-back" to={back} state={location.state?.returnState}>
         ← {backToEvent ? (en ? 'Back to event' : 'Volver al evento') : (en ? 'Back to markets' : 'Volver a mercados')}
       </Link>
@@ -334,6 +378,7 @@ function WormMarketDetail({ id, lang }) {
           <p className="external-original-title">
             {card.categoryLabel}{geo && ` · ${geo.approximate ? '≈ ' : ''}${geo.name}`}
           </p>
+          <WormMarketPageVolume marketId={id} lang={lang} />
           {['deportes', 'esports'].includes(card.category) && (
             <WormMarketTeams market={market} eventId={parent ? card.eventId : undefined} lang={lang} />
           )}
@@ -350,8 +395,8 @@ function WormMarketDetail({ id, lang }) {
           <div className="external-detail-primary">
             <MarketChart key={id} id={id} market={localized} lang={lang} initialOutcome={selectedOutcome} />
             {card && (
-              <>
-                {market.state === 'open' && <SnapshotPanel id={id} market={localized} lang={lang} />}
+              <div className="worm-market-information">
+                {open && <SnapshotPanel id={id} market={localized} lang={lang} />}
                 <section className="external-panel worm-market-facts" aria-labelledby="worm-facts-heading">
                   <h2 id="worm-facts-heading">{en ? 'Market details' : 'Datos del mercado'}</h2>
                   <dl>
@@ -365,16 +410,32 @@ function WormMarketDetail({ id, lang }) {
                       <dd>{market.provider}</dd></div>}
                   </dl>
                 </section>
-                {market.state === 'open' && <WormFeeEstimate key={selectedOutcome} market={localized}
-                  lang={lang} initialOutcome={selectedOutcome} />}
-              </>
+              </div>
             )}
           </div>
-          <aside className="external-detail-secondary">
-            {card && <OrderBook id={id} market={localized} lang={lang} initialOutcome={selectedOutcome} />}
-            {card && <MarketRules market={localized} lang={lang} inline />}
-          </aside>
+          {card && (
+            <aside className="external-detail-secondary worm-market-sidebar" aria-label={en ? 'Market actions and rules' : 'Operaciones y reglas del mercado'}>
+              {open && (
+                <section className="external-panel worm-trade-rail" ref={tradePanelRef} tabIndex={-1} aria-label={en ? 'Trade' : 'Operar'}>
+                  <WormFeeEstimate marketId={id} lang={lang} side={tradeSide} onSideChange={setTradeSide}
+                    outcome={tradeOutcome} onOutcomeChange={chooseTradeOutcome} outcomes={tradeOutcomes} />
+                </section>
+              )}
+              <div className="worm-market-information">
+                <OrderBook id={id} market={localized} lang={lang} initialOutcome={selectedOutcome} />
+                <MarketRules market={localized} lang={lang} inline />
+              </div>
+            </aside>
+          )}
         </div>
+      )}
+      {showMobileBuyBar && (
+        <MobileMarketBuyBar tradePanelRef={tradePanelRef} label={en ? 'Estimate a purchase' : 'Estimar una compra'}
+          outcomes={tradeOutcomes.map(option => ({
+            label: option.label,
+            percent: option.buyQuote && !option.buyQuote.reference ? Math.round(option.buyQuote.price * 100) : null,
+            onBuy: () => openBuyEstimate(option.side),
+          }))} />
       )}
     </main>
   );

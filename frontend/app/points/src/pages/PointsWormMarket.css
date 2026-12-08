@@ -30,7 +30,37 @@
 
 @media (width > 740px) {
   .external-detail-grid.worm-catalog-readouts {
-    grid-template-columns: minmax(0, 1fr) clamp(272px, 25vw, 344px);
+    grid-template-columns: minmax(0, 1fr) clamp(300px, 30vw, 360px);
+  }
+}
+
+.worm-market-information {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+}
+
+.worm-trade-rail {
+  scroll-margin-block-start: 80px;
+}
+
+.worm-trade-rail:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 3px;
+}
+
+@media (width <= 740px) {
+  .worm-catalog-detail.points-mobile-buy-clearance {
+    padding-block-end: max(40px, var(--points-mobile-buy-clearance));
+  }
+
+  .worm-catalog-readouts > :is(.external-detail-primary, .worm-market-sidebar) {
+    display: contents;
+  }
+
+  .worm-catalog-readouts .worm-trade-rail {
+    grid-row: 2;
+    scroll-margin-block-start: 112px;
   }
 }
 
@@ -105,6 +135,29 @@
   color: var(--text-secondary);
   font: 500 11px/1.4 var(--font-body);
 }
+
+.worm-recent-closes,
+.worm-recent-closes ul {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.worm-recent-closes {
+  color: var(--text-secondary);
+  font: 500 11px/1.4 var(--font-body);
+}
+
+.worm-recent-closes ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: 600 11px/1.4 var(--font-mono);
+}
+
+.worm-recent-closes li[data-direction="1"] { color: var(--yes); }
+.worm-recent-closes li[data-direction="-1"] { color: var(--red); }
 
 .worm-quotes table {
   width: 100%;
@@ -182,10 +235,8 @@
 }
 
 .worm-fee-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--points-space-2);
+  display: grid;
+  gap: var(--points-space-3);
   margin-top: var(--points-space-3);
 }
 
@@ -194,8 +245,101 @@
   max-width: 100%;
 }
 
+.worm-fee-controls .points-ui-tabs button {
+  flex: 1 1 auto;
+  min-height: 36px;
+}
+
+.worm-fee-outcomes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--points-space-2);
+}
+
+.worm-fee-outcomes button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+  min-height: 44px;
+  padding: 6px var(--points-space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--points-radius-sm);
+  background: var(--points-control);
+  color: var(--outcome-ink);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  font: 700 var(--text-sm) var(--font-body);
+}
+
+.worm-fee-outcome--yes {
+  --outcome-ink: var(--points-yes-ink);
+}
+
+.worm-fee-outcome--no {
+  --outcome-ink: var(--points-no-ink);
+}
+
+.worm-fee-outcomes button[aria-pressed='true'] {
+  border-color: currentColor;
+  background: color-mix(in srgb, currentColor 12%, var(--points-control));
+}
+
+.worm-fee-input {
+  display: grid;
+  gap: var(--points-space-1);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.worm-fee-input input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.worm-fee-input input[aria-invalid='true'] {
+  border-color: var(--points-no-ink);
+}
+
+.worm-fee-payout {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--points-space-2);
+  padding-block: var(--points-space-3);
+  margin-block-start: var(--points-space-3);
+  border-block-start: 1px solid var(--border);
+  font-size: var(--text-sm);
+}
+
+.worm-fee-payout > div > small {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-secondary);
+}
+
+.worm-fee-breakdown summary {
+  padding: var(--points-space-2) var(--points-space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--points-radius-sm);
+  background: var(--points-control);
+  cursor: pointer;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.worm-fee-breakdown summary:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 2px;
+}
+
 .worm-fee-breakdown dl {
-  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr));
   column-gap: var(--points-space-4);
 }
 

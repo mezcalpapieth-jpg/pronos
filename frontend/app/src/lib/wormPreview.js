@@ -2,6 +2,8 @@ import { WORM_CARD_BOOK_BATCH_SIZE } from '../../../shared/worm-card-books.js';
 import { validWormGeoFilter } from '../../../shared/worm-geography.js';
 import { WORM_HISTORY_RANGES } from '../../../shared/worm-history.js';
 import { validWormTopicCutoff, wormTopicFilter } from '../../../shared/worm-topic-filters.js';
+import { wormTradeAmount } from '../../../shared/worm-trade-amounts.js';
+import { WORM_CACHED_VOLUME_BATCH_SIZE } from '../../../shared/worm-volumes.js';
 import { validWormEventId } from './wormRoutes.js';
 
 const ENDPOINT = '/api/worm-preview';
@@ -36,6 +38,14 @@ const PUBLIC_READS = ['markets', 'resolved_markets', 'featured', 'market', 'hist
 const validSnapshot = (result, id) => result?.source === 'worm' && result.readOnly === true
   && result.marketId === id && result.quoteOutcome === 'yes' && Number.isFinite(Date.parse(result.observedAt))
   && result.price && result.liquidity && result.movement && Array.isArray(result.sparkline);
+const validKnownVolume = row => Number.isFinite(row?.totalVolume) && row.totalVolume >= 0
+  && typeof row.observedAt === 'string' && Number.isFinite(Date.parse(row.observedAt)) && typeof row.stale === 'boolean';
+
+function validCachedVolumes(rows, ids) {
+  return Array.isArray(rows) && rows.length <= ids.length
+    && rows.every(row => ids.includes(row?.id) && validKnownVolume(row))
+    && new Set(rows.map(row => row.id)).size === rows.length;
+}
 
 function validMarketPage(result, maximum) {
   return Array.isArray(result.markets) && result.markets.length <= maximum && result.markets.every(validMarket)
@@ -252,6 +262,29 @@ export function createWormPreviewClient({ fetchImpl = globalThis.fetch, timeoutM
       }
       return { markets: result.markets, nextOffset: result.nextOffset ?? null, retryAfterMs: retryDelay(result.retryAfterMs) };
     },
+    async cachedMarketVolumes(ids, { signal } = {}) {
+      if (!Array.isArray(ids) || !ids.length || ids.length > WORM_CACHED_VOLUME_BATCH_SIZE
+        || !ids.every(marketId) || new Set(ids).size !== ids.length) {
+        throw new Error('Selecciona mercados de la lista.');
+      }
+      const result = await request({ view: 'cached_volumes', marketIds: [...ids].sort().join(',') }, signal);
+      if (result.source !== 'worm' || result.readOnly !== true || !validCachedVolumes(result.markets, ids)) {
+        throw new Error('El volumen recibido no corresponde a los mercados seleccionados.');
+      }
+      return result;
+    },
+    async marketVolume(id, { signal } = {}) {
+      if (!marketId(id)) throw new Error('Selecciona un mercado de la lista.');
+      const result = await request({ view: 'market_volume', marketId: id }, signal);
+      const { volume } = result;
+      const missing = volume?.totalVolume === null && volume.observedAt === null && volume.stale === false;
+      if (result.source !== 'worm' || result.readOnly !== true || volume?.id !== id
+        || (!missing && !validKnownVolume(volume))) {
+        throw new Error('El volumen recibido no corresponde al mercado seleccionado.');
+      }
+      const retryAfterMs = retryDelay(result.retryAfterMs);
+      return { source: 'worm', readOnly: true, volume, ...(retryAfterMs != null ? { retryAfterMs } : {}) };
+    },
     async market(id, { signal, lang = 'en' } = {}) {
       if (!marketId(id)) throw new Error('Selecciona un mercado de la lista.');
       const result = await request({ view: 'market', marketId: id, ...(lang === 'es' ? { lang } : {}) }, signal);
@@ -320,21 +353,23 @@ export function createWormPreviewClient({ fetchImpl = globalThis.fetch, timeoutM
         throw new Error('Los precios recibidos no corresponden a los mercados seleccionados.');
       }
       const { volumes } = result;
-      const validVolumes = Array.isArray(volumes) && volumes.length <= marketIds.length
-        && volumes.every(row => marketIds.includes(row?.id) && Number.isFinite(row.totalVolume)
-          && row.totalVolume >= 0 && Number.isFinite(Date.parse(row.observedAt)) && typeof row.stale === 'boolean')
-        && new Set(volumes.map(row => row.id)).size === volumes.length;
+      const validVolumes = validCachedVolumes(volumes, marketIds);
       return { books: result.books, retryAfterMs: retryDelay(result.retryAfterMs), ...(validVolumes ? { volumes } : {}) };
     },
     async trade(input, { signal } = {}) {
-      if (!['buy', 'sell'].includes(input.side) || !WORM_TICKETS_MXN.includes(input.mxnAmount)) {
-        throw new Error('Selecciona una operación y un monto válido.');
-      }
+      const amount = wormTradeAmount(input, WORM_TICKETS_MXN);
+      if (!amount) throw new Error('Selecciona una operación y un monto válido.');
       const result = await request({
-        view: 'trade', ...selected(input), side: input.side, mxnAmount: input.mxnAmount,
+        view: 'trade', ...selected(input), side: input.side, ...amount,
       }, signal);
       if (result.marketId !== input.marketId || result.outcome !== input.outcome
-        || result.side !== input.side || Number(result.mxnAmount) !== input.mxnAmount || result.executable !== false) {
+        || result.side !== input.side || result.executable !== false
+        || (amount.mxnAmount != null && Number(result.mxnAmount) !== amount.mxnAmount)
+        || (amount.maxSpendMxn != null && (result.maxSpendMxn !== amount.maxSpendMxn || result.readOnly !== true
+          || result.amountBasis !== 'max_spend' || !['within_budget', 'exceeds_budget', 'unverified'].includes(result.budgetStatus)
+          || (result.budgetStatus === 'exceeds_budget' && result.status !== 'unavailable')))
+        || (amount.shareAmount != null && (result.shareAmount !== amount.shareAmount || result.readOnly !== true
+          || result.amountBasis !== 'exact_shares'))) {
         throw new Error('La simulación recibida no corresponde a esta operación.');
       }
       return result;

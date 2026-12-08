@@ -199,6 +199,105 @@ test('card books read one batch of existing volume records without requesting Wo
   assert.deepEqual(wormCalls, ids);
 });
 
+test('detail volume reads one stats URL using the pages lane and shares fresh and stale cache data', async () => {
+  const [detailId, unknownId, malformedId] = [0, 1, 2].map(childId);
+  const records = new Map();
+  const locks = new Set();
+  const calls = [];
+  let timestamp = NOW;
+  let retryAfterMs = 0;
+  const store = {
+    async read(key) { return records.get(key); },
+    async readMany(keys) { return keys.map(key => records.get(key)); },
+    async acquire(key) {
+      if (locks.has(key)) return false;
+      locks.add(key);
+      return true;
+    },
+    async release(key) { locks.delete(key); },
+    async publish(key, _owner, record) {
+      records.set(key, record);
+      locks.delete(key);
+      return true;
+    },
+    async reserve(lane) {
+      assert.equal(lane, 'pages');
+      return retryAfterMs ? { ok: false, retryAfterMs } : { ok: true };
+    },
+  };
+  const handler = createWormPreviewHandler({ env: { WORM_PREVIEW_ENABLED: 'true', VERCEL: '1' },
+    now: () => timestamp, sharedStore: store, fetchImpl: async (target, options) => {
+      calls.push(target);
+      assert.equal(options.credentials, 'omit');
+      if (target.endsWith('/' + unknownId + '/stats/')) return Response.json({}, { status: 404 });
+      if (target.endsWith('/' + malformedId + '/stats/')) return Response.json({ data: { total_volume: '-5' } });
+      return Response.json({ data: { total_volume: '0.00' }, error: null });
+    } });
+  const path = id => 'view=market_volume&marketId=' + id;
+  assert.equal((await request(handler, path(detailId), 'POST')).code, 405);
+  assert.equal((await request(handler, path('../stats'))).code, 400);
+  assert.equal((await request(handler, path(detailId) + '&marketId=' + malformedId)).code, 400);
+  assert.equal(calls.length, 0);
+
+  const detail = await request(handler, path(detailId));
+  const zero = { id: detailId, totalVolume: 0, observedAt: new Date(NOW).toISOString(), stale: false };
+  assert.equal(detail.headers['Cache-Control'], 'no-store');
+  assert.equal(detail.body.policy.tradingEnabled, false);
+  assert.deepEqual(detail.body.data, { source: 'worm', readOnly: true, volume: zero });
+  assert.deepEqual((await request(handler, path(detailId))).body.data, detail.body.data);
+  assert.deepEqual(calls, ['https://api.worm.wtf/markets/' + detailId + '/stats/']);
+
+  const unavailable = id => ({ id, totalVolume: null, observedAt: null, stale: false });
+  assert.deepEqual((await request(handler, path(unknownId))).body.data.volume, unavailable(unknownId));
+  assert.deepEqual((await request(handler, path(malformedId))).body.data.volume, unavailable(malformedId));
+  assert.equal(calls.length, 3);
+
+  timestamp += 300_001;
+  retryAfterMs = 42_000;
+  const stale = await request(handler, path(detailId));
+  assert.deepEqual(stale.body.data, { source: 'worm', readOnly: true, volume: { ...zero, stale: true }, retryAfterMs });
+  assert.equal(calls.length, 3);
+  const cached = await request(handler, 'view=cached_volumes&marketIds=' + [detailId, unknownId, malformedId].join(','));
+  assert.deepEqual(cached.body.data.markets, [stale.body.data.volume]);
+});
+
+test('the batched display endpoint only reads retained stats from the cache', async () => {
+  const [fresh, stale, invalid, expired, unknown] = [0, 1, 2, 3, 4].map(childId);
+  const known = (id, totalVolume) => ({ id, totalVolume, observedAt: new Date(NOW - 1_000).toISOString(), stale: false });
+  const key = id => wormSharedReadStoreKey('market-volume:v1:' + id);
+  const records = new Map([
+    [key(fresh), { data: known(fresh, 0), freshUntil: NOW + 100, staleUntil: NOW + 200 }],
+    [key(stale), { data: known(stale, 100), freshUntil: NOW - 100, staleUntil: NOW + 100 }],
+    [key(invalid), { data: known(invalid, -1), freshUntil: NOW + 100, staleUntil: NOW + 200 }],
+    [key(expired), { data: known(expired, 10), freshUntil: NOW - 200, staleUntil: NOW - 100 }],
+  ]);
+  const reads = [];
+  let redisError = false;
+  const store = { async readMany(keys) {
+    reads.push(keys);
+    if (redisError) throw new Error('test Redis read failure');
+    return keys.map(key => records.get(key));
+  } };
+  const handler = createWormPreviewHandler({ env: { WORM_PREVIEW_ENABLED: 'true' }, now: () => NOW,
+    sharedStore: store, fetchImpl: async () => {
+      assert.fail('cached_volumes must never contact Worm');
+    } });
+  const ids = [fresh, stale, invalid, expired, unknown];
+  const query = 'view=cached_volumes&marketIds=' + ids.join(',');
+  for (const invalidIds of ['', 'bad', [fresh, fresh].join(','), Array.from({ length: 33 }, (_, i) => childId(i)).join(',')]) {
+    assert.equal((await request(handler, 'view=cached_volumes&marketIds=' + invalidIds)).code, 400);
+  }
+  assert.equal(reads.length, 0);
+  const result = await request(handler, query);
+  assert.equal(result.code, 200);
+  assert.equal(result.headers['Cache-Control'], 'no-store');
+  assert.deepEqual(result.body.data, { source: 'worm', readOnly: true,
+    markets: [known(fresh, 0), { ...known(stale, 100), stale: true }] });
+  assert.deepEqual(reads, [ids.map(key)]);
+  redisError = true;
+  assert.deepEqual((await request(handler, query)).body.data.markets, []);
+});
+
 test('the Redis reader uses one MGET for cache keys in their requested order', async () => {
   const commands = [];
   const record = { data: { totalVolume: 0 } };

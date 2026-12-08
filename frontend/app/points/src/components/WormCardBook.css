@@ -80,3 +80,11 @@
 .worm-card-volume small {
   font-size: inherit;
 }
+
+.worm-page-volume {
+  margin: 8px 0;
+}
+
+.worm-page-volume .worm-card-volume {
+  font-size: 13px;
+}
