@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { WORM_SOLANA_DEMO } from '../shared/worm-solana-demo.js';
+import { wormContractIsOpen } from './_lib/worm-contest.js';
+import tournamentSnapshot from './_lib/worm-tournament-catalog.data.json' with { type: 'json' };
 import recordingSession from './solana-recording-session.js';
 
 const host = 'pronos-git-worm-tournament-team.vercel.app';
@@ -12,6 +14,8 @@ const simon = 'simon@pronos.io';
 const code = `PronosA-${randomBytes(20).toString('hex')}`;
 const otherCode = `PronosB-${randomBytes(20).toString('hex')}`;
 const sha256 = value => createHash('sha256').update(value).digest('hex');
+const rehearsalTime = Date.parse('2026-12-08T17:00:00Z');
+const rehearsalMarkets = tournamentSnapshot.markets.filter(market => wormContractIsOpen(market, rehearsalTime));
 const env = {
   VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'worm-tournament', VERCEL_BRANCH_URL: host,
   VERCEL_URL: 'pronos-build-team.vercel.app', WORM_SOLANA_RECORDING_DEMO: 'true',
@@ -69,14 +73,18 @@ test('recording guests start at zero and cannot self-grant admin, funds, trades 
   const login = request({ body: { action: 'login', email: 'Guest@Example.invalid' } });
   assert.equal(login.code, 200);
   assert.deepEqual(login.body.session, {
-    role: 'guest', email: 'guest@example.invalid', balanceMinor: 0, walletApproved: false, trade: null, withdrawal: null,
+    role: 'guest', email: 'guest@example.invalid', balanceMinor: 0, walletApproved: false, funded: false,
+    trade: null, withdrawal: null, lastTrade: null, positions: [],
   });
   assert.match(login.setCookie, /^pronos_sol_recording=.*; Path=\/solana; Max-Age=28800; HttpOnly; Secure; SameSite=Strict$/);
   const approved = request({ body: { action: 'approve_wallet' }, cookie: login.cookie });
   assert.equal(approved.body.session.walletApproved, true);
   assert.equal(approved.body.session.balanceMinor, 0);
   for (const body of [
-    { action: 'add_demo_funds' }, { action: 'reset' }, { action: 'buy', side: 'yes', amountMinor: 2500 },
+    { action: 'add_demo_funds' }, { action: 'add_demo_funds', amountMinor: 75_050 },
+    { action: 'reset' }, { action: 'buy', side: 'yes', amountMinor: 2500 },
+    { action: 'trade_buy', marketId: rehearsalMarkets[0].id, side: 'yes', amountMinor: 2500, priceBps: 5000 },
+    { action: 'trade_sell', marketId: rehearsalMarkets[0].id, side: 'yes', sharesMinor: 2500, priceBps: 5000 },
     { action: 'withdraw_spei', amountMinor: 10000 },
   ]) assert.equal(request({ body, cookie: approved.cookie }).body.error, 'recording_admin_required');
   assert.equal(request({ body: { action: 'login', email: 'guest@example.invalid', code } }).code, 400);
@@ -93,7 +101,10 @@ test('each exact admin email requires its own case-sensitive code and produces a
   assert.equal(req({ action: 'login', email: fran, code: code.toLowerCase() }).body.error, 'recording_invalid_code');
   assert.equal(req({ action: 'login', email: simon, code }).body.error, 'recording_invalid_code');
   const login = req({ action: 'login', email: fran, code });
-  assert.deepEqual(login.body.session, { role: 'admin', email: fran, balanceMinor: 0, walletApproved: false, trade: null, withdrawal: null });
+  assert.deepEqual(login.body.session, {
+    role: 'admin', email: fran, balanceMinor: 0, walletApproved: false, funded: false,
+    trade: null, withdrawal: null, lastTrade: null, positions: [],
+  });
   assert.equal(req({ action: 'login', email: simon, code: otherCode }).body.session.role, 'admin');
   const stake = { action: 'buy', side: 'yes', amountMinor: 2500 };
   assert.equal(req(stake, login.cookie).body.error, 'recording_wallet_approval_required');
@@ -101,6 +112,7 @@ test('each exact admin email requires its own case-sensitive code and produces a
   assert.equal(req(stake, approved.cookie).body.error, 'recording_insufficient_demo_funds');
   const funded = req({ action: 'add_demo_funds' }, approved.cookie);
   assert.equal(funded.body.session.balanceMinor, 25000);
+  assert.equal(funded.body.session.funded, true);
   assert.equal(req({ ...stake, amountMinor: 2499 }, funded.cookie).body.error, 'recording_invalid_amount');
   assert.equal(req({ ...stake, marketId: 'other-market' }, funded.cookie).body.error, 'recording_invalid_input');
   const bought = req(stake, funded.cookie);
@@ -108,6 +120,7 @@ test('each exact admin email requires its own case-sensitive code and produces a
   const { id, ...trade } = bought.body.session.trade;
   assert.match(id, /^sim-/);
   assert.deepEqual(trade, { marketId: WORM_SOLANA_DEMO.marketId, side: 'yes', amountMinor: 2500, priceMinor: 50, shares: 50 });
+  assert.deepEqual(bought.body.session.positions, [{ marketId: WORM_SOLANA_DEMO.marketId, side: 'yes', sharesMinor: 5000, costMinor: 2500, title: 'Baja a 50' }]);
   assert.deepEqual(request({ cookie: bought.cookie }).body, bought.body);
   assert.equal(req(stake, bought.cookie).body.error, 'recording_trade_completed');
   const withdrawal = { action: 'withdraw_spei', amountMinor: 10000 };
@@ -130,4 +143,110 @@ test('each exact admin email requires its own case-sensitive code and produces a
   const loggedOut = req({ action: 'logout' }, reset.cookie);
   assert.equal(loggedOut.body.session, null);
   assert.match(loggedOut.setCookie, /Max-Age=0/);
+});
+
+test('a presenter can choose a bounded amount in cents once per recording run', (t) => {
+  t.mock.method(globalThis, 'fetch', () => assert.fail('recording mode must never call a service'));
+  const req = (body, cookie) => request({ body, cookie, ip: '192.0.2.3' });
+  const funding = amountMinor => ({ action: 'add_demo_funds', amountMinor });
+  const login = req({ action: 'login', email: simon, code: otherCode });
+  assert.equal(req(funding(75_050)).body.error, 'recording_login_required');
+  assert.equal(req(funding(75_050), login.cookie).body.error, 'recording_wallet_approval_required');
+  const approved = req({ action: 'approve_wallet' }, login.cookie);
+  for (const amountMinor of [null, '25000', 4_999, 5_000.5, 1_000_001, Number.MAX_SAFE_INTEGER + 1]) {
+    const invalid = req(funding(amountMinor), approved.cookie);
+    assert.equal(invalid.code, 400);
+    assert.equal(invalid.body.error, 'recording_invalid_funding_amount');
+    assert.equal(invalid.setCookie, undefined);
+  }
+  assert.equal(req({ ...funding(75_050), extra: true }, approved.cookie).body.error, 'recording_invalid_input');
+  assert.equal(req(funding(5_000), approved.cookie).body.session.balanceMinor, 5_000);
+
+  const funded = req(funding(75_050), approved.cookie);
+  assert.equal(funded.body.session.balanceMinor, 75_050);
+  assert.equal(req(funding(80_000), funded.cookie).body.error, 'recording_funding_completed');
+  assert.equal(req({ action: 'buy', side: 'yes', amountMinor: 25_050 }, funded.cookie).body.error, 'recording_invalid_amount');
+
+  const reset = req({ action: 'reset' }, funded.cookie);
+  assert.equal(reset.body.session.balanceMinor, 0);
+  const approvedAgain = req({ action: 'approve_wallet' }, reset.cookie);
+  assert.equal(req(funding(1_000_000), approvedAgain.cookie).body.session.balanceMinor, 1_000_000);
+});
+
+test('recording buys and sells settle in cents and persist positions and prorated cost in the cookie', (t) => {
+  t.mock.method(globalThis, 'fetch', () => assert.fail('recording mode must never call a service'));
+  t.mock.timers.enable({ apis: ['Date'], now: rehearsalTime });
+  const req = (body, cookie) => request({ body, cookie, ip: '192.0.2.4' });
+  const [{ id: marketId, title }] = rehearsalMarkets;
+  const buy = { action: 'trade_buy', marketId, side: 'yes', amountMinor: 1234, priceBps: 3333 };
+  const sell = { action: 'trade_sell', marketId, side: 'yes', sharesMinor: 1000, priceBps: 4321 };
+  assert.equal(req(buy).body.error, 'recording_login_required');
+  const login = req({ action: 'login', email: fran, code });
+  assert.equal(req(buy, login.cookie).body.error, 'recording_wallet_approval_required');
+  const approved = req({ action: 'approve_wallet' }, login.cookie);
+  assert.equal(req(buy, approved.cookie).body.error, 'recording_insufficient_demo_funds');
+  const funded = req({ action: 'add_demo_funds', amountMinor: 75050 }, approved.cookie);
+  for (const priceBps of [0, 10000, 3333.5, '3333']) {
+    assert.equal(req({ ...buy, priceBps }, funded.cookie).body.error, 'recording_invalid_amount');
+  }
+  for (const id of ['unknown', tournamentSnapshot.markets.find(market => market.state === 'resolved').id]) {
+    assert.equal(req({ ...buy, marketId: id }, funded.cookie).body.error, 'recording_market_unavailable');
+  }
+  assert.equal(req({ ...buy, action: 'trade_sell' }, funded.cookie).body.error, 'recording_invalid_input');
+  assert.equal(req({ ...buy, amountMinor: 25_001 }, funded.cookie).body.error, 'recording_invalid_amount');
+  assert.equal(req(sell, funded.cookie).body.error, 'recording_insufficient_shares');
+
+  const bought = req(buy, funded.cookie);
+  assert.equal(bought.body.session.balanceMinor, 73816);
+  assert.deepEqual(bought.body.session.positions, [{ marketId, side: 'yes', sharesMinor: 3702, costMinor: 1234, title }]);
+  assert.deepEqual(bought.body.session.lastTrade, { marketId, side: 'yes', kind: 'buy', amountMinor: 1234, sharesMinor: 3702, priceBps: 3333 });
+  assert.equal(req({ ...sell, side: 'no' }, bought.cookie).body.error, 'recording_insufficient_shares');
+  assert.equal(req({ ...sell, sharesMinor: 3703 }, bought.cookie).body.error, 'recording_insufficient_shares');
+
+  const sold = req(sell, bought.cookie);
+  assert.equal(sold.body.session.balanceMinor, 74248);
+  assert.deepEqual(sold.body.session.positions, [{ marketId, side: 'yes', sharesMinor: 2702, costMinor: 901, title }]);
+  assert.deepEqual(sold.body.session.lastTrade, { marketId, side: 'yes', kind: 'sell', amountMinor: 432, sharesMinor: 1000, priceBps: 4321 });
+  assert.deepEqual(req(undefined, sold.cookie).body, sold.body);
+  const rebought = req({ ...buy, amountMinor: 500, priceBps: 5000 }, sold.cookie);
+  assert.deepEqual(rebought.body.session.positions, [{ marketId, side: 'yes', sharesMinor: 3702, costMinor: 1401, title }]);
+  const closed = req({ ...sell, sharesMinor: 3702 }, rebought.cookie);
+  assert.deepEqual(closed.body.session.positions, []);
+  assert.equal(closed.body.session.balanceMinor, 75347);
+  assert.equal(closed.body.session.funded, true);
+});
+
+test('the recording portfolio stays readable at its six-position limit and rejects an expired Worm contract', (t) => {
+  t.mock.method(globalThis, 'fetch', () => assert.fail('recording mode must never call a service'));
+  const expiring = rehearsalMarkets.find(market => Number.isFinite(Date.parse(market.resolutionAt)));
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse(expiring.resolutionAt) });
+  const req = (body, cookie) => request({ body, cookie, ip: '192.0.2.5' });
+  const login = req({ action: 'login', email: fran, code });
+  const approved = req({ action: 'approve_wallet' }, login.cookie);
+  let latest = req({ action: 'add_demo_funds' }, approved.cookie);
+  const buy = marketId => ({ action: 'trade_buy', marketId, side: 'yes', amountMinor: 500, priceBps: 5000 });
+  assert.equal(req(buy(expiring.id), latest.cookie).body.error, 'recording_market_unavailable');
+  const ids = tournamentSnapshot.markets.filter(market => wormContractIsOpen(market, Date.now())).slice(0, 7).map(market => market.id);
+  for (const id of ids.slice(0, 6)) {
+    latest = req(buy(id), latest.cookie);
+    assert.equal(latest.code, 200);
+  }
+  assert.equal(req(buy(ids[6]), latest.cookie).body.error, 'recording_position_limit');
+  assert.deepEqual(req(undefined, latest.cookie).body, latest.body);
+  assert.equal(req(buy(ids[0]), latest.cookie).body.session.positions.length, 6);
+});
+
+test('a session from the older pinned-market recording retains its balance and purchase', () => {
+  const { marketId } = WORM_SOLANA_DEMO;
+  const trade = { id: 'sim-legacy', marketId, side: 'no', amountMinor: 2500, priceMinor: 50, shares: 50 };
+  const state = { role: 'admin', email: fran, exp: Date.now() + 60_000, balanceMinor: 22500, walletApproved: true, trade };
+  const payload = Buffer.from(JSON.stringify(state)).toString('base64url');
+  const signed = createHmac('sha256', Buffer.from(env.WORM_SOLANA_RECORDING_SECRET, 'hex'))
+    .update(`solana-recording/v1:${origin}:${payload}`).digest('base64url');
+  const { session } = request({ cookie: `pronos_sol_recording=${payload}.${signed}` }).body;
+  assert.deepEqual(session.trade, trade);
+  assert.equal(session.balanceMinor, 22500);
+  assert.equal(session.funded, true);
+  assert.deepEqual(session.positions, [{ marketId, side: 'no', sharesMinor: 5000, costMinor: 2500, title: 'Baja a 50' }]);
+  assert.deepEqual(session.lastTrade, { marketId, side: 'no', kind: 'buy', amountMinor: 2500, sharesMinor: 5000, priceBps: 5000 });
 });

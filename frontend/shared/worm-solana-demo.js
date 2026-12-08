@@ -5,6 +5,13 @@ export const WORM_SOLANA_DEMO = Object.freeze({
 });
 export const WORM_SOLANA_PROGRAM_ID = 'FRpkfFXXLHqiqX7gXjcUqbbnLFfVYkyjkTFy8ZaGJAAJ';
 
+export const SOLANA_RECORDING_FUNDING = Object.freeze({
+  defaultMinor: 25_000,
+  minMinor: 5_000,
+  maxMinor: 1_000_000,
+});
+export const SOLANA_RECORDING_PURCHASE_MAX_MINOR = 25_000;
+
 // Devnet market cycles the hosted demo accepts. A later cycle reuses the same
 // config, mint and vault with a fresh market and trading cutoff.
 export const WORM_SOLANA_DEMO_CYCLES = Object.freeze([1050, 1051, 1052]);
