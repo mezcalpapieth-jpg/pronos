@@ -264,7 +264,7 @@ test('a provider 429 labels retained data stale and pauses cold chart calls acro
   const warmChart = await request(newHandler(), chartQuery(MARKET_ID));
   assert.equal(warmChart.code, 200);
 
-  advance(31_000);
+  advance(61_000);
   status = 429;
   const fallback = await request(newHandler(), cardsQuery(MARKET_ID), 2);
   assert.equal(fallback.code, 200);

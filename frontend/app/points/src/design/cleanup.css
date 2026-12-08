@@ -101,12 +101,23 @@ input[type="checkbox"] {
   margin-inline: auto;
 }
 
+.points-partners-grid--five {
+  grid-template-columns: repeat(5, minmax(160px, 1fr));
+  max-width: 1160px;
+  overflow-x: auto;
+  padding-block-end: var(--points-space-1);
+}
+
 .points-partner {
   display: block;
   padding: var(--points-space-5);
   border-radius: var(--points-radius-md);
   background: var(--surface1);
   text-decoration: none;
+}
+
+.points-partners-grid--five .points-partner {
+  padding: var(--points-space-4);
 }
 
 .points-partner:hover,

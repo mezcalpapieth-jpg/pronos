@@ -730,7 +730,7 @@ export default function PointsHome({ onOpenLogin }) {
           <div className="section-title">{t('points.home.partners.title')}</div>
         </div>
 
-        <div className="points-partners-grid">
+        <div className={`points-partners-grid${showDyneroxPartner ? ' points-partners-grid--five' : ''}`}>
           {[
             { name: 'Turnkey',   href: 'https://turnkey.com', role: t('points.home.partners.turnkey.role'),   description: t('points.home.partners.turnkey.desc') },
             { name: 'Bitso',     href: 'https://bitso.com',   role: t('points.home.partners.bitso.role'),     description: t('points.home.partners.bitso.desc') },
