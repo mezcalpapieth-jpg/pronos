@@ -253,7 +253,6 @@ export default function WormHotCarousel({ markets, lang }) {
                         height={isMobile ? 180 : 220}
                         initialRange="24h"
                         showRanges={false}
-                        fitDomain
                         seed={event.key}
                       />
                     )}

@@ -4,6 +4,7 @@ import { WORM_HISTORY_RANGES } from '../../../../shared/worm-history.js';
 import { wormClient } from '../lib/useWormCatalog.js';
 import { localizeWormMarket } from '../lib/wormDiscovery.js';
 import { wormLastTradeReference } from '../lib/wormMarketDisplay.js';
+import { wormChartTop } from '../lib/wormChartZoom.js';
 import { Tabs } from '../ui/index.jsx';
 import WormTradeTicker from './WormTradeTicker.jsx';
 import './WormEventChart.css';
@@ -41,7 +42,7 @@ export function topWormMarketsByVolume(markets, volumes, limit = 4) {
     .map(entry => entry.market);
 }
 
-export default function WormEventChart({ markets, volumes, lang, height = 240, initialRange = '7d', showRanges = true, seed = '', fitDomain = false }) {
+export default function WormEventChart({ markets, volumes, lang, height = 240, initialRange = '7d', showRanges = true, seed = '' }) {
   const en = lang === 'en';
   const [range, setRange] = useState(initialRange);
   const top = useMemo(() => topWormMarketsByVolume(markets, volumes), [markets, volumes]);
@@ -88,17 +89,9 @@ export default function WormEventChart({ markets, volumes, lang, height = 240, i
     return { key: market.id, label: localizeWormMarket(market, lang).title, color: WORM_EVENT_LINE_COLORS[index], data, current };
   });
   const lines = legend.filter(line => line.data.length > 1);
-  // The carousel zooms the axis to the data so small moves are visible; pages keep 0–100.
-  let domainMin = 0;
-  let domainMax = 100;
-  if (fitDomain && lines.length) {
-    const values = lines.flatMap(line => line.data.map(point => point.p));
-    const low = Math.min(...values);
-    const high = Math.max(...values);
-    const pad = Math.max(2, (high - low) * 0.15);
-    domainMin = Math.max(0, Math.floor(low - pad));
-    domainMax = Math.min(100, Math.ceil(high + pad));
-  }
+  // Zoom so the highest line fills most of the chart (9.7% -> axis to 15%).
+  const domainMin = 0;
+  const domainMax = wormChartTop(lines.flatMap(line => line.data.map(point => point.p)));
 
   return (
     <div className="worm-event-chart" aria-busy={!settled}>
