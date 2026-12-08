@@ -5,7 +5,6 @@ import { useIsMobile } from '@app/lib/useIsMobile.js';
 import { WORM_HISTORY_RANGES } from '../../../../shared/worm-history.js';
 import { validWormEventId, wormEventPath } from '@app/lib/wormRoutes.js';
 import MultiSparkline from '@app/components/MultiSparkline.jsx';
-import { priceDomain } from '@app/components/Sparkline.jsx';
 import { MarketRules, WormMarketSchedule, odds, time } from '@app/components/WormMarketReadout.jsx';
 import { wormClient } from '../lib/useWormCatalog.js';
 import { useWormQuoteView } from '../lib/useWormQuoteView.js';
@@ -55,12 +54,10 @@ function MarketChart({ id, market, lang, initialOutcome }) {
   // Worm timestamps buckets at their start. Plot each close when the bucket ends.
   const points = selectedSeries?.data.map(point => ({ ...point, t: point.t + intervalSeconds }));
   const latest = points?.at(-1);
-  const hasGaps = points?.some((point, index) => index > 0 && point.t - points[index - 1].t > intervalSeconds);
   const locale = en ? 'en-US' : 'es-MX';
   const percent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 });
   const formatPrice = value => percent.format(value / 100);
   const closedAt = latest && new Date(latest.t * 1000);
-  const domain = latest && priceDomain(points.map(point => point.p));
 
   return (
     <Card className="worm-chart" aria-labelledby="worm-chart-heading" aria-busy={!active}>
@@ -83,11 +80,10 @@ function MarketChart({ id, market, lang, initialOutcome }) {
         {latest ? (
           <MultiSparkline
             key={outcome} series={[{ key: outcome, label, color, data: points }]}
-            height={240} strokeWidth={2} domainMin={domain.min} domainMax={domain.max}
+            height={240} strokeWidth={1.5} domainMin={0} domainMax={100}
             showActivity={false} showLegend={false} showEndValue formatValue={formatPrice}
             inspectionLabel={en ? 'Price history. Use the arrow keys to inspect prices.' : 'Historial de precios. Usa las flechas para consultar los precios.'}
             timeZone={CHART_TIME_ZONE} timeMin={history.startTime} timeMax={history.endTime}
-            maxGapSeconds={intervalSeconds} connectGaps
           />
         ) : (
           <p className="worm-chart-status" role={active?.error ? 'alert' : 'status'}>
@@ -97,9 +93,8 @@ function MarketChart({ id, market, lang, initialOutcome }) {
           </p>
         )}
         <footer className="worm-chart-footer">
-          {latest && (hasGaps || selectedSeries.derived) && (
+          {latest && selectedSeries.derived && (
             <div className="worm-chart-notes">
-              {hasGaps && <small>{en ? 'Faint segments carry forward the last close.' : 'Los tramos tenues conservan el cierre anterior.'}</small>}
               {selectedSeries.derived && <small>{label} = 100% − {outcomeLabel(market, 'yes', lang)}</small>}
             </div>
           )}
