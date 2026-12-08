@@ -4,6 +4,7 @@ import {
 } from '@app/lib/pointsAuth.js';
 import { Button, Modal, Tabs } from '../ui/index.jsx';
 import OnRampSandbox from './OnRampSandbox.jsx';
+import OffRampSandbox from './OffRampSandbox.jsx';
 import {
   formatPilotUnits, pilotRequest, pilotWallets, verifiedSignedBytes, verifyPilotConfig,
   verifyPilotOperation, verifyPilotPosition, verifyPilotTransaction, verifyPostedSignature, verifyStoredSignature,
@@ -533,6 +534,7 @@ function Participant({ config: publicConfig, en, identity, authLoading, onOpenLo
               const version = active.current;
               loadPosition().then(fresh => { if (version === active.current) setPosition(fresh); }).catch(() => {});
             }} />
+            <OffRampSandbox lang={en ? 'en' : 'es'} />
             {!(review && !review.signedTransaction) && <>
             <Status operation={operation} awaitingSubmission={Boolean(review?.signedTransaction)} en={en} />
             {operation && !isTerminal(operation.state) &&
