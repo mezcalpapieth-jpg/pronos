@@ -9,15 +9,17 @@ const COOKIE = 'pronos_sol_recording';
 const SESSION_SECONDS = 8 * 60 * 60;
 const FUNDS_MINOR = 25_000;
 const SHARE_PRICE_MINOR = 50;
+const WITHDRAWAL_AMOUNTS_MINOR = [10_000, 20_000];
 const HEX_32 = /^[a-f0-9]{64}$/;
 const EMAIL = /^(?=.{1,254}$)(?=.{1,64}@)[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
-const ADMIN_ACTIONS = ['reset', 'add_demo_funds', 'buy'];
+const ADMIN_ACTIONS = ['reset', 'add_demo_funds', 'buy', 'withdraw_spei'];
 const ACTION_FIELDS = {
   approve_wallet: [],
   logout: [],
   reset: [],
   add_demo_funds: [],
   buy: ['side', 'amountMinor'],
+  withdraw_spei: ['amountMinor'],
 };
 
 function previewOrigin(req, env) {
@@ -81,7 +83,8 @@ function sendSession(res, state, secret, origin, writeCookie = false) {
     appendResponseCookie(res, `${COOKIE}=${value}; Path=/solana; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Strict`);
   }
   const session = state && {
-    role: state.role, email: state.email, balanceMinor: state.balanceMinor, walletApproved: state.walletApproved, trade: state.trade,
+    role: state.role, email: state.email, balanceMinor: state.balanceMinor, walletApproved: state.walletApproved,
+    trade: state.trade, withdrawal: state.withdrawal ?? null,
   };
   return res.status(200).json({ enabled: true, session });
 }
@@ -91,7 +94,7 @@ function fail(res, status, error) {
 }
 
 function resetState(role, email, exp) {
-  return { role, email, exp, balanceMinor: 0, walletApproved: false, trade: null };
+  return { role, email, exp, balanceMinor: 0, walletApproved: false, trade: null, withdrawal: null };
 }
 
 function login(req, res, body, config, origin) {
@@ -135,6 +138,15 @@ function buy(res, state, input, config, origin) {
   return sendSession(res, { ...state, balanceMinor: state.balanceMinor - amountMinor, trade }, config.secret, origin, true);
 }
 
+function withdrawSpei(res, state, amountMinor, config, origin) {
+  if (!WITHDRAWAL_AMOUNTS_MINOR.includes(amountMinor)) return fail(res, 400, 'recording_invalid_withdrawal_amount');
+  if (!state.walletApproved) return fail(res, 409, 'recording_wallet_approval_required');
+  if (state.withdrawal) return fail(res, 409, 'recording_withdrawal_completed');
+  if (amountMinor > state.balanceMinor) return fail(res, 409, 'recording_insufficient_demo_funds');
+  const withdrawal = { id: `sim-spei-${randomUUID()}`, amountMinor };
+  return sendSession(res, { ...state, balanceMinor: state.balanceMinor - amountMinor, withdrawal }, config.secret, origin, true);
+}
+
 export default function recordingSession(req, res, env = process.env) {
   res.setHeader('Cache-Control', 'private, no-store');
   const origin = previewOrigin(req, env);
@@ -171,10 +183,14 @@ export default function recordingSession(req, res, env = process.env) {
     case 'reset':
       return sendSession(res, resetState(state.role, state.email, state.exp), config.secret, origin, true);
     case 'add_demo_funds':
+      if (!state.walletApproved) return fail(res, 409, 'recording_wallet_approval_required');
+      if (state.withdrawal) return fail(res, 409, 'recording_withdrawal_completed');
       if (state.trade) return fail(res, 409, 'recording_trade_completed');
       return sendSession(res, { ...state, balanceMinor: FUNDS_MINOR }, config.secret, origin, true);
     case 'buy':
       return buy(res, state, body, config, origin);
+    case 'withdraw_spei':
+      return withdrawSpei(res, state, body.amountMinor, config, origin);
     default:
       return fail(res, 400, 'recording_invalid_input');
   }

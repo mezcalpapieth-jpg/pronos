@@ -7,6 +7,7 @@ import { Button, Input, Modal, Tabs } from '../ui/index.jsx';
 import './SolanaRecordingDemo.css';
 
 const SESSION_API = '/api/solana-recording-session';
+const SPEI_WITHDRAWAL_AMOUNTS = [10_000, 20_000];
 const LABELS = {
   recording_unavailable: ['La simulación no está disponible.', 'The simulation is unavailable.'],
   recording_code_required: ['Ingresa el código de acceso de la demo.', 'Enter the demo access code.'],
@@ -17,6 +18,8 @@ const LABELS = {
   recording_invalid_amount: ['Usa incrementos de 0.50 MXN.', 'Use increments of MXN 0.50.'],
   recording_insufficient_demo_funds: ['Saldo de demo insuficiente.', 'Insufficient demo funds.'],
   recording_trade_completed: ['Reinicia la demo para simular otra compra.', 'Reset the demo to simulate another purchase.'],
+  recording_invalid_withdrawal_amount: ['Elige un importe disponible para el retiro de prueba.', 'Choose an available amount for the demo withdrawal.'],
+  recording_withdrawal_completed: ['Reinicia la demo para simular otro retiro.', 'Reset the demo to simulate another withdrawal.'],
   recording_invalid_input: ['Revisa los datos ingresados.', 'Check the information you entered.'],
   rate_limited: ['Espera un minuto antes de volver a intentar.', 'Wait a minute before trying again.'],
 };
@@ -43,6 +46,7 @@ export default function SolanaRecordingDemo({ open, onOpen, onClose, initialSide
   const [needsCode, setNeedsCode] = useState(false);
   const [amount, setAmount] = useState('25');
   const [side, setSide] = useState('yes');
+  const [withdrawalDraft, setWithdrawalDraft] = useState(null);
   const [pending, setPending] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
   const [error, setError] = useState(null);
@@ -68,6 +72,7 @@ export default function SolanaRecordingDemo({ open, onOpen, onClose, initialSide
     setError(null);
     try {
       setSession(await recordingRequest({ action, ...details }, AbortSignal.timeout(15000)));
+      if (['login', 'logout', 'reset', 'withdraw_spei'].includes(action)) setWithdrawalDraft(null);
       if (action === 'login' || action === 'logout') {
         setEmail('');
         setCode('');
@@ -95,11 +100,22 @@ export default function SolanaRecordingDemo({ open, onOpen, onClose, initialSide
     act('buy', { side, amountMinor: Math.round(Number(amount) * 100) });
   }
 
+  function submitWithdrawal(event) {
+    event.preventDefault();
+    if (pending || !withdrawalOptions.includes(withdrawalDraft?.amountMinor)) return;
+    if (!withdrawalDraft.reviewing) {
+      setWithdrawalDraft({ ...withdrawalDraft, reviewing: true });
+      return;
+    }
+    act('withdraw_spei', { amountMinor: withdrawalDraft.amountMinor });
+  }
+
   function dismiss() {
     if (!pending) {
       setCode('');
       setNeedsCode(false);
       setError(null);
+      setWithdrawalDraft(null);
       onClose();
     }
   }
@@ -109,6 +125,8 @@ export default function SolanaRecordingDemo({ open, onOpen, onClose, initialSide
   const selectedOutcome = value => value === 'no' ? 'No' : text('Sí', 'Yes');
   const mode = text('Modo demo', 'Demo mode');
   const trade = session?.trade;
+  const withdrawal = session?.withdrawal;
+  const withdrawalOptions = SPEI_WITHDRAWAL_AMOUNTS.filter(option => option <= session?.balanceMinor);
   const marketPath = `${WORM_CATALOG_PATH}/${WORM_SOLANA_DEMO.marketId}`;
   const marketTitle = text('SOL a 50 USD', 'SOL at $50 USD');
 
@@ -142,8 +160,8 @@ export default function SolanaRecordingDemo({ open, onOpen, onClose, initialSide
           </header>
           <p className="solana-recording-disclosure">
             {text(
-              'El acceso, la cartera, el saldo y las compras de esta demo son simulados. No se envían transacciones a Solana.',
-              'Sign-in, the wallet, funds, and purchases are simulated. No transactions are sent to Solana.',
+              'El acceso, la cartera, el saldo, las compras y los retiros son simulados. No se envían transferencias bancarias ni transacciones a Solana.',
+              'Sign-in, the wallet, funds, purchases and withdrawals are simulated. No bank transfers or Solana transactions are sent.',
             )}
           </p>
           {unavailable && <p role="alert">{text(...LABELS.recording_unavailable)}</p>}
@@ -217,7 +235,7 @@ export default function SolanaRecordingDemo({ open, onOpen, onClose, initialSide
                         <div><dt>{text('Participaciones', 'Shares')}</dt><dd>{trade.shares}</dd></div>
                       </dl>
                     </div>
-                  ) : session.balanceMinor > 0 && (
+                  ) : session.balanceMinor > 0 && !withdrawalDraft && (
                     <form className="solana-recording-form" onSubmit={submitBuy}>
                       <div className="solana-recording-outcomes">
                         <Tabs
@@ -244,6 +262,50 @@ export default function SolanaRecordingDemo({ open, onOpen, onClose, initialSide
                       <Button type="submit" variant="primary" disabled={pending}>
                         {text('Simular compra', 'Simulate purchase')}
                       </Button>
+                    </form>
+                  )}
+                </section>
+              )}
+              {admin && session.walletApproved && (withdrawal || withdrawalOptions.length > 0) && (
+                <section aria-label={text('Retiro SPEI de demo', 'Demo SPEI withdrawal')}>
+                  {withdrawal ? (
+                    <div className="solana-recording-receipt" role="status">
+                      <strong>{text('Comprobante de retiro simulado', 'Simulated withdrawal receipt')}</strong>
+                      <dl>
+                        <div><dt>{text('Importe', 'Amount')}</dt><dd>{mxn(withdrawal.amountMinor)}</dd></div>
+                        <div><dt>{text('Folio de demo', 'Demo reference')}</dt><dd>{withdrawal.id}</dd></div>
+                      </dl>
+                    </div>
+                  ) : !withdrawalDraft ? (
+                    <Button disabled={pending} onClick={() => setWithdrawalDraft({ amountMinor: withdrawalOptions[0], reviewing: false })}>
+                      {text('Simular retiro SPEI', 'Simulate SPEI withdrawal')}
+                    </Button>
+                  ) : (
+                    <form className="solana-recording-form solana-recording-receipt" onSubmit={submitWithdrawal}>
+                      {withdrawalDraft.reviewing ? (
+                        <dl>
+                          <div><dt>{text('Importe', 'Amount')}</dt><dd>{mxn(withdrawalDraft.amountMinor)}</dd></div>
+                          <div><dt>{text('Banco', 'Bank')}</dt><dd>{text('Banco de prueba', 'Test bank')}</dd></div>
+                          <div><dt>{text('Cuenta de ejemplo', 'Sample account')}</dt><dd>•••• 1234</dd></div>
+                        </dl>
+                      ) : (
+                        <Tabs
+                          label={text('Importe del retiro', 'Withdrawal amount')}
+                          options={withdrawalOptions.map(option => ({ value: option, label: mxn(option) }))}
+                          value={withdrawalDraft.amountMinor}
+                          onChange={amountMinor => setWithdrawalDraft({ amountMinor, reviewing: false })}
+                        />
+                      )}
+                      <div className="solana-recording-actions">
+                        <Button type="submit" variant="primary" disabled={pending || !withdrawalOptions.includes(withdrawalDraft.amountMinor)}>
+                          {withdrawalDraft.reviewing
+                            ? text('Confirmar retiro simulado', 'Confirm simulated withdrawal')
+                            : text('Revisar retiro SPEI', 'Review SPEI withdrawal')}
+                        </Button>
+                        <Button variant="quiet" disabled={pending} onClick={() => { setWithdrawalDraft(null); setError(null); }}>
+                          {text('Cancelar retiro', 'Cancel withdrawal')}
+                        </Button>
+                      </div>
                     </form>
                   )}
                 </section>

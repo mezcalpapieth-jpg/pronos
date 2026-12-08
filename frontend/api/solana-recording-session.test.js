@@ -64,12 +64,12 @@ test('the simulated API is limited to the Solana route on the exact Worm tournam
   }
 });
 
-test('recording guests start at zero and cannot self-grant admin, funds or trades', (t) => {
+test('recording guests start at zero and cannot self-grant admin, funds, trades or withdrawals', (t) => {
   t.mock.method(globalThis, 'fetch', () => assert.fail('recording mode must never call a service'));
   const login = request({ body: { action: 'login', email: 'Guest@Example.invalid' } });
   assert.equal(login.code, 200);
   assert.deepEqual(login.body.session, {
-    role: 'guest', email: 'guest@example.invalid', balanceMinor: 0, walletApproved: false, trade: null,
+    role: 'guest', email: 'guest@example.invalid', balanceMinor: 0, walletApproved: false, trade: null, withdrawal: null,
   });
   assert.match(login.setCookie, /^pronos_sol_recording=.*; Path=\/solana; Max-Age=28800; HttpOnly; Secure; SameSite=Strict$/);
   const approved = request({ body: { action: 'approve_wallet' }, cookie: login.cookie });
@@ -77,6 +77,7 @@ test('recording guests start at zero and cannot self-grant admin, funds or trade
   assert.equal(approved.body.session.balanceMinor, 0);
   for (const body of [
     { action: 'add_demo_funds' }, { action: 'reset' }, { action: 'buy', side: 'yes', amountMinor: 2500 },
+    { action: 'withdraw_spei', amountMinor: 10000 },
   ]) assert.equal(request({ body, cookie: approved.cookie }).body.error, 'recording_admin_required');
   assert.equal(request({ body: { action: 'login', email: 'guest@example.invalid', code } }).code, 400);
   const tampered = login.cookie.replace(/\.[\w-]{43}$/, `.${'A'.repeat(43)}`);
@@ -92,7 +93,7 @@ test('each exact admin email requires its own case-sensitive code and produces a
   assert.equal(req({ action: 'login', email: fran, code: code.toLowerCase() }).body.error, 'recording_invalid_code');
   assert.equal(req({ action: 'login', email: simon, code }).body.error, 'recording_invalid_code');
   const login = req({ action: 'login', email: fran, code });
-  assert.deepEqual(login.body.session, { role: 'admin', email: fran, balanceMinor: 0, walletApproved: false, trade: null });
+  assert.deepEqual(login.body.session, { role: 'admin', email: fran, balanceMinor: 0, walletApproved: false, trade: null, withdrawal: null });
   assert.equal(req({ action: 'login', email: simon, code: otherCode }).body.session.role, 'admin');
   const stake = { action: 'buy', side: 'yes', amountMinor: 2500 };
   assert.equal(req(stake, login.cookie).body.error, 'recording_wallet_approval_required');
@@ -109,7 +110,22 @@ test('each exact admin email requires its own case-sensitive code and produces a
   assert.deepEqual(trade, { marketId: WORM_SOLANA_DEMO.marketId, side: 'yes', amountMinor: 2500, priceMinor: 50, shares: 50 });
   assert.deepEqual(request({ cookie: bought.cookie }).body, bought.body);
   assert.equal(req(stake, bought.cookie).body.error, 'recording_trade_completed');
-  const reset = req({ action: 'reset' }, bought.cookie);
+  const withdrawal = { action: 'withdraw_spei', amountMinor: 10000 };
+  assert.equal(req(withdrawal).code, 401);
+  assert.equal(req(withdrawal, login.cookie).body.error, 'recording_wallet_approval_required');
+  assert.equal(req({ action: 'add_demo_funds' }, login.cookie).body.error, 'recording_wallet_approval_required');
+  assert.equal(req(withdrawal, approved.cookie).body.error, 'recording_insufficient_demo_funds');
+  assert.equal(req({ ...withdrawal, amountMinor: 11000 }, bought.cookie).body.error, 'recording_invalid_withdrawal_amount');
+  assert.equal(req({ ...withdrawal, bankAccount: 'test' }, bought.cookie).body.error, 'recording_invalid_input');
+  const withdrawn = req(withdrawal, bought.cookie);
+  assert.equal(withdrawn.body.session.balanceMinor, 12500);
+  assert.deepEqual(withdrawn.body.session.trade, bought.body.session.trade);
+  assert.match(withdrawn.body.session.withdrawal.id, /^sim-spei-/);
+  assert.equal(withdrawn.body.session.withdrawal.amountMinor, 10000);
+  assert.deepEqual(req(undefined, withdrawn.cookie).body, withdrawn.body);
+  assert.equal(req(withdrawal, withdrawn.cookie).body.error, 'recording_withdrawal_completed');
+  assert.equal(req({ action: 'add_demo_funds' }, withdrawn.cookie).body.error, 'recording_withdrawal_completed');
+  const reset = req({ action: 'reset' }, withdrawn.cookie);
   assert.deepEqual(reset.body.session, login.body.session);
   const loggedOut = req({ action: 'logout' }, reset.cookie);
   assert.equal(loggedOut.body.session, null);
