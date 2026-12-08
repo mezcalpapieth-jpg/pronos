@@ -1,4 +1,6 @@
-const STORAGE_KEY = 'pronos_device_id';
+const IS_SOLANA_BUILD = import.meta.env?.BASE_URL === '/solana/';
+const STORAGE_KEY = IS_SOLANA_BUILD ? 'pronos_solana_device_id' : 'pronos_device_id';
+const COOKIE_PATH = IS_SOLANA_BUILD ? '/solana' : '/';
 const VALID_ID = /^[a-f0-9-]{32,64}$/i;
 let memoryId = null;
 // A random browser identifier survives account switches and IP/VPN changes.
@@ -22,7 +24,7 @@ export function riskDeviceHeaders(browser = globalThis) {
   memoryId = stored;
   try { browser.localStorage?.setItem(STORAGE_KEY, stored); } catch { /* cookie/memory fallback */ }
   try {
-    browser.document.cookie = `${STORAGE_KEY}=${stored}; Path=/; Max-Age=31536000; SameSite=Lax${browser.location?.protocol === 'https:' ? '; Secure' : ''}`;
+    browser.document.cookie = `${STORAGE_KEY}=${stored}; Path=${COOKIE_PATH}; Max-Age=31536000; SameSite=Lax${browser.location?.protocol === 'https:' ? '; Secure' : ''}`;
   } catch { /* risk capture must never prevent a request */ }
   return { 'X-Pronos-Device-Id': stored };
 }

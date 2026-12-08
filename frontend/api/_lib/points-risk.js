@@ -59,6 +59,7 @@ function legacyClientDeviceId(req) {
     || firstHeaderValue(req.headers?.['x-device-id']);
   if (header) return String(header).slice(0, 512);
   const cookies = parseCookieHeader(req.headers?.cookie);
+  if (isWormTournamentTurnkeyPilot()) return cookies.pronos_solana_device_id || null;
   return cookies.pronos_device_id || cookies.points_device_id || null;
 }
 
