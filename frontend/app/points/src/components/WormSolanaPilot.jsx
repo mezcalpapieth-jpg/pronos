@@ -154,7 +154,7 @@ function Review({ review, position, now, en, busy, onSign, onCancel }) {
   );
 }
 
-function Participant({ config: publicConfig, en, identity, authLoading, onOpenLogin, side, onSideChange, outcomes, title, buyRequest }) {
+function Participant({ config: publicConfig, en, identity, authLoading, onOpenLogin, side, onSideChange, outcomes, title, buyRequest, sheetOnly = false, onClose }) {
   // Every request names the Worm child this panel trades.
   const call = (input, options) => request({ ...input, marketId: publicConfig.marketId }, options);
   const [connection, setConnection] = useState(null);
@@ -448,10 +448,12 @@ function Participant({ config: publicConfig, en, identity, authLoading, onOpenLo
   function closeModal() {
     if (busy) return;
     setModal(null);
+    onClose?.();
   }
 
   function signIn() {
     setModal(null);
+    onClose?.();
     onOpenLogin?.();
   }
 
@@ -462,7 +464,7 @@ function Participant({ config: publicConfig, en, identity, authLoading, onOpenLo
 
   return (
     <div className="worm-pilot" aria-busy={busy}>
-      {outcomes.length > 0 && <div className="worm-pilot-outcomes">
+      {!sheetOnly && outcomes.length > 0 && <div className="worm-pilot-outcomes">
         {outcomes.map(option => (
           <button key={option.side} type="button" className="worm-pilot-outcome" data-side={option.side}
             data-worm-pilot-outcome={option.side} onClick={event => { onSideChange(option.side); openModal('buy', event); }}>
@@ -471,12 +473,12 @@ function Participant({ config: publicConfig, en, identity, authLoading, onOpenLo
           </button>
         ))}
       </div>}
-      {position && (position.yesShares > 0n || position.noShares > 0n) && <dl className="worm-pilot-quote">
+      {!sheetOnly && position && (position.yesShares > 0n || position.noShares > 0n) && <dl className="worm-pilot-quote">
         <QuoteRow name={label(en, 'Your Yes shares', 'Tus acciones Sí')} value={formatPilotUnits(position.yesShares)} tone="yes" />
         <QuoteRow name={label(en, 'Your No shares', 'Tus acciones No')} value={formatPilotUnits(position.noShares)} tone="no" />
         {position.claimed && <QuoteRow name={label(en, 'Claimed', 'Cobrado')} value={testAmount(position.payout)} tone="good" />}
       </dl>}
-      {!modal && idle && canClaim &&
+      {!sheetOnly && !modal && idle && canClaim &&
         <Button variant="primary" className="worm-pilot-cta" disabled={busy} onClick={claim}>{label(en, 'Review claim', 'Cobrar')}</Button>}
 
       {modal && (
@@ -582,7 +584,8 @@ function Participant({ config: publicConfig, en, identity, authLoading, onOpenLo
   );
 }
 
-export default function WormSolanaPilot({ marketId, lang, onOpenLogin, side, onSideChange, outcomes = [], title, buyRequest }) {
+export default function WormSolanaPilot({ marketId, lang, onOpenLogin, side, onSideChange, outcomes = [], title, buyRequest,
+  sheetOnly = false, onClose, onUnavailable }) {
   const en = lang === 'en';
   const [config, setConfig] = useState(null);
   const [unavailable, setUnavailable] = useState(false);
@@ -598,18 +601,25 @@ export default function WormSolanaPilot({ marketId, lang, onOpenLogin, side, onS
       if (!controller.signal.aborted) setConfig(verified);
     }).catch(() => {
       // The reference market stays readable when the pilot is disabled or unverifiable.
-      if (!controller.signal.aborted) setUnavailable(true);
+      if (!controller.signal.aborted) {
+        setUnavailable(true);
+        onUnavailable?.();
+      }
     });
     return () => controller.abort();
   }, [marketId]);
+  const participant = config?.marketId === marketId && (
+    <Participant key={JSON.stringify([config.market, identity?.suborgId, identity?.ethereumAddress])}
+      config={config} en={en} identity={identity} authLoading={loading} onOpenLogin={onOpenLogin}
+      side={side} onSideChange={onSideChange} outcomes={outcomes} title={title} buyRequest={buyRequest}
+      sheetOnly={sheetOnly} onClose={onClose} />
+  );
+  // Event pages open the same buy sheet straight from a contract row.
+  if (sheetOnly) return participant || null;
   return (
     <section className="worm-solana-demo" data-worm-solana-demo={marketId} aria-labelledby="worm-market-demo">
       <h2 id="worm-market-demo" className="worm-pilot-heading">{label(en, 'Pick an outcome', 'Elige un resultado')}</h2>
-      {config?.marketId === marketId
-        ? <Participant key={JSON.stringify([config.market, identity?.suborgId, identity?.ethereumAddress])}
-          config={config} en={en} identity={identity} authLoading={loading} onOpenLogin={onOpenLogin}
-          side={side} onSideChange={onSideChange} outcomes={outcomes} title={title} buyRequest={buyRequest} />
-        : <p className="worm-pilot-note" role="status">
+      {participant || <p className="worm-pilot-note" role="status">
           {unavailable ? label(en, 'Buying is not available right now.', 'La compra no está disponible ahora.') : label(en, 'Loading…', 'Cargando…')}
         </p>}
       <p className="worm-pilot-note">

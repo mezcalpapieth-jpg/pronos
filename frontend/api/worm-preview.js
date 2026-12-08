@@ -412,6 +412,10 @@ export function createWormPreviewHandler({
       } else if (demo && view === 'market' && isCatalogMarket(data.id)) {
         data = { ...data, solanaDemo: { marketId: data.id } };
       }
+      if (demo && view === 'event' && Array.isArray(data.markets)) {
+        const marketIds = data.markets.map(market => market.id).filter(id => isCatalogMarket(id));
+        if (marketIds.length) data = { ...data, solanaDemo: { ...(data.solanaDemo ?? {}), marketIds } };
+      }
       const seconds = responseCacheSeconds(query, data);
       const remaining = result.freshUntil ? Math.floor((result.freshUntil - now()) / 1000) : seconds;
       const ttl = result.stale ? 0 : Math.min(seconds, remaining);

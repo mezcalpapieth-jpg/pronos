@@ -9,7 +9,7 @@ import WormCardQuote from './WormCardQuote.jsx';
 import WormMarketVolume from './WormMarketVolume.jsx';
 import './WormCardBook.css';
 
-export default function WormCardBook({ marketId, cardRef, lang, label, market, returnState, linkOutcomes = false, live = true, volume }) {
+export default function WormCardBook({ marketId, cardRef, lang, label, market, returnState, linkOutcomes = false, live = true, volume, onOutcome }) {
   const book = useWormCardBook(live ? marketId : null, cardRef);
   const en = lang === 'en';
   const percent = new Intl.NumberFormat(en ? 'en-US' : 'es-MX', { style: 'percent', maximumFractionDigits: 2 });
@@ -43,7 +43,9 @@ export default function WormCardBook({ marketId, cardRef, lang, label, market, r
           return (
             <li key={row.side} className="worm-book-preview-item" data-outcome={row.side}>
               {linkOutcomes && !yesNo && team && <WormTeamCrestLink team={team} logo={team.logoUrl || directory[`${team.sport}:${team.slug}`]} lang={lang} />}
-              {linkOutcomes ? <Link className={className} to={wormOutcomePath(marketId, row.side)}
+              {onOutcome ? <button type="button" className={className} data-worm-buy-outcome={row.side}
+                onClick={event => { event.stopPropagation(); onOutcome(row.side); }}>{contents}</button>
+                : linkOutcomes ? <Link className={className} to={wormOutcomePath(marketId, row.side)}
                 state={returnState} onClick={event => event.stopPropagation()}>{contents}</Link>
                 : <div className={className}>{contents}</div>}
             </li>

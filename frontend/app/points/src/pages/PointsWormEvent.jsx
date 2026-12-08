@@ -1,7 +1,8 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useLang } from '@app/lib/i18n.js';
 import { validWormEventId, wormMarketPath } from '@app/lib/wormRoutes.js';
+import WormEventChart from '../components/WormEventChart.jsx';
 import WormEventContract from '../components/WormEventContract.jsx';
 import WormEventSort, { useWormEventSort } from '../components/WormEventSort.jsx';
 import { WormEventVolume } from '../components/WormMarketVolume.jsx';
@@ -10,7 +11,8 @@ import { wormClient } from '../lib/useWormCatalog.js';
 import { useWormChildMarketQuotes } from '../lib/useWormChildMarketQuotes.js';
 import { useWormEventVolumes } from '../lib/useWormEventVolumes.js';
 import { orderWormChildMarkets } from '../lib/wormChildMarketOrdering.js';
-import { classifyWormMarket } from '../lib/wormDiscovery.js';
+import { classifyWormMarket, localizeWormMarket } from '../lib/wormDiscovery.js';
+import { wormOutcomeOptions } from '../lib/wormOutcomePreview.js';
 import { formatWormEventDate, wormEventSchedule } from '../lib/wormEvents.js';
 import { wormSoccerMatchRows } from '../lib/wormSoccerMatch.js';
 import { wormPrimaryTeamMarket, wormTeamScope } from '../lib/wormOutcomePreview.js';
@@ -18,8 +20,9 @@ import './PointsExternalMarkets.css';
 import './PointsWormEvent.css';
 
 const EMPTY_MARKETS = [];
+const WormSolanaPilot = lazy(() => import('../components/WormSolanaPilot.jsx'));
 
-function WormEventDetail({ eventId }) {
+function WormEventDetail({ eventId, onOpenLogin }) {
   const lang = useLang();
   const en = lang === 'en';
   const location = useLocation();
@@ -28,6 +31,8 @@ function WormEventDetail({ eventId }) {
   const [detail, setDetail] = useState(null);
   const [retry, setRetry] = useState(0);
   const [expanded, setExpanded] = useState(order !== 'in-order');
+  const [sheet, setSheet] = useState(null);
+  const navigate = useNavigate();
   useEffect(() => {
     const controller = new AbortController();
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -59,7 +64,8 @@ function WormEventDetail({ eventId }) {
     ? event?.localizedTitle || event?.markets.find(market => market.translations?.es?.eventTitle)?.translations.es.eventTitle || event?.title
     : event?.title;
   const markets = event?.markets ?? EMPTY_MARKETS;
-  const demo = markets.find(market => market.id === event?.solanaDemo?.marketId);
+  const tradable = new Set([...(event?.solanaDemo?.marketIds ?? []), event?.solanaDemo?.marketId].filter(Boolean));
+  const openBuy = (market, side) => setSheet({ market, side, request: { side } });
   const sport = wormTeamScope(event ?? undefined).sport;
   const primaryRows = useMemo(() => sports && (!sport || sport === 'soccer')
     ? wormSoccerMatchRows(event?.matchOutcomes) : [], [event?.matchOutcomes, sport, sports]);
@@ -79,7 +85,7 @@ function WormEventDetail({ eventId }) {
   const renderContract = market => (
     <WormEventContract key={market.id} market={{ ...market, sport: market.sport ?? event.sport, league: market.league ?? event.league,
       eventLogo: market.eventLogo ?? event.logo }} lang={lang} returnState={returnState}
-      volume={volumeDetail?.rows?.get(market.id) ?? null} />
+      volume={volumeDetail?.rows?.get(market.id) ?? null} onBuy={tradable.has(market.id) ? openBuy : undefined} />
   );
 
   return (
@@ -101,14 +107,20 @@ function WormEventDetail({ eventId }) {
         <WormEventVolume markets={markets} volumes={volumeDetail?.rows} lang={lang} />
         {sports && primaryRows.length === 0 && <WormMarketTeams market={event} lang={lang} />}
       </header>
-      {demo && (
-        <section className="external-panel worm-solana-demo" aria-labelledby="worm-event-demo">
-          <h2 id="worm-event-demo">Solana Devnet demo</h2>
-          <p>{en ? 'The demo uses the $50 contract with test MXNP.' : 'La demo usa el contrato de US$50 con MXNP de prueba.'}</p>
-          <Link className="external-market-back" data-worm-solana-demo={demo.id} to={wormMarketPath(demo.id)} state={returnState}>
-            {en ? 'View the $50 demo market' : 'Ver el mercado de US$50 de la demo'} →
-          </Link>
+      {markets.length > 0 && (
+        <section className="external-panel worm-event-chart-panel" aria-label={en ? 'Odds history' : 'Historial de probabilidades'}>
+          <WormEventChart markets={markets} volumes={volumeDetail?.volumes} lang={lang} seed={eventId} />
         </section>
+      )}
+      {sheet && (
+        <Suspense fallback={null}>
+          <WormSolanaPilot key={sheet.market.id + sheet.side} sheetOnly marketId={sheet.market.id} lang={lang}
+            onOpenLogin={onOpenLogin} side={sheet.side} onSideChange={side => setSheet(value => value && { ...value, side })}
+            outcomes={wormOutcomeOptions(localizeWormMarket(sheet.market, lang), lang)}
+            title={`${title} · ${localizeWormMarket(sheet.market, lang).title}`} buyRequest={sheet.request}
+            onClose={() => setSheet(null)}
+            onUnavailable={() => { setSheet(null); navigate(wormMarketPath(sheet.market.id), { state: returnState }); }} />
+        </Suspense>
       )}
       {!active && <p className="external-empty" role="status">{en ? 'Loading markets…' : 'Cargando mercados…'}</p>}
       {active?.error && (
@@ -153,7 +165,8 @@ function WormEventDetail({ eventId }) {
   );
 }
 
-export default function PointsWormEvent() {
+export default function PointsWormEvent({ onOpenLogin }) {
   const { eventId } = useParams();
-  return validWormEventId(eventId) ? <WormEventDetail key={eventId} eventId={eventId} /> : <Navigate to="/" replace />;
+  return validWormEventId(eventId)
+    ? <WormEventDetail key={eventId} eventId={eventId} onOpenLogin={onOpenLogin} /> : <Navigate to="/" replace />;
 }
