@@ -314,7 +314,13 @@ export async function signPointsWalletTypedData({ address, suborgId, payload }) 
 // ─── React context ──────────────────────────────────────────────────────────
 const AuthContext = createContext(null);
 
-export function PointsAuthProvider({ children }) {
+const signedOut = { loading: false, authenticated: false, user: null, error: null };
+const recordingAuth = {
+  ...signedOut,
+  refresh: async () => {},
+};
+
+export function PointsAuthProvider({ children, enabled = true }) {
   const [state, setState] = useState({
     loading: true,
     authenticated: false,
@@ -355,8 +361,8 @@ export function PointsAuthProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    refresh();
-  }, [refresh]);
+    if (enabled) refresh();
+  }, [enabled, refresh]);
 
   const value = {
     ...state,
@@ -370,7 +376,7 @@ export function PointsAuthProvider({ children }) {
     },
   };
 
-  return React.createElement(AuthContext.Provider, { value }, children);
+  return React.createElement(AuthContext.Provider, { value: enabled ? value : recordingAuth }, children);
 }
 
 export function usePointsAuth() {

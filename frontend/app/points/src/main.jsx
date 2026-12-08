@@ -13,6 +13,7 @@ import { PointsAuthProvider } from '@app/lib/pointsAuth.js';
 import { preloadCryptoTicker } from './lib/useCryptoTicker.js';
 import App, { isWormStreamPath } from './App.jsx';
 import { PointsExecutionProvider } from './lib/PointsExecution.jsx';
+import { solanaRecordingDemoEnabled } from './lib/solanaRecordingDemo.js';
 import '@app/styles/mvp.css';
 import './points.css';
 import './design/tokens.css';
@@ -99,7 +100,7 @@ async function bootstrap() {
         }
       >
         {needsPointsSession ? (
-          <PointsAuthProvider>
+          <PointsAuthProvider enabled={!solanaRecordingDemoEnabled}>
             <PointsExecutionProvider><App /></PointsExecutionProvider>
           </PointsAuthProvider>
         ) : (

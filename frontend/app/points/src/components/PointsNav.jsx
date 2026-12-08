@@ -24,6 +24,7 @@ import {
 } from '../lib/pointsApi.js';
 import { onPointsRefresh } from '../lib/pointsLiveRefresh.js';
 import { useExecutionBalance, usePointsExecution } from '../lib/PointsExecution.jsx';
+import { useSolanaRecordingSession } from '../lib/solanaRecordingSession.jsx';
 import './PointsNav.css';
 import {
   isTournamentSocialTaskSeen,
@@ -56,13 +57,17 @@ function getInitialTheme() {
   return 'light';
 }
 
-export default function PointsNav({ onOpenLogin, isAdmin, isAdminWorkspace, showBottomNav }) {
+export default function PointsNav({ onOpenLogin, onOpenWallet, isAdmin, isAdminWorkspace, showBottomNav }) {
   const navigate = useNavigate();
   const location = useLocation();
   const externalPreview = /^\/external-markets(?:\/|$)/.test(location.pathname);
   const marketsPath = externalPreview ? '/external-markets' : '/';
   const [searchParams, setSearchParams] = useSearchParams();
-  const { authenticated, user, logout, refresh } = usePointsAuth();
+  const { authenticated: pointsAuthenticated, user, logout, refresh } = usePointsAuth();
+  const recording = useSolanaRecordingSession();
+  const recordingEnabled = Boolean(onOpenWallet);
+  const liveAuthenticated = !recordingEnabled && pointsAuthenticated;
+  const authenticated = recordingEnabled ? Boolean(recording.session) : pointsAuthenticated;
   const execution = usePointsExecution();
   const executionBalance = useExecutionBalance();
   const [scrolled, setScrolled] = useState(false);
@@ -187,7 +192,7 @@ export default function PointsNav({ onOpenLogin, isAdmin, isAdminWorkspace, show
     let cancelled = false;
 
     async function loadAdminTaskTotal() {
-      if (!authenticated || !isAdmin || isAdminWorkspace) {
+      if (!liveAuthenticated || !isAdmin || isAdminWorkspace) {
         if (!cancelled) setAdminTaskTotal(0);
         return;
       }
@@ -200,20 +205,20 @@ export default function PointsNav({ onOpenLogin, isAdmin, isAdminWorkspace, show
     }
 
     loadAdminTaskTotal();
-    const intervalId = authenticated && isAdmin && !isAdminWorkspace
+    const intervalId = liveAuthenticated && isAdmin && !isAdminWorkspace
       ? window.setInterval(loadAdminTaskTotal, 60000)
       : null;
     return () => {
       cancelled = true;
       if (intervalId) window.clearInterval(intervalId);
     };
-  }, [authenticated, isAdmin, isAdminWorkspace, dropdownOpen]);
+  }, [liveAuthenticated, isAdmin, isAdminWorkspace, dropdownOpen]);
 
   useEffect(() => {
     let cancelled = false;
 
     async function loadClaimableCount() {
-      if (!authenticated) {
+      if (!liveAuthenticated) {
         if (!cancelled) setClaimableCount(0);
         return;
       }
@@ -229,7 +234,7 @@ export default function PointsNav({ onOpenLogin, isAdmin, isAdminWorkspace, show
     const removeRefreshListener = onPointsRefresh(() => {
       loadClaimableCount();
     });
-    const intervalId = authenticated
+    const intervalId = liveAuthenticated
       ? window.setInterval(loadClaimableCount, 20000)
       : null;
     return () => {
@@ -237,7 +242,7 @@ export default function PointsNav({ onOpenLogin, isAdmin, isAdminWorkspace, show
       removeRefreshListener();
       if (intervalId) window.clearInterval(intervalId);
     };
-  }, [authenticated, user?.username, location.pathname]);
+  }, [liveAuthenticated, user?.username, location.pathname]);
 
   useEffect(() => {
     let cancelled = false;
@@ -270,10 +275,10 @@ export default function PointsNav({ onOpenLogin, isAdmin, isAdminWorkspace, show
       removeSeenListener();
       window.clearInterval(intervalId);
     };
-  }, [authenticated, user?.username, tournamentTaskNoticeVersion]);
+  }, [liveAuthenticated, user?.username, tournamentTaskNoticeVersion]);
 
   useEffect(() => {
-    if (!authenticated || !refresh) return undefined;
+    if (!liveAuthenticated || !refresh) return undefined;
     const refreshBalance = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       refresh();
@@ -284,7 +289,7 @@ export default function PointsNav({ onOpenLogin, isAdmin, isAdminWorkspace, show
       window.clearInterval(intervalId);
       removeRefreshListener();
     };
-  }, [authenticated, refresh]);
+  }, [liveAuthenticated, refresh]);
 
   useEffect(() => {
     if (!dropdownOpen) return undefined;
@@ -314,9 +319,23 @@ export default function PointsNav({ onOpenLogin, isAdmin, isAdminWorkspace, show
   }
 
   async function handleLogout() {
+    if (recordingEnabled) {
+      try {
+        await recording.act('logout');
+      } catch {
+        handleOpenWallet();
+        return;
+      }
+    } else {
+      await logout();
+    }
     closeDropdown();
-    await logout();
     navigate('/');
+  }
+
+  function handleOpenWallet() {
+    closeDropdown();
+    onOpenWallet?.();
   }
 
   function handleOpenLogin() {
@@ -324,8 +343,12 @@ export default function PointsNav({ onOpenLogin, isAdmin, isAdminWorkspace, show
     onOpenLogin?.();
   }
 
-  const username = user?.username ? `@${user.username}` : t('points.nav.account');
-  const balanceLabel = executionBalance.balance == null ? '—' : formatBalance(executionBalance.balance);
+  const recordingEmail = recording.session?.email;
+  const username = recordingEmail ? `@${recordingEmail.split('@', 1)[0]}` : user?.username ? `@${user.username}` : t('points.nav.account');
+  const balance = recording.session ? recording.session.balanceMinor / 100 : executionBalance.balance;
+  const balanceLabel = balance == null ? '—' : formatBalance(balance);
+  const balanceCurrency = recordingEnabled ? 'MXN' : 'MXNP';
+  const walletLabel = lang === 'en' ? 'Demo wallet' : 'Cartera de demo';
   const languageLabelId = `${accountPanelId}-language`;
   const appearanceLabelId = `${accountPanelId}-appearance`;
 
@@ -337,7 +360,7 @@ export default function PointsNav({ onOpenLogin, isAdmin, isAdminWorkspace, show
       <Link to={marketsPath} className="nav-logo" style={{ textDecoration: 'none' }}>
         PRONOS<span className="green-dot" />
       </Link>
-      {execution.enabled && <select
+      {!recordingEnabled && execution.enabled && <select
         aria-label={lang === 'en' ? 'Trading mode' : 'Modo de operación'}
         value={execution.mode}
         onChange={event => execution.setMode(event.target.value)}
@@ -480,7 +503,7 @@ export default function PointsNav({ onOpenLogin, isAdmin, isAdminWorkspace, show
                 </span>
               )}
             </Link>
-            {execution.mode !== 'onchain' && <Link to="/earn" style={navLinkStyle}>{t('points.nav.earn')}</Link>}
+            {!recordingEnabled && execution.mode !== 'onchain' && <Link to="/earn" style={navLinkStyle}>{t('points.nav.earn')}</Link>}
           </>
         )}
         {/* Tournament is public and needs no account to read — it renders
@@ -509,6 +532,11 @@ export default function PointsNav({ onOpenLogin, isAdmin, isAdminWorkspace, show
       </div>
 
       <div className="points-nav-actions">
+        {recording.session && (
+          <button type="button" className="points-account-trigger solana-recording-wallet-trigger" onClick={handleOpenWallet} aria-label={`${walletLabel} · ${balanceLabel} MXN`}>
+            {balanceLabel} MXN
+          </button>
+        )}
         {!authenticated && (
           <button type="button" className="nav-signup-cta" onClick={handleOpenLogin}>
             {t('points.nav.signUp')}
@@ -544,11 +572,11 @@ export default function PointsNav({ onOpenLogin, isAdmin, isAdminWorkspace, show
           >
             {authenticated && (
               <div className="points-account-summary">
-                <div className="points-account-name">{username}</div>
-                {!user?.username && <p>{t('points.nav.chooseUsername')}</p>}
+                <div className="points-account-name">{recordingEmail ?? username}</div>
+                {!recordingEnabled && !user?.username && <p>{t('points.nav.chooseUsername')}</p>}
                 <div className="points-account-balance">
                   <span>{t('points.nav.balance')}</span>
-                  <strong>{balanceLabel} <span>MXNP</span></strong>
+                  <strong>{balanceLabel} <span>{balanceCurrency}</span></strong>
                 </div>
               </div>
             )}
@@ -570,10 +598,11 @@ export default function PointsNav({ onOpenLogin, isAdmin, isAdminWorkspace, show
               )}
             </Link>}
             <Link to="/support" onClick={closeDropdown}>{lang === 'en' ? 'Support' : 'Soporte'}</Link>
-            {authenticated && execution.enabled && <button type="button" onClick={() => { closeDropdown(); execution.openTradingAuthorization(); }}>
+            {recording.session && <button type="button" onClick={handleOpenWallet}>{walletLabel}</button>}
+            {liveAuthenticated && execution.enabled && <button type="button" onClick={() => { closeDropdown(); execution.openTradingAuthorization(); }}>
               {lang === 'en' ? 'Trading authorization' : 'Autorización de operaciones'}
             </button>}
-            {authenticated && execution.mode !== 'onchain' && (
+            {liveAuthenticated && execution.mode !== 'onchain' && (
               <Link to="/earn" onClick={closeDropdown} className="points-menu-primary">{t('points.nav.earn')}</Link>
             )}
             <a
@@ -613,7 +642,7 @@ export default function PointsNav({ onOpenLogin, isAdmin, isAdminWorkspace, show
               </div>
             </div>
             {authenticated ? (
-              <button type="button" onClick={handleLogout}>{t('points.nav.signOut')}</button>
+              <button type="button" onClick={handleLogout} disabled={recordingEnabled && recording.pending}>{t('points.nav.signOut')}</button>
             ) : (
               <button type="button" className="points-account-mobile-signup" onClick={handleOpenLogin}>
                 {t('points.nav.signUp')}
@@ -631,7 +660,7 @@ export default function PointsNav({ onOpenLogin, isAdmin, isAdminWorkspace, show
         claimableCount={claimableCount}
         tournamentTaskCount={execution.mode === 'onchain' ? 0 : tournamentTaskCount}
         showTournament={execution.mode !== 'onchain' || Boolean(execution.tournamentSeason)}
-        showEarn={execution.mode !== 'onchain'}
+        showEarn={!recordingEnabled && execution.mode !== 'onchain'}
       />
     )}
     </>

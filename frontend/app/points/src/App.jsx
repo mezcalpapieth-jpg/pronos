@@ -27,6 +27,7 @@ import { trackPublicityConversion, trackPublicityLanding } from './lib/pointsApi
 import { isVideoDemoActive } from './demo/demoFlag.js';
 import { usePointsExecution } from './lib/PointsExecution.jsx';
 import { solanaRecordingDemoEnabled } from './lib/solanaRecordingDemo.js';
+import { SolanaRecordingSessionProvider } from './lib/solanaRecordingSession.jsx';
 import { WORM_CATALOG_PATH, WORM_EVENT_PATH, WORM_OSCARS_PATH, WORM_SPORTS_EVENT_PATH, WORM_WEATHER_CITY_PATH } from '@app/lib/wormRoutes.js';
 
 const PointsHome = lazy(() => import('./pages/PointsHome.jsx'));
@@ -61,7 +62,9 @@ const PrivacyPolicy = lazy(() => import('@app/pages/PrivacyPolicy.jsx'));
 const TermsOfService = lazy(() => import('@app/pages/TermsOfService.jsx'));
 const TeamSearchPage = lazy(() => import('@app/pages/TeamSearchPage.jsx'));
 const TeamProfilePage = lazy(() => import('@app/pages/TeamProfilePage.jsx'));
-const PointsPortfolio = lazy(() => import('./pages/PointsPortfolio.jsx'));
+const PointsPortfolio = solanaRecordingDemoEnabled
+  ? lazy(() => import('./pages/SolanaRecordingPortfolio.jsx'))
+  : lazy(() => import('./pages/PointsPortfolio.jsx'));
 const PointsStocks = lazy(() => import('./pages/PointsStocks.jsx'));
 const PointsStockDetail = lazy(() => import('./pages/PointsStockDetail.jsx'));
 const StockLiveTicker = lazy(() => import('./components/StockLiveTicker.jsx'));
@@ -282,21 +285,23 @@ export default function App() {
     );
   }
 
-  return <PointsAppChrome pathname={pathname} basename={basename} />;
+  const chrome = <PointsAppChrome basename={basename} />;
+  return SolanaRecordingDemo ? <SolanaRecordingSessionProvider>{chrome}</SolanaRecordingSessionProvider> : chrome;
 }
 
-function PointsAppChrome({ pathname, basename }) {
+function PointsAppChrome({ basename }) {
   const { authenticated, user, loading } = usePointsAuth();
   const execution = usePointsExecution();
   const [loginOpen, setLoginOpen] = useState(false);
-  const [recordingSide, setRecordingSide] = useState(null);
+  const [recordingPanel, setRecordingPanel] = useState(null);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [introOpen, setIntroOpen] = useState(false);
   const publicityConversionUsernameRef = useRef(null);
-  const openLogin = useCallback(options => {
-    if (SolanaRecordingDemo) setRecordingSide(options?.recordingSide ?? null);
-    setLoginOpen(true);
+  const openLogin = useCallback(() => {
+    if (SolanaRecordingDemo) setRecordingPanel('login');
+    else setLoginOpen(true);
   }, []);
+  const openWallet = useCallback(() => setRecordingPanel('wallet'), []);
 
   // Intro pitch for logged-out first-time visitors — the copy that used to
   // be the home hero. Gated on auth having RESOLVED (`!loading`), otherwise
@@ -318,10 +323,10 @@ function PointsAppChrome({ pathname, basename }) {
     if (loading) return;
     if (typeof window === 'undefined') return;
     if (!shouldOpenSignupFromSearch(window.location.search)) return;
-    if (!authenticated) setLoginOpen(true);
+    if (!authenticated) openLogin();
     const cleanUrl = cleanSignupUrl(window.location.pathname, window.location.search);
     window.history.replaceState(null, '', cleanUrl || import.meta.env.BASE_URL);
-  }, [loading, authenticated]);
+  }, [loading, authenticated, openLogin]);
 
   // Track whether we saw `needsUsername: true` in this session so we know
   // the user just claimed their username (vs. already had one on mount).
@@ -400,14 +405,13 @@ function PointsAppChrome({ pathname, basename }) {
       <PointsSiteTimeTracker enabled={!IS_SOLANA_BUILD && authenticated && !!user?.username} />
       <Shell
         onOpenLogin={openLogin}
+        onOpenWallet={SolanaRecordingDemo ? openWallet : undefined}
         isAdmin={isAdmin}
         recordingBanner={SolanaRecordingDemo && (
           <Suspense fallback={null}>
             <SolanaRecordingDemo
-              open={loginOpen}
-              onOpen={openLogin}
-              onClose={() => setLoginOpen(false)}
-              initialSide={recordingSide}
+              panel={recordingPanel}
+              onClose={() => setRecordingPanel(null)}
             />
           </Suspense>
         )}
@@ -424,7 +428,7 @@ function PointsAppChrome({ pathname, basename }) {
       {execution.mode !== 'onchain' && <PointsIntroModal
         open={introOpen}
         onClose={() => setIntroOpen(false)}
-        onCreateAccount={() => setLoginOpen(true)}
+        onCreateAccount={openLogin}
       />}
       {!IS_SOLANA_BUILD && isVideoDemoActive() && (
         <Suspense fallback={null}>
@@ -437,7 +441,7 @@ function PointsAppChrome({ pathname, basename }) {
 
 // Separate component so it has access to the router hooks (useLocation).
 // Renders the ticker only on the Home page to match the landing's layout.
-function Shell({ onOpenLogin, isAdmin, recordingBanner }) {
+function Shell({ onOpenLogin, onOpenWallet, isAdmin, recordingBanner }) {
   const location = useLocation();
   const execution = usePointsExecution();
   const path = location.pathname;
@@ -462,7 +466,7 @@ function Shell({ onOpenLogin, isAdmin, recordingBanner }) {
     <div className={showBottomNav ? 'points-app-with-bottom-nav' : undefined}>
       {isHome && execution.mode !== 'onchain' && <PointsTicker />}
       {execution.mode !== 'onchain' && path.startsWith('/stocks') && <Suspense fallback={null}><StockLiveTicker /></Suspense>}
-      <PointsNav onOpenLogin={onOpenLogin} isAdmin={isAdmin} isAdminWorkspace={isAdminWorkspace} showBottomNav={showBottomNav} />
+      <PointsNav onOpenLogin={onOpenLogin} onOpenWallet={onOpenWallet} isAdmin={isAdmin} isAdminWorkspace={isAdminWorkspace} showBottomNav={showBottomNav} />
       {recordingBanner}
       <PendingTradeNotice />
       {showCategoryBar && <PointsCategoryBar />}
@@ -509,7 +513,7 @@ function Shell({ onOpenLogin, isAdmin, recordingBanner }) {
           {PointsExternalMarkets && (
             <Route path="/external-markets/:id?" element={<PointsExternalMarkets />} />
           )}
-          <Route path="/portfolio" element={<PointsPortfolio />} />
+          <Route path="/portfolio" element={<PointsPortfolio onOpenLogin={onOpenLogin} onOpenWallet={onOpenWallet} />} />
           <Route path="/stocks" element={<PointsStocks />} />
           <Route path="/stocks/:ticker" element={<PointsStockDetail onOpenLogin={onOpenLogin} />} />
           <Route path="/torneo" element={execution.mode==='onchain'?<OnchainTournament/>:<PointsTournament />} />

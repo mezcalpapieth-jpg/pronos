@@ -26,6 +26,10 @@
   cursor: pointer;
 }
 
+.solana-recording-wallet-trigger {
+  white-space: nowrap;
+}
+
 .points-account-trigger:hover,
 .points-account-trigger[aria-expanded="true"] {
   background: var(--points-control-hover);
