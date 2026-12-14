@@ -199,11 +199,16 @@ const delegationClient = createDelegationClient({
 export const authorizeDelegation = () => delegationClient.authorize();
 export const revokeDelegation = () => delegationClient.revoke();
 
+export const wormSolanaWalletEnabled = import.meta.env.VITE_WORM_PREVIEW_ENABLED === 'true'
+  && import.meta.env.VITE_WORM_SOLANA_WALLET_ENABLED === 'true';
+
 async function pointsSolanaWallet({ suborgId, ethereumAddress }, enable = false) {
-  const client = await delegationOwnerClient({
-    browser: getBrowser(), client: await getIdbClient(), organizationId: suborgId,
-  });
-  const lookup = () => getPointsSolanaAccount({ client, organizationId: suborgId, ethereumAddress, enable });
+  const lookup = async () => {
+    const client = await delegationOwnerClient({
+      browser: getBrowser(), client: await getIdbClient(), organizationId: suborgId,
+    });
+    return getPointsSolanaAccount({ client, organizationId: suborgId, ethereumAddress, enable });
+  };
   if (enable && globalThis.navigator?.locks) {
     return globalThis.navigator.locks.request(`pronos-solana-wallet:${suborgId}`, lookup);
   }
@@ -215,8 +220,7 @@ export function findPointsSolanaWallet(user) {
 }
 
 export function enablePointsSolanaWallet(user) {
-  if (import.meta.env.VITE_WORM_PREVIEW_ENABLED !== 'true'
-    || import.meta.env.VITE_WORM_SOLANA_WALLET_ENABLED !== 'true') {
+  if (!wormSolanaWalletEnabled) {
     throw new Error('worm_solana_wallet_disabled');
   }
   return pointsSolanaWallet(user, true);

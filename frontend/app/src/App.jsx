@@ -13,7 +13,7 @@
  */
 import React, { useMemo, useState, lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { usePointsAuth } from './lib/pointsAuth.js';
+import { usePointsAuth, wormSolanaWalletEnabled } from './lib/pointsAuth.js';
 import PointsLoginModal from './components/PointsLoginModal.jsx';
 import Nav from './components/Nav.jsx';
 import CategoryBar from './components/CategoryBar.jsx';
@@ -96,6 +96,7 @@ export default function App() {
   const isPolymarketPath = PolymarketPilotPage && typeof window !== 'undefined' && /^\/mvp\/polymarket\/?$/.test(window.location.pathname);
   const isMxnCheckoutPath = MxnCheckoutPage && typeof window !== 'undefined' && /^\/mvp\/mxn-checkout\/?$/.test(window.location.pathname);
   const isWormPath = WormPreviewPage && typeof window !== 'undefined' && /^\/mvp\/worm\/?$/.test(window.location.pathname);
+  const isWormFundingPath = wormSolanaWalletEnabled && typeof window !== 'undefined' && /^\/mvp\/funding\/?$/.test(window.location.pathname);
 
   return (
     <BrowserRouter basename="/mvp">
@@ -104,7 +105,7 @@ export default function App() {
           open={showLogin}
           onClose={() => setLoginOpen(false)}
           initialStep={authenticated && needsUsername ? 'username' : 'email'}
-          enableDelegationStep={!isHip4Path && !isPolymarketPath && !isMxnCheckoutPath && !isWormPath}
+          enableDelegationStep={!isHip4Path && !isPolymarketPath && !isMxnCheckoutPath && !isWormPath && !isWormFundingPath}
         />
       )}
 

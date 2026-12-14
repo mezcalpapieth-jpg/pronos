@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import Nav from '../components/Nav.jsx';
 import Footer from '../components/Footer.jsx';
 import { BookPreview, MarketHistory, MarketRules, odds, time } from '../components/WormMarketReadout.jsx';
 import WormTradeEstimateRows, { WormTradeAmount, WormTradeCurrencyNote } from '../components/WormTradeEstimateRows.jsx';
-import { enablePointsSolanaWallet, findPointsSolanaWallet, usePointsAuth } from '../lib/pointsAuth.js';
+import { enablePointsSolanaWallet, findPointsSolanaWallet, usePointsAuth, wormSolanaWalletEnabled } from '../lib/pointsAuth.js';
 import { createWormPreviewClient, WORM_TICKETS_MXN, wormQuoteExpired } from '../lib/wormPreview.js';
 import { wormTradeEstimate } from '../lib/wormTradeEstimate.js';
 import './WormPreviewPage.css';
@@ -314,6 +315,7 @@ function FundingPreview({ client, authenticated, onOpenLogin }) {
       <div className="worm-section-heading">
         <h2 id="worm-funding-title">Fondeo y retiro</h2>
         <p>Compara las rutas para convertir entre pesos y USDC en Solana.</p>
+        {wormSolanaWalletEnabled && <Link className="btn-ghost" to="/funding">Abrir fondeo</Link>}
       </div>
       <form className="worm-funding-form" onSubmit={compare}>
         <Choices label="Movimiento" name="worm-funding-direction" value={direction} onChange={value => change(setDirection, value)}

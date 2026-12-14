@@ -470,6 +470,13 @@ const STRINGS = {
                                 en: 'SPEI withdrawals are waiting for provider activation.' },
   'fund.login':               { es: 'Inicia sesión para ver tu wallet y depositar.',
                                 en: 'Sign in to view your wallet and deposit.' },
+  'fund.solanaTitle':         { es: 'Cartera Solana · Turnkey', en: 'Solana wallet · Turnkey' },
+  'fund.solanaPreparing':     { es: 'Preparando tu cartera Solana…', en: 'Preparing your Solana wallet…' },
+  'fund.solanaError':         { es: 'No se pudo preparar tu cartera Solana.', en: 'We couldn’t prepare your Solana wallet.' },
+  'fund.solanaLogin':         { es: 'Vuelve a iniciar sesión para conectar tu cartera Solana.',
+                                en: 'Sign in again to connect your Solana wallet.' },
+  'fund.solanaSignIn':        { es: 'Iniciar sesión', en: 'Sign in' },
+  'fund.solanaRetry':         { es: 'Reintentar', en: 'Try again' },
 
   // ── PasswordGate ──────────────────────────────────────────────────────────
   'gate.badge':               { es: 'BETA · ACCESO ANTICIPADO', en: 'BETA · EARLY ACCESS' },

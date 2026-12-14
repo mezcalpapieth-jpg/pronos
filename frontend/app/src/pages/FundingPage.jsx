@@ -1,8 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import Nav from '../components/Nav.jsx';
 import Footer from '../components/Footer.jsx';
-import { usePointsAuth } from '../lib/pointsAuth.js';
+import { enablePointsSolanaWallet, usePointsAuth, wormSolanaWalletEnabled } from '../lib/pointsAuth.js';
 import { useT } from '../lib/i18n.js';
 
 async function getJson(url) {
@@ -104,6 +104,59 @@ function StatusText({ status }) {
       <span style={{ width: 7, height: 7, borderRadius: '50%', background: color }} />
       {text}
     </div>
+  );
+}
+
+function SolanaFundingWallet({ suborgId, ethereumAddress, onOpenLogin }) {
+  const t = useT();
+  const [attempt, setAttempt] = useState(0);
+  const [wallet, setWallet] = useState({ status: 'pending' });
+  const activation = useRef(null);
+
+  useEffect(() => {
+    let active = true;
+    if (activation.current?.attempt !== attempt) {
+      activation.current = { attempt, promise: enablePointsSolanaWallet({ suborgId, ethereumAddress }) };
+    }
+    activation.current.promise.then(address => {
+      if (active) setWallet({ status: 'ready', address });
+    }).catch(error => {
+      if (active) {
+        setWallet({ status: error?.code === 'delegation_owner_login_required' ? 'login' : 'error' });
+      }
+    });
+    return () => { active = false; };
+  }, [attempt, suborgId, ethereumAddress]);
+
+  function retry() {
+    setWallet({ status: 'pending' });
+    setAttempt(value => value + 1);
+  }
+
+  return (
+    <section aria-labelledby="solana-funding-wallet" style={{
+      padding: '16px 20px',
+      marginBottom: 18,
+      border: '1px solid var(--border)',
+      borderRadius: 12,
+      background: 'var(--surface1)',
+    }}>
+      <h2 id="solana-funding-wallet" style={{ fontSize: 16, margin: '0 0 8px' }}>{t('fund.solanaTitle')}</h2>
+      {wallet.status === 'ready' && (
+        <code style={{ overflowWrap: 'anywhere' }}>{wallet.address}</code>
+      )}
+      {wallet.status === 'pending' && <p role="status">{t('fund.solanaPreparing')}</p>}
+      {wallet.status === 'error' && <p role="alert">{t('fund.solanaError')}</p>}
+      {wallet.status === 'login' && <p role="alert">{t('fund.solanaLogin')}</p>}
+      {(wallet.status === 'error' || wallet.status === 'login') && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          {wallet.status === 'login' && (
+            <button type="button" className="btn-ghost" onClick={onOpenLogin}>{t('fund.solanaSignIn')}</button>
+          )}
+          <button type="button" className="btn-ghost" onClick={retry}>{t('fund.solanaRetry')}</button>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -226,6 +279,10 @@ export default function FundingPage({ onOpenLogin }) {
 
         {authenticated && (
           <>
+            {wormSolanaWalletEnabled && user?.suborgId && user.walletAddress && !user.needsUsername && (
+              <SolanaFundingWallet key={`${user.suborgId}:${user.walletAddress}`}
+                suborgId={user.suborgId} ethereumAddress={user.walletAddress} onOpenLogin={onOpenLogin} />
+            )}
             {error && (
               <div style={{ marginBottom: 18, padding: 14, border: '1px solid rgba(255,69,69,0.25)', borderRadius: 10, color: 'var(--red)', background: 'rgba(255,69,69,0.08)', fontFamily: 'var(--font-mono)' }}>
                 {error}

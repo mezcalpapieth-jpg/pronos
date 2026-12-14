@@ -59,6 +59,7 @@
     { "source": "/what-are-prediction-markets/", "destination": "/what-are-prediction-markets.html" },
     { "source": "/mvp/market",    "destination": "/mvp/" },
     { "source": "/mvp/portfolio", "destination": "/mvp/" },
+    { "source": "/mvp/funding",   "destination": "/mvp/" },
     { "source": "/mvp/hip4",      "destination": "/mvp/" },
     { "source": "/mvp/polymarket", "destination": "/mvp/" },
     { "source": "/mvp/mxn-checkout", "destination": "/mvp/" },
