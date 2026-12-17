@@ -1,0 +1,15 @@
+{
+  "name": "pronos-worm-solana-client",
+  "private": true,
+  "type": "module",
+  "description": "Devnet rehearsal client for the Pronos x Worm tournament program (test MXNP only)",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test src/*.test.js ../../frontend/api/_lib/worm-solana-quote.test.js",
+    "rehearsal": "node bin/rehearsal.mjs"
+  },
+  "dependencies": {
+    "@solana/spl-token": "0.4.14",
+    "@solana/web3.js": "1.98.4"
+  }
+}

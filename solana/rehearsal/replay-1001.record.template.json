@@ -1,0 +1,23 @@
+{
+  "deployment": "devnet-rehearsal-1",
+  "mode": "replay",
+  "cycleId": 1001,
+  "marketId": "replay-1001-tennis",
+  "wormChildId": "8muWnbdkcohe5xFpnbCjBLy4ELqcFzzJpQUmpna9vbRa",
+  "wormParentId": null,
+  "title": null,
+  "rules": null,
+  "rulesTranslationEs": null,
+  "polymarketConditionId": null,
+  "polymarketOutcomes": null,
+  "sideOutcomeIndex": null,
+  "kickoffAt": null,
+  "tradingCutoff": null,
+  "allowedSides": ["yes", "no"],
+  "ticketShares": ["10", "50", "100"],
+  "maxWalletShares": "200",
+  "maxSideShares": "300",
+  "feePolicyVersion": 1,
+  "feeBps": 500,
+  "review": null
+}

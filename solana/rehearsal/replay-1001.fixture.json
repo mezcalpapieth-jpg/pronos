@@ -1,0 +1,11 @@
+{
+  "kind": "pronos.worm-solana.replay-book.v1",
+  "label": "SYNTHETIC REPLAY BOOK. Not an archived Worm observation. Test MXNP only.",
+  "synthetic": true,
+  "wormChildId": "8muWnbdkcohe5xFpnbCjBLy4ELqcFzzJpQUmpna9vbRa",
+  "observedAt": "2026-12-04T00:00:00.000Z",
+  "books": {
+    "yes": { "asks": [{ "price": "0.6", "shares": "150" }, { "price": "0.62", "shares": "200" }] },
+    "no": { "asks": [{ "price": "0.42", "shares": "150" }, { "price": "0.45", "shares": "200" }] }
+  }
+}
