@@ -39,3 +39,18 @@ test('delegation fails closed on missing, partial or colliding authentication cr
   assert.throws(()=>resolve({TURNKEY_AUTH_API_PUBLIC_KEY:'auth'}),/incomplete/);
   assert.throws(()=>resolve({TURNKEY_API_PUBLIC_KEY:'same',TURNKEY_AUTH_API_PUBLIC_KEY:'same',TURNKEY_AUTH_API_PRIVATE_KEY:'secret'}),/must_be_separate/);
 });
+
+test('the Worm environment requires its own login key', () => {
+  const { authenticationCredentials } = factory(FakeTurnkey);
+  const env = {
+    VERCEL_TARGET_ENV: 'worm',
+    TURNKEY_API_PUBLIC_KEY: 'trading-key',
+    TURNKEY_API_PRIVATE_KEY: 'trading-secret',
+  };
+  assert.throws(() => authenticationCredentials(env), /separate_turnkey_auth/);
+  assert.deepEqual(authenticationCredentials({
+    ...env,
+    TURNKEY_AUTH_API_PUBLIC_KEY: 'worm-key',
+    TURNKEY_AUTH_API_PRIVATE_KEY: 'worm-secret',
+  }), { pubKey: 'worm-key', privKey: 'worm-secret' });
+});
