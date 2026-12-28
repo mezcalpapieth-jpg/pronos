@@ -23,6 +23,7 @@
     },
     { "src": "/(?:points|solana)/((?:c|markets|teams)(?:/.*)?|privacy|terms|admin)/?", "methods": ["GET", "HEAD"], "status": 307, "headers": { "Location": "/$1" } },
     { "src": "/(?:points|solana)/?", "methods": ["GET", "HEAD"], "status": 307, "headers": { "Location": "/" } },
+    { "src": "/api/(worm-preview|worm-storefront-waitlist|team-directory|team-schedule|team-standings)/?", "dest": "/api/$1.js" },
     { "handle": "filesystem" },
     { "src": "/(?:admin|privacy|terms|c(?:/.*)?|markets(?:/.*)?|teams(?:/.*)?)?/?", "methods": ["GET", "HEAD"], "dest": "/worm-storefront/index.html" },
     { "src": "/.*", "status": 404, "headers": { "Cache-Control": "no-store" } }
