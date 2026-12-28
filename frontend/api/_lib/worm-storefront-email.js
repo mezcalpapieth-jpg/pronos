@@ -1,0 +1,71 @@
+import { createHash } from 'node:crypto';
+
+const RESEND_ENDPOINT = 'https://api.resend.com/emails';
+const FROM_EMAIL = 'Pronos <support@pronos.io>';
+const MARKETS_URL = 'https://pronos.io/';
+const SOCIALS = [
+  ['Instagram', 'https://www.instagram.com/pronos.latam/'],
+  ['X', 'https://x.com/pronos_io'],
+];
+
+const COPY = {
+  es: {
+    subject: 'Ya estás en la waitlist de Pronos',
+    heading: '¡Ya estás en la waitlist!',
+    updates: 'A este correo te vamos a mandar los updates de Pronos: novedades, mercados nuevos y el aviso de cuándo abrimos.',
+    explore: 'Mientras tanto, puedes explorar todos los mercados y ver cuánto ganarías con cada predicción.',
+    cta: 'Explorar mercados',
+    follow: 'Síguenos para enterarte de todo:',
+    stop: 'Recibes este correo porque te uniste a la waitlist en pronos.io. Si no fuiste tú o ya no quieres updates, responde a este correo y te quitamos de la lista.',
+  },
+  en: {
+    subject: 'You’re on the Pronos waitlist',
+    heading: 'You’re on the waitlist!',
+    updates: 'We’ll send Pronos updates to this email: news, new markets and when we open.',
+    explore: 'In the meantime, you can explore every market and see how much each prediction would pay.',
+    cta: 'Explore markets',
+    follow: 'Follow us to stay up to date:',
+    stop: 'You’re getting this email because you joined the waitlist at pronos.io. If it wasn’t you, or you don’t want updates, reply to this email and we’ll take you off the list.',
+  },
+};
+
+export function buildWormStorefrontWelcomeEmail(language) {
+  const lang = language === 'en' ? 'en' : 'es';
+  const copy = COPY[lang];
+  const socials = SOCIALS.map(([name, url]) =>
+    `<a href="${url}" style="display:inline-block;margin-right:12px;color:#ff8954;font-weight:700;">${name}</a>`).join('');
+  const html = `
+<div lang="${lang}" style="font-family:Helvetica,Arial,sans-serif;max-width:600px;margin:0 auto;padding:32px;background:#101010;border-radius:14px;color:#f0f0f0;">
+  <div style="color:#ff5500;font-size:24px;font-weight:700;letter-spacing:0.06em;">PRONOS</div>
+  <h1 style="font-size:26px;margin:16px 0 12px;">${copy.heading}</h1>
+  <p style="font-size:16px;line-height:1.6;margin:0 0 16px;">${copy.updates}</p>
+  <p style="font-size:16px;line-height:1.6;margin:0 0 20px;">${copy.explore}</p>
+  <p style="margin:0 0 24px;">
+    <a href="${MARKETS_URL}" style="display:inline-block;padding:12px 20px;border-radius:8px;background:#ff5500;color:#080808;text-decoration:none;font-weight:700;">${copy.cta}</a>
+  </p>
+  <p style="font-size:14px;line-height:1.6;margin:0 0 8px;">${copy.follow}</p>
+  <div style="margin:0 0 24px;">${socials}</div>
+  <p style="font-size:12px;line-height:1.5;margin:0;color:#a0a0a0;">${copy.stop}</p>
+</div>`;
+  const text = [copy.heading, copy.updates, copy.explore, `${copy.cta}: ${MARKETS_URL}`, copy.follow,
+    ...SOCIALS.map(([name, url]) => `${name}: ${url}`), copy.stop].join('\n\n');
+  return { subject: copy.subject, html, text };
+}
+
+export async function sendWormStorefrontWelcomeEmail(email, language, { key, send = fetch } = {}) {
+  if (!key) return false;
+  const signupKey = createHash('sha256').update(email).digest('hex');
+  const response = await send(RESEND_ENDPOINT, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${key}`,
+      'Content-Type': 'application/json',
+      'Idempotency-Key': `worm-storefront-welcome/${signupKey}`,
+    },
+    body: JSON.stringify({ from: FROM_EMAIL, to: [email], ...buildWormStorefrontWelcomeEmail(language) }),
+    signal: AbortSignal.timeout(3_000),
+  });
+  if (!response.ok) return false;
+  const result = await response.json();
+  return typeof result?.id === 'string' && result.id.length > 0;
+}

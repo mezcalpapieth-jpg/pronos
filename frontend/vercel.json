@@ -4,6 +4,7 @@
     { "src": "package.json", "use": "@vercel/static-build", "config": { "distDir": "storefront-public" } },
     { "src": "api/worm-preview.js", "use": "@vercel/node" },
     { "src": "api/worm-storefront-waitlist.js", "use": "@vercel/node" },
+    { "src": "api/worm-storefront-admin.js", "use": "@vercel/node" },
     { "src": "api/team-directory.js", "use": "@vercel/node" },
     { "src": "api/team-schedule.js", "use": "@vercel/node" },
     { "src": "api/team-standings.js", "use": "@vercel/node" }
@@ -23,7 +24,7 @@
     },
     { "src": "/(?:points|solana)/((?:c|markets|teams)(?:/.*)?|privacy|terms|admin)/?", "methods": ["GET", "HEAD"], "status": 307, "headers": { "Location": "/$1" } },
     { "src": "/(?:points|solana)/?", "methods": ["GET", "HEAD"], "status": 307, "headers": { "Location": "/" } },
-    { "src": "/api/(worm-preview|worm-storefront-waitlist|team-directory|team-schedule|team-standings)/?", "dest": "/api/$1.js" },
+    { "src": "/api/(worm-preview|worm-storefront-waitlist|worm-storefront-admin|team-directory|team-schedule|team-standings)/?", "dest": "/api/$1.js" },
     { "handle": "filesystem" },
     { "src": "/(?:admin|privacy|terms|c(?:/.*)?|markets(?:/.*)?|teams(?:/.*)?)?/?", "methods": ["GET", "HEAD"], "dest": "/worm-storefront/index.html" },
     { "src": "/.*", "status": 404, "headers": { "Cache-Control": "no-store" } }

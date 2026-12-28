@@ -1,0 +1,260 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { clientIp, rateLimit } from './_lib/rate-limit.js';
+import { wormContractIsOpen } from './_lib/worm-contest.js';
+import { createWormNeonStore } from './_lib/worm-neon-store.js';
+import { getWormMarket } from './_lib/worm-public.js';
+import { createWormBudgetFetch } from './_lib/worm-shared-reads.js';
+import { wormStorefrontQuery } from './_lib/worm-storefront-admin-data.js';
+import { getWormStorefrontMode } from './_lib/worm-storefront-mode.js';
+import { createWormStorefrontTurnkey } from './_lib/worm-storefront-turnkey.js';
+
+const COOKIE = 'pronos_storefront_staff';
+const SESSION_SECONDS = 8 * 60 * 60;
+const TOKEN = /^[A-Za-z0-9_-]{43}$/;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
+const MARKET_ID = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const PUBLIC_KEY = /^0[23][a-f0-9]{64}$/i;
+const WAITLIST_PAGE_SIZE = 50;
+
+function hash(token) {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+function sessionHash(header = '') {
+  for (const part of header.split(';')) {
+    const [name, value] = part.trim().split('=');
+    if (name === COOKIE && TOKEN.test(value ?? '')) return hash(value);
+  }
+  return null;
+}
+
+function readBody(req) {
+  if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') {
+    return null;
+  }
+  try {
+    return typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
+  } catch {
+    return null;
+  }
+}
+
+function sameOrigin(req, hosted) {
+  const origin = req.headers.origin;
+  const fetchSite = req.headers['sec-fetch-site'];
+  if (fetchSite === 'cross-site') return false;
+  if (!origin) return true;
+  try {
+    const url = new URL(origin);
+    return url.host === req.headers.host && (!hosted || url.protocol === 'https:');
+  } catch {
+    return false;
+  }
+}
+
+export function createWormStorefrontAdmin({
+  env = process.env,
+  sqlFor,
+  auth: suppliedAuth,
+  fetchImpl = globalThis.fetch,
+  market = getWormMarket,
+  now = Date.now,
+} = {}) {
+  const mode = getWormStorefrontMode(env);
+  const query = mode && wormStorefrontQuery(env, sqlFor);
+  let auth = suppliedAuth;
+  const cookie = (value, maxAge) => `${COOKIE}=${value}; Path=/api/worm-storefront-admin; Max-Age=${maxAge}; HttpOnly; SameSite=Lax${env.VERCEL === '1' ? '; Secure' : ''}`;
+
+  async function start(req, res, body) {
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    if (email.length > 254 || !EMAIL.test(email)) return res.status(400).json({ error: 'invalid_email' });
+    if (rateLimit(req, res, { key: `storefront-staff-start:${clientIp(req)}`, limit: 12, windowMs: 60_000 })) return;
+    if (!auth) return res.status(503).json({ error: 'admin_auth_unavailable' });
+    const challenge = randomBytes(32).toString('base64url');
+    const challengeHash = hash(challenge);
+    const [staff] = await query(`
+      WITH reserved AS (
+        INSERT INTO public.worm_storefront_admin_challenge AS current (email, token_hash, expires_at)
+        SELECT email, $2, statement_timestamp() + interval '5 minutes'
+        FROM public.worm_storefront_admin_staff WHERE email = $1 AND enabled
+        ON CONFLICT (email) DO UPDATE SET token_hash = EXCLUDED.token_hash,
+          expires_at = EXCLUDED.expires_at, requested_at = statement_timestamp(),
+          otp_id = NULL, attempts = 0, consumed = false
+        WHERE current.requested_at <= statement_timestamp() - interval '45 seconds'
+        RETURNING email
+      )
+      SELECT staff.turnkey_sub_org_id AS "suborgId" FROM reserved
+      JOIN public.worm_storefront_admin_staff staff USING (email) WHERE staff.enabled
+    `, [email, challengeHash]);
+    if (!staff) return res.status(403).json({ error: 'admin_code_unavailable' });
+
+    const started = await auth.start(email, staff.suborgId);
+    if (!started?.otpId || !started.otpEncryptionTargetBundle) {
+      return res.status(403).json({ error: 'admin_code_unavailable' });
+    }
+    await query(`
+      UPDATE public.worm_storefront_admin_challenge SET otp_id = $1 WHERE token_hash = $2
+    `, [started.otpId, challengeHash]);
+    return res.status(200).json({ ok: true, challenge, otpEncryptionTargetBundle: started.otpEncryptionTargetBundle });
+  }
+
+  async function verify(req, res, body) {
+    const { challenge, publicKey, encryptedOtpBundle } = body;
+    if (typeof challenge !== 'string' || !TOKEN.test(challenge)
+      || typeof publicKey !== 'string' || !PUBLIC_KEY.test(publicKey)
+      || typeof encryptedOtpBundle !== 'string' || !encryptedOtpBundle || encryptedOtpBundle.length > 8192) {
+      return res.status(400).json({ error: 'invalid_admin_challenge' });
+    }
+    if (rateLimit(req, res, { key: `storefront-staff-verify:${clientIp(req)}`, limit: 20, windowMs: 60_000 })) return;
+    if (!auth) return res.status(503).json({ error: 'admin_auth_unavailable' });
+    const challengeHash = hash(challenge);
+    const [pending] = await query(`
+      UPDATE public.worm_storefront_admin_challenge challenge SET attempts = challenge.attempts + 1
+      FROM public.worm_storefront_admin_staff staff
+      WHERE challenge.token_hash = $1 AND staff.email = challenge.email AND staff.enabled
+        AND challenge.otp_id IS NOT NULL AND NOT challenge.consumed AND challenge.attempts < 5
+        AND challenge.expires_at > statement_timestamp()
+      RETURNING challenge.email, challenge.otp_id AS "otpId"
+    `, [challengeHash]);
+    if (!pending) return res.status(401).json({ error: 'invalid_admin_code' });
+    try {
+      await auth.verify(pending.email, { otpId: pending.otpId, publicKey, encryptedOtpBundle });
+    } catch (error) {
+      if (error.status === 401 || error.status === 403 || error.status === 429 || error.status >= 500) {
+        return res.status(503).json({ error: 'admin_auth_unavailable' });
+      }
+      return res.status(401).json({ error: 'invalid_admin_code' });
+    }
+
+    const token = randomBytes(32).toString('base64url');
+    const [session] = await query(`
+      WITH claimed AS (
+        UPDATE public.worm_storefront_admin_challenge challenge SET consumed = true
+        FROM public.worm_storefront_admin_staff staff
+        WHERE challenge.token_hash = $1 AND staff.email = challenge.email AND staff.enabled
+          AND NOT challenge.consumed AND challenge.expires_at > statement_timestamp()
+        RETURNING challenge.email
+      ), expired AS (
+        SELECT token_hash FROM public.worm_storefront_admin_session
+        WHERE expires_at <= statement_timestamp() LIMIT 50 FOR UPDATE SKIP LOCKED
+      ), prune AS (
+        DELETE FROM public.worm_storefront_admin_session session
+        USING expired WHERE session.token_hash = expired.token_hash
+      )
+      INSERT INTO public.worm_storefront_admin_session (email, token_hash, expires_at)
+      SELECT email, $2, statement_timestamp() + $3::integer * interval '1 second' FROM claimed
+      RETURNING email
+    `, [challengeHash, hash(token), SESSION_SECONDS]);
+    if (!session) return res.status(401).json({ error: 'invalid_admin_code' });
+    res.setHeader('Set-Cookie', cookie(token, SESSION_SECONDS));
+    return res.status(200).json({ ok: true });
+  }
+
+  async function listWaitlist(req, res) {
+    const offset = Number(req.query?.offset ?? 0);
+    if (!Number.isSafeInteger(offset) || offset < 0 || offset > 1_000_000) {
+      return res.status(400).json({ error: 'invalid_offset' });
+    }
+    const [data] = await query(`
+      SELECT (
+        SELECT count(*)::integer FROM public.worm_storefront_waitlist
+      ) AS total, COALESCE((
+        SELECT json_agg(page ORDER BY "createdAt" DESC, email)
+        FROM (
+          SELECT email, source, language, email_sent AS "emailSent", created_at AS "createdAt"
+          FROM public.worm_storefront_waitlist
+          ORDER BY created_at DESC, email LIMIT $1 OFFSET $2
+        ) page
+      ), '[]'::json) AS entries
+    `, [WAITLIST_PAGE_SIZE, offset]);
+    return res.status(200).json(data);
+  }
+
+  async function updatePin(res, body) {
+    const { marketId } = body;
+    if (typeof marketId !== 'string' || !MARKET_ID.test(marketId)) {
+      return res.status(400).json({ error: 'invalid_market' });
+    }
+    if (body.action === 'unpin') {
+      await query('DELETE FROM public.worm_storefront_pins WHERE market_id = $1', [marketId]);
+    } else {
+      const store = createWormNeonStore({ env, sqlFor });
+      const budgetFetch = createWormBudgetFetch({ store, fetchImpl, now });
+      let selected;
+      try {
+        selected = await market({ marketId, fetchImpl: budgetFetch('pages'), includeEventSchedule: false });
+      } catch {
+        return res.status(503).json({ error: 'admin_market_unavailable' });
+      }
+      if (selected?.id !== marketId || !wormContractIsOpen(selected, now())) {
+        return res.status(400).json({ error: 'invalid_market' });
+      }
+      await query(`
+        INSERT INTO public.worm_storefront_pins (market_id, title) VALUES ($1, $2)
+        ON CONFLICT (market_id) DO NOTHING
+      `, [marketId, selected.title || marketId]);
+    }
+    return res.status(200).json({ ok: true });
+  }
+
+  return async function handler(req, res) {
+    res.setHeader('Cache-Control', 'private, no-store');
+    if (!mode) return res.status(404).json({ error: 'not_found' });
+    if (req.method !== 'GET' && req.method !== 'POST') {
+      res.setHeader('Allow', 'GET, POST');
+      return res.status(405).json({ error: 'method_not_allowed' });
+    }
+    if (!sameOrigin(req, env.VERCEL === '1')) return res.status(403).json({ error: 'invalid_origin' });
+    if (!query) return res.status(503).json({ error: 'admin_unavailable' });
+
+    try {
+      if (req.method === 'POST') {
+        const body = readBody(req);
+        if (!body || typeof body !== 'object') return res.status(400).json({ error: 'invalid_request' });
+        if (body.action === 'start' || body.action === 'verify') {
+          if (auth === undefined) auth = createWormStorefrontTurnkey(env);
+          return await (body.action === 'start' ? start(req, res, body) : verify(req, res, body));
+        }
+        if (body.action === 'logout') {
+          const tokenHash = sessionHash(req.headers.cookie);
+          if (tokenHash) await query('DELETE FROM public.worm_storefront_admin_session WHERE token_hash = $1', [tokenHash]);
+          res.setHeader('Set-Cookie', cookie('', 0));
+          return res.status(200).json({ ok: true });
+        }
+        const staff = await readSession(req);
+        if (!staff) return res.status(401).json({ error: 'admin_required' });
+        if (body.action === 'pin' || body.action === 'unpin') return await updatePin(res, body);
+        return res.status(400).json({ error: 'invalid_action' });
+      }
+
+      const staff = await readSession(req);
+      if (!req.query?.view) return res.status(200).json({ authenticated: Boolean(staff) });
+      if (!staff) return res.status(401).json({ error: 'admin_required' });
+      if (req.query.view === 'waitlist') return await listWaitlist(req, res);
+      if (req.query.view === 'pins') {
+        const pins = await query(`
+          SELECT market_id AS "marketId", title, created_at AS "createdAt" FROM public.worm_storefront_pins
+          ORDER BY created_at DESC, market_id LIMIT 100
+        `);
+        return res.status(200).json({ pins });
+      }
+      return res.status(400).json({ error: 'invalid_view' });
+    } catch (error) {
+      console.error('[storefront-admin] operation failed', { code: error.code, status: error.status });
+      return res.status(503).json({ error: 'admin_unavailable' });
+    }
+  };
+
+  async function readSession(req) {
+    const tokenHash = sessionHash(req.headers.cookie);
+    if (!tokenHash) return null;
+    const [staff] = await query(`
+      SELECT staff.email FROM public.worm_storefront_admin_session session
+      JOIN public.worm_storefront_admin_staff staff USING (email)
+      WHERE session.token_hash = $1 AND staff.enabled AND session.expires_at > statement_timestamp()
+    `, [tokenHash]);
+    return staff;
+  }
+}
+
+export default createWormStorefrontAdmin();

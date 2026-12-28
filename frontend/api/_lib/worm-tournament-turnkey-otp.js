@@ -53,9 +53,9 @@ async function submitOtp(account, operation, parameters) {
   return result;
 }
 
-export async function initTournamentOtp(account) {
+export async function initTournamentOtp(account, { appName = 'Pronos Tournament' } = {}) {
   const { otpId, otpEncryptionTargetBundle } = await submitOtp(account, 'init_otp', {
-    appName: 'Pronos Tournament',
+    appName,
     otpType: 'OTP_TYPE_EMAIL',
     contact: account.email,
     otpLength: 6,

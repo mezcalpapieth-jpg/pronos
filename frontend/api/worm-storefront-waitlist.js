@@ -1,11 +1,13 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { neon } from '@neondatabase/serverless';
 import { clientIp, rateLimit } from './_lib/rate-limit.js';
+import { sendWormStorefrontWelcomeEmail } from './_lib/worm-storefront-email.js';
 import { getWormStorefrontDatabaseUrl, getWormStorefrontMode } from './_lib/worm-storefront-mode.js';
 
 const COOKIE = 'pronos_storefront_waitlist';
 const SESSION_SECONDS = 60 * 60 * 24 * 30;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
+const SOURCE = /^[a-z0-9_.-]{1,64}$/;
 const COOKIE_TOKEN = /^[A-Za-z0-9_-]{43}$/;
 
 function tokenHash(token) {
@@ -32,23 +34,44 @@ function isSameOrigin(req) {
   }
 }
 
-function parseEmail(body) {
+function parseSignup(body) {
   try {
     const data = typeof body === 'string' ? JSON.parse(body) : body;
     const email = typeof data?.email === 'string' ? data.email.trim().toLowerCase() : '';
-    return email.length <= 254 && EMAIL.test(email) ? email : null;
+    if (email.length > 254 || !EMAIL.test(email)) return null;
+    const source = typeof data.source === 'string' ? data.source.trim().toLowerCase() : '';
+    const language = data.language ?? data.lang;
+    return { email, source: SOURCE.test(source) ? source : 'direct', language: language === 'en' ? 'en' : 'es' };
   } catch {
     return null;
   }
 }
 
-export function createWormStorefrontWaitlist({ env = process.env, sqlFor = neon } = {}) {
+export function createWormStorefrontWaitlist({
+  env = process.env, sqlFor = neon, sendWelcomeEmail = sendWormStorefrontWelcomeEmail,
+} = {}) {
   const mode = getWormStorefrontMode(env);
   const connectionString = mode && getWormStorefrontDatabaseUrl(env);
   const sql = connectionString && sqlFor(connectionString);
   const query = (statement, params) => sql.query(statement, params, {
     fetchOptions: { signal: AbortSignal.timeout(5_000) },
   });
+  const previewRecipient = mode === 'preview' && env.VERCEL_ENV === 'preview'
+    && env.WORM_STOREFRONT_PREVIEW_EMAIL_ENABLED === 'true' && env.WORM_STOREFRONT_RESEND_API_KEY
+    ? env.WORM_STOREFRONT_PREVIEW_EMAIL_TO?.trim().toLowerCase() : null;
+
+  async function sendWelcome({ email, language }) {
+    try {
+      const accepted = await sendWelcomeEmail(email, language, { key: env.WORM_STOREFRONT_RESEND_API_KEY });
+      if (!accepted) {
+        console.error('[storefront-waitlist] welcome email was not accepted');
+        return;
+      }
+      await query('UPDATE public.worm_storefront_waitlist SET email_sent = true WHERE email = $1', [email]);
+    } catch {
+      console.error('[storefront-waitlist] welcome email or tracking failed');
+    }
+  }
 
   return async function handler(req, res) {
     res.setHeader('Cache-Control', 'private, no-store');
@@ -73,17 +96,18 @@ export function createWormStorefrontWaitlist({ env = process.env, sqlFor = neon 
 
       const contentType = req.headers['content-type']?.split(';')[0].trim().toLowerCase();
       if (contentType !== 'application/json') return res.status(415).json({ error: 'invalid_content_type' });
-      const email = parseEmail(req.body);
-      if (!email) return res.status(400).json({ error: 'invalid_email' });
+      const signup = parseSignup(req.body);
+      if (!signup) return res.status(400).json({ error: 'invalid_email' });
       const limited = rateLimit(req, res, {
         key: `storefront-waitlist:${clientIp(req)}`, limit: 120, windowMs: 60_000,
       });
       if (limited) return;
 
       const token = randomBytes(32).toString('base64url');
-      await query(`
+      const [saved] = await query(`
         WITH signup AS (
-          INSERT INTO public.worm_storefront_waitlist (email) VALUES ($1) ON CONFLICT DO NOTHING
+          INSERT INTO public.worm_storefront_waitlist (email, source, language)
+          VALUES ($1, $2, $3) ON CONFLICT (email) DO NOTHING RETURNING email
         ), expired AS (
           SELECT token_hash FROM public.worm_storefront_waitlist_session
           WHERE expires_at <= statement_timestamp() LIMIT 50 FOR UPDATE SKIP LOCKED
@@ -92,8 +116,11 @@ export function createWormStorefrontWaitlist({ env = process.env, sqlFor = neon 
           USING expired WHERE session.token_hash = expired.token_hash
         )
         INSERT INTO public.worm_storefront_waitlist_session (token_hash, expires_at)
-        VALUES ($2, statement_timestamp() + $3::integer * interval '1 second')
-      `, [email, tokenHash(token), SESSION_SECONDS]);
+        VALUES ($4, statement_timestamp() + $5::integer * interval '1 second')
+        RETURNING EXISTS(SELECT 1 FROM signup) AS is_new
+      `, [signup.email, signup.source, signup.language, tokenHash(token), SESSION_SECONDS]);
+      // Reusing the form creates a new guest session. Welcome mail belongs to the first signup only.
+      if (saved?.is_new && signup.email === previewRecipient) await sendWelcome(signup);
       const secure = env.VERCEL === '1' ? '; Secure' : '';
       res.setHeader('Set-Cookie', `${COOKIE}=${token}; Path=/; Max-Age=${SESSION_SECONDS}; HttpOnly; SameSite=Lax${secure}`);
       return res.status(200).json({ ok: true });

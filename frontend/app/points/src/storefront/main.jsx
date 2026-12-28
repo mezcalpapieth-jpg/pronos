@@ -26,8 +26,17 @@ const TeamSearchPage = lazy(() => import('@app/pages/TeamSearchPage.jsx'));
 const TeamProfilePage = lazy(() => import('@app/pages/TeamProfilePage.jsx'));
 const PrivacyPolicy = lazy(() => import('@app/pages/PrivacyPolicy.jsx'));
 const TermsOfService = lazy(() => import('@app/pages/TermsOfService.jsx'));
+const StorefrontAdmin = lazy(() => import('./StorefrontAdmin.jsx'));
 
 const WAITLIST_URL = '/api/worm-storefront-waitlist';
+
+function waitlistSource({ pathname, search }) {
+  const params = new URLSearchParams(search);
+  const campaign = params.get('utm_source')?.trim().toLowerCase();
+  if (campaign && /^[a-z0-9_.-]{1,64}$/.test(campaign)) return campaign;
+  const ref = (params.get('ref') || pathname.match(/^\/r\/([a-z0-9_-]+)\/?$/i)?.[1])?.trim().toLowerCase();
+  return ref && /^[a-z0-9_-]{1,60}$/.test(ref) ? `ref-${ref}` : undefined;
+}
 
 function Loading() {
   const en = useLang() === 'en';
@@ -58,8 +67,9 @@ function StorefrontNav({ browsing }) {
 
   async function share() {
     try {
-      const url = `${window.location.origin}/`;
-      if (navigator.share) await navigator.share({ title: 'Pronos', url });
+      const url = `${window.location.origin}/?utm_source=invitacion`;
+      const message = en ? 'Explore prediction markets on Pronos.' : 'Explora los mercados de predicción en Pronos.';
+      if (navigator.share) await navigator.share({ title: 'Pronos', text: message, url });
       else {
         await navigator.clipboard.writeText(url);
         setCopied(true);
@@ -80,7 +90,7 @@ function StorefrontNav({ browsing }) {
         maxLength={120}
       />}
       <div className="storefront-nav-actions">
-        {browsing && <Button onClick={share}>
+        {browsing && <Button onClick={share} aria-live="polite">
           {copied ? (en ? 'Link copied' : 'Enlace copiado') : (en ? 'Invite a friend' : 'Invita a un amigo')}
         </Button>}
         <Button onClick={() => setLang(en ? 'es' : 'en')} aria-label={en ? 'Español' : 'English'}>
@@ -92,7 +102,10 @@ function StorefrontNav({ browsing }) {
 }
 
 function WaitlistGate({ children }) {
-  const en = useLang() === 'en';
+  const language = useLang();
+  const en = language === 'en';
+  const location = useLocation();
+  const [source] = useState(() => waitlistSource(location));
   const [status, setStatus] = useState('checking');
   const [attempt, setAttempt] = useState(0);
   const [email, setEmail] = useState('');
@@ -122,7 +135,7 @@ function WaitlistGate({ children }) {
       const response = await fetch(WAITLIST_URL, {
         method: 'POST', credentials: 'same-origin', cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.trim() }),
+        body: JSON.stringify({ email: email.trim(), source, language }),
       });
       const body = await response.json();
       if (!response.ok || body.ok !== true) throw new Error('Waitlist signup failed');
@@ -189,17 +202,6 @@ function Catalog() {
   );
 }
 
-function Admin() {
-  const en = useLang() === 'en';
-  return (
-    <main className="storefront-message">
-      <h1>{en ? 'Administration' : 'Administración'}</h1>
-      <p>{en ? 'This preview has no administrator access.' : 'Esta vista previa no habilita el acceso administrativo.'}</p>
-      <Link to="/">{en ? 'Back to markets' : 'Volver a mercados'}</Link>
-    </main>
-  );
-}
-
 function Legal({ children }) {
   return <><StorefrontNav /><Suspense fallback={<Loading />}>{children}</Suspense><Footer /></>;
 }
@@ -208,7 +210,10 @@ function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/admin" element={<Admin />} />
+        <Route path="/admin" element={<>
+          <StorefrontNav />
+          <Suspense fallback={<Loading />}><StorefrontAdmin /></Suspense>
+        </>} />
         <Route path="/privacy" element={<Legal><PrivacyPolicy /></Legal>} />
         <Route path="/terms" element={<Legal><TermsOfService /></Legal>} />
         <Route path="*" element={<WaitlistGate><Catalog /></WaitlistGate>} />

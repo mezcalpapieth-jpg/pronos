@@ -16,6 +16,7 @@ import { createWormStreamService } from './_lib/worm-stream.js';
 import { readSession } from './_lib/session.js';
 import { createWormSharedStore } from './_lib/worm-shared-store.js';
 import { createWormNeonStore } from './_lib/worm-neon-store.js';
+import { createWormStorefrontFeaturedPins } from './_lib/worm-storefront-admin-data.js';
 import { getWormStorefrontMode } from './_lib/worm-storefront-mode.js';
 import { createWormBudgetFetch, createWormSharedReads, wormSharedStoreUnavailable } from './_lib/worm-shared-reads.js';
 import { getWormFeaturedFeed } from './_lib/worm-featured-feed.js';
@@ -238,6 +239,7 @@ export function createWormPreviewHandler({
   catalogSnapshot = tournamentSnapshot,
 } = {}) {
   const storefront = getWormStorefrontMode(env);
+  const pinsForFeatured = featuredPins ?? (storefront ? createWormStorefrontFeaturedPins(env) : undefined);
   const freezeEnabled = env.VERCEL_ENV === 'preview' && env.VERCEL_GIT_COMMIT_REF === 'worm-tournament'
     && env.WORM_TOURNAMENT_CATALOG_FROZEN === 'true';
   const translationOptions = freezeEnabled || storefront
@@ -308,8 +310,7 @@ export function createWormPreviewHandler({
       case 'resolved_markets':
         return resolvedMarkets({ fetchImpl: pagesFetch, now, limit, cursor, category, q, sort, sport, league, geo });
       case 'featured': {
-        const pins = featuredPins ?? (storefront ? async () => [] : undefined);
-        const data = await getWormFeaturedFeed({ env: storefront ? {} : env, featuredPins: pins, market,
+        const data = await getWormFeaturedFeed({ env: storefront ? {} : env, featuredPins: pinsForFeatured, market,
           event: catalog ? args => loadEvent(args.eventId, args.fetchImpl) : event,
           fetchImpl: pagesFetch, readShared, now, catalog });
         return catalog ? catalog.filterFeatured(data) : data;

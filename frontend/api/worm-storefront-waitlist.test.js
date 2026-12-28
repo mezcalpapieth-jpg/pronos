@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
+import { sendWormStorefrontWelcomeEmail } from './_lib/worm-storefront-email.js';
 import { createWormStorefrontWaitlist } from './worm-storefront-waitlist.js';
 
 const env = {
@@ -23,16 +24,29 @@ async function call(handler, options = {}) {
 }
 
 const production = { ...env, VERCEL_ENV: 'production', WORM_STOREFRONT_PRODUCTION_ENABLED: 'true' };
+const schema = await readFile(new URL('../ops/worm-storefront-waitlist.sql', import.meta.url), 'utf8');
 
-async function checkWaitlist(t, environment) {
+async function openWaitlistDatabase(t, initialSql = '') {
   const db = new PGlite();
   t.after(() => db.close());
-  await db.exec(await readFile(new URL('../ops/worm-storefront-waitlist.sql', import.meta.url), 'utf8'));
+  if (initialSql) await db.exec(initialSql);
+  await db.exec(schema);
   const sqlFor = () => ({ query: async (statement, params) => (await db.query(statement, params)).rows });
-  const handler = createWormStorefrontWaitlist({ env: environment, sqlFor });
+  return { db, sqlFor };
+}
+
+async function checkWaitlist(t, environment) {
+  const { db, sqlFor } = await openWaitlistDatabase(t);
+  const handler = createWormStorefrontWaitlist({ env: environment, sqlFor,
+    sendWelcomeEmail: () => assert.fail('mail requires explicit preview opt-in'),
+  });
   assert.deepEqual((await call(handler)).body, { joined: false });
-  const first = await call(handler, { method: 'POST', body: { email: '  Test@Example.invalid ' } });
-  const second = await call(handler, { method: 'POST', body: { email: 'test@example.invalid' } });
+  const first = await call(handler, { method: 'POST', body: {
+    email: '  Test@Example.invalid ', source: ' Refer-A-Friend ', language: 'en',
+  } });
+  const second = await call(handler, { method: 'POST', body: {
+    email: 'test@example.invalid', source: 'different-campaign', language: 'es',
+  } });
   assert.equal(first.status, 200);
   assert.deepEqual(first.body, { ok: true });
   assert.deepEqual(second.body, first.body);
@@ -44,12 +58,94 @@ async function checkWaitlist(t, environment) {
   assert.equal((await call(handler, { method: 'POST', body: { email: 'invalid' } })).status, 400);
   assert.equal((await call(handler, { method: 'POST', body: { email: 'test@example.invalid' }, headers: { origin: 'https://other.example' } })).status, 403);
   assert.equal((await call(handler, { method: 'DELETE' })).status, 405);
-  const rows = await db.query('SELECT email FROM public.worm_storefront_waitlist');
-  assert.deepEqual(rows.rows, [{ email: 'test@example.invalid' }]);
+  const rows = await db.query('SELECT email, source, language, email_sent FROM public.worm_storefront_waitlist');
+  assert.deepEqual(rows.rows, [{ email: 'test@example.invalid', source: 'refer-a-friend', language: 'en', email_sent: false }]);
 }
 
 test('Preview waitlist deduplicates emails and keeps guest sessions private', t => checkWaitlist(t, env));
 test('Production waitlist applies the same email and session rules', t => checkWaitlist(t, production));
+
+test('the additive schema preserves existing signups when repeated', async t => {
+  const { db } = await openWaitlistDatabase(t, `
+    CREATE TABLE public.worm_storefront_waitlist (email text PRIMARY KEY, created_at timestamptz NOT NULL);
+    INSERT INTO public.worm_storefront_waitlist VALUES ('existing@example.invalid', '2026-01-02T03:00:00Z');
+  `);
+  await db.exec(schema);
+  const { rows } = await db.query('SELECT email, source, language, email_sent, created_at FROM public.worm_storefront_waitlist');
+  assert.deepEqual(rows, [{ email: 'existing@example.invalid', source: 'direct', language: 'es',
+    email_sent: false, created_at: new Date('2026-01-02T03:00:00Z'),
+  }]);
+});
+
+test('only the authorized preview address receives one welcome across concurrent submissions', async t => {
+  const { db, sqlFor } = await openWaitlistDatabase(t);
+  const mailSettings = {
+    WORM_STOREFRONT_PREVIEW_EMAIL_ENABLED: 'true',
+    WORM_STOREFRONT_PREVIEW_EMAIL_TO: ' Test@Example.invalid ',
+    WORM_STOREFRONT_RESEND_API_KEY: 'test-key',
+  };
+  const deliveries = [];
+  const sendWelcomeEmail = async (email, language) => {
+    deliveries.push({ email, language });
+    return true;
+  };
+  const preview = createWormStorefrontWaitlist({ env: { ...env, ...mailSettings }, sqlFor, sendWelcomeEmail });
+  const live = createWormStorefrontWaitlist({ env: { ...production, ...mailSettings,
+    WORM_STOREFRONT_PREVIEW_EMAIL_TO: 'production@example.invalid',
+  }, sqlFor, sendWelcomeEmail });
+  const join = email => ({ method: 'POST', body: { email, lang: 'en' } });
+  const responses = await Promise.all([
+    call(preview, join('test@example.invalid')),
+    call(preview, join('Test@example.invalid')),
+    call(preview, join('other@example.invalid')),
+    call(live, join('production@example.invalid')),
+  ]);
+  assert.ok(responses.every(response => response.status === 200));
+  assert.deepEqual(deliveries, [{ email: 'test@example.invalid', language: 'en' }]);
+  const { rows } = await db.query('SELECT email FROM public.worm_storefront_waitlist WHERE email_sent');
+  assert.deepEqual(rows, [{ email: 'test@example.invalid' }]);
+});
+
+test('welcome failure still creates a guest session and is not retried on duplicate signup', async t => {
+  const { db, sqlFor } = await openWaitlistDatabase(t);
+  let attempts = 0;
+  t.mock.method(console, 'error', () => {});
+  const handler = createWormStorefrontWaitlist({ env: { ...env,
+    WORM_STOREFRONT_PREVIEW_EMAIL_ENABLED: 'true',
+    WORM_STOREFRONT_PREVIEW_EMAIL_TO: 'test@example.invalid',
+    WORM_STOREFRONT_RESEND_API_KEY: 'test-key',
+  }, sqlFor, sendWelcomeEmail: async () => { attempts++; throw new Error('test timeout'); } });
+  const signup = { method: 'POST', body: { email: 'test@example.invalid', source: '<script>', language: 'fr' } };
+  for (const response of [await call(handler, signup), await call(handler, signup)]) {
+    assert.equal(response.status, 200);
+    assert.ok(response.headers['set-cookie']);
+  }
+  assert.equal(attempts, 1);
+  const { rows } = await db.query('SELECT source, language, email_sent FROM public.worm_storefront_waitlist');
+  assert.deepEqual(rows, [{ source: 'direct', language: 'es', email_sent: false }]);
+});
+
+test('welcome sends bilingual copy and checks for a Resend acceptance ID', async () => {
+  const requests = [];
+  const send = async (url, options) => {
+    requests.push({ url, options });
+    return Response.json(requests.length === 1 ? { id: 'testing' } : {});
+  };
+  const email = 'test@example.invalid';
+  assert.equal(await sendWormStorefrontWelcomeEmail(email, 'en', { key: 'test-key', send }), true);
+  assert.equal(await sendWormStorefrontWelcomeEmail(email, 'es', { key: 'test-key', send }), false);
+  const [english, spanish] = requests.map(({ options }) => JSON.parse(options.body));
+  assert.deepEqual(english.to, [email]);
+  assert.match(english.html, /You’re on the waitlist/);
+  assert.match(spanish.html, /¡Ya estás en la waitlist!/);
+  for (const message of [english, spanish]) {
+    assert.match(message.html, /href="https:\/\/pronos\.io\/"/);
+    assert.doesNotMatch(message.html, /<img|pronos\.io\/points/);
+  }
+  const [original, repeated] = requests.map(({ options }) => options.headers['Idempotency-Key']);
+  assert.match(original, /^worm-storefront-welcome\/[0-9a-f]{64}$/);
+  assert.equal(original, repeated);
+});
 
 test('waitlist rejects an inherited database or production without the release branch and opt-in', async () => {
   const sqlFor = () => assert.fail('must not open a database when release guards fail');
