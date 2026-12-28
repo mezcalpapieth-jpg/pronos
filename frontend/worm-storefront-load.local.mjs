@@ -66,8 +66,12 @@ async function fixtureFetch(target, options) {
       bid: [{ price: '0.54', total_amount: '1000' }], ask: [{ price: '0.56', total_amount: '1000' }] } });
   }
   if (operation === 'candles') {
+    const candleInterval = url.searchParams.get('interval');
+    if (market === MARKETS[2] || (market === MARKETS[0] && candleInterval === '5m')) {
+      return Response.json({ data: [] });
+    }
     const start = Number(url.searchParams.get('start_time'));
-    const interval = url.searchParams.get('interval') === '5m' ? 300 : 1800;
+    const interval = candleInterval === '5m' ? 300 : 1800;
     const data = [1, 2, 3].map(step => ({ timestamp: start + step * interval, is_yes: isYes,
       open: '0.53', high: '0.57', low: '0.52', close: '0.55', volume: '12' }));
     return Response.json({ data });
@@ -207,11 +211,25 @@ async function browserSmoke() {
     await page.locator(`a[href^="/markets/external/${MARKETS[0].condition_id}"]`).first().click();
     await page.getByRole('heading', { name: MARKETS[0].title, exact: true }).waitFor();
     await page.locator('.worm-chart-plot').waitFor();
+    const rangeTabs = page.getByRole('group', { name: /^(Periodo|Time range)$/ });
+    for (const [label, apiRange] of [['1 h', '1h'], ['6 h', '6h']]) {
+      const shortResponse = page.waitForResponse(response => {
+        const url = new URL(response.url());
+        return url.pathname === '/api/worm-preview' && url.searchParams.get('view') === 'history'
+          && url.searchParams.get('range') === apiRange;
+      });
+      await rangeTabs.getByRole('button', { name: new RegExp(`^${apiRange[0]} ?h$`) }).click();
+      const payload = await (await shortResponse).json();
+      assert(payload.data.series.every(series => series.data.length === 0));
+      await page.getByText(new RegExp(`Sin datos para ${label}\\. Se muestran 24 h\\.|No data for ${apiRange}\\. Showing 24h\\.`)).waitFor();
+      await rangeTabs.locator('button[aria-pressed="true"]').filter({ hasText: /^24 ?h$/ }).waitFor();
+      await page.locator('.worm-chart-plot').waitFor();
+    }
     await page.getByRole('button', { name: /Estimar compra|Estimate buy/ }).click();
     await page.locator('.worm-fee-breakdown').waitFor();
     assert.deepEqual(writes, ['/api/worm-storefront-waitlist']);
     console.log(JSON.stringify({ browser: 'Bundled Chromium headless shell', homepage: true,
-      waitlist: 'Local database signup and session persisted across reload', chart: 'Rendered',
+      waitlist: 'Local database signup and session persisted across reload', chart: 'Rendered with 24h fallback from 1h and 6h',
       estimate: 'Rendered using public GETs', writes }, null, 2));
   } finally {
     await browser.close();
@@ -235,8 +253,16 @@ async function load() {
   console.log(JSON.stringify(result, null, 2));
   assert.equal(cold.completed, cold.users);
   assert.equal(cold.fullCardPrices, cold.users);
-  assert.equal(cold.populatedCharts, cold.users);
+  assert.equal(cold.populatedCharts, 75);
+  assert.equal(cold.emptyCharts, 25);
+  assert.deepEqual(cold.chartRequestedRanges, { '1h': 34, '6h': 66 });
+  assert.equal(cold.populatedChartRanges['24h'], 25);
+  assert.equal(cold.chartFallbackAttempts, 50);
+  assert.equal(cold.chartFallbackRecoveries, 25);
   assert.equal(warm.completed, warm.users);
+  assert.equal(warm.populatedCharts, cold.populatedCharts);
+  assert.equal(warm.chartFallbackAttempts, cold.chartFallbackAttempts);
+  assert.equal(warm.chartFallbackRecoveries, cold.chartFallbackRecoveries);
   assert.equal(warm.providerMetrics.origin, 0, 'Warm responses should be reusable by the CDN.');
   assert.equal(warm.providerMetrics.neonQueries, 0);
   assert.deepEqual(warm.providerMetrics.wormRequests, {});

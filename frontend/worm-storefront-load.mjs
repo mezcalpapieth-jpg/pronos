@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
 import { pathToFileURL } from 'node:url';
+import { loadWormHistoryWithFallback, WORM_HISTORY_RANGES, wormHistoryHasData } from './shared/worm-history.js';
 
 const USERS = 100;
 const MARKET_API = '/api/worm-preview';
@@ -21,19 +22,20 @@ function api(view, parameters = {}) {
   return `${MARKET_API}?${new URLSearchParams({ view, ...parameters })}`;
 }
 
+function countBy(rows, key) {
+  const result = {};
+  for (const row of rows) result[row[key]] = (result[row[key]] ?? 0) + 1;
+  return result;
+}
+
 function summarize(measurements) {
-  const counts = (key) => {
-    const result = {};
-    for (const row of measurements) result[row[key]] = (result[row[key]] ?? 0) + 1;
-    return result;
-  };
   const times = measurements.map(row => row.latencyMs).sort((a, b) => a - b);
   return {
     requests: measurements.length,
     p95Ms: times[Math.ceil(times.length * 0.95) - 1],
-    status: counts('status'),
-    cdn: counts('cdn'),
-    route: counts('route'),
+    status: countBy(measurements, 'status'),
+    cdn: countBy(measurements, 'cdn'),
+    route: countBy(measurements, 'route'),
     failures: measurements.filter(row => row.failure).slice(0, 5),
   };
 }
@@ -42,6 +44,7 @@ export async function replayStorefront({ origin, headers = {}, fetchImpl = globa
   const target = storefrontTarget(origin);
   const measurements = [];
   const wave = [];
+  let chartFallbackAttempts = 0;
 
   async function get(route, path, select) {
     const start = performance.now();
@@ -86,6 +89,21 @@ export async function replayStorefront({ origin, headers = {}, fetchImpl = globa
     });
   }
 
+  async function chart(marketId, requestedRange) {
+    const { history, usedFallback } = await loadWormHistoryWithFallback(requestedRange, range => {
+      if (range !== requestedRange) chartFallbackAttempts++;
+      return get('history', api('history', { marketId, range }), data => {
+        assert.equal(data.marketId, marketId);
+        assert.equal(data.range, range);
+        assert.equal(data.interval, WORM_HISTORY_RANGES[range].interval);
+        assert.deepEqual(data.series.map(series => series.key), ['yes', 'no']);
+        assert(data.series.every(series => Array.isArray(series.data)));
+        return data;
+      });
+    });
+    return { requestedRange, actualRange: history.range, usedFallback, populated: wormHistoryHasData(history) };
+  }
+
   if (target.preview) await catalog(CATEGORIES[0]);
   measurements.length = 0;
   const users = await Promise.allSettled(Array.from({ length: USERS }, async (_, user) => {
@@ -102,26 +120,27 @@ export async function replayStorefront({ origin, headers = {}, fetchImpl = globa
       get('detail', api('market', { marketId, lang: 'es' }), data => {
         assert.equal((data.market ?? data).id, marketId);
       }),
-      get('history', api('history', { marketId, range }), data => {
-        assert.equal(data.marketId, marketId);
-        assert.equal(data.range, range);
-        assert.equal(data.interval, '5m');
-        assert.deepEqual(data.series.map(series => series.key), ['yes', 'no']);
-        return data.series.every(series => series.data.length > 0);
-      }),
+      chart(marketId, range),
     ]);
     const failure = routes.find(result => result.status === 'rejected');
     if (failure) throw failure.reason;
-    return { fullCardPrices: routes[0].value === ids.length, populatedChart: routes[2].value };
+    return { fullCardPrices: routes[0].value === ids.length, chart: routes[2].value };
   }));
 
   const completed = users.filter(result => result.status === 'fulfilled');
+  const charts = completed.map(result => result.value.chart);
+  const populated = charts.filter(result => result.populated);
   return {
     users: USERS,
     completed: completed.length,
     initialWaveSpreadMs: Math.round(wave.at(-1) - wave[0]),
     fullCardPrices: completed.filter(result => result.value.fullCardPrices).length,
-    populatedCharts: completed.filter(result => result.value.populatedChart).length,
+    populatedCharts: populated.length,
+    emptyCharts: charts.length - populated.length,
+    chartRequestedRanges: countBy(charts, 'requestedRange'),
+    populatedChartRanges: countBy(populated, 'actualRange'),
+    chartFallbackAttempts,
+    chartFallbackRecoveries: populated.filter(result => result.usedFallback).length,
     ...summarize(measurements),
   };
 }

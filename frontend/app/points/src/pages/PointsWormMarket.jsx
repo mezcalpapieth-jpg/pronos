@@ -2,7 +2,7 @@ import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useLang } from '@app/lib/i18n.js';
 import { useIsMobile } from '@app/lib/useIsMobile.js';
-import { WORM_HISTORY_RANGES } from '../../../../shared/worm-history.js';
+import { loadWormHistoryWithFallback, WORM_HISTORY_RANGES, wormHistoryFallbackMessage } from '../../../../shared/worm-history.js';
 import { validWormEventId, wormEventPath } from '@app/lib/wormRoutes.js';
 import MultiSparkline from '@app/components/MultiSparkline.jsx';
 import { MarketRules, WormMarketSchedule, odds, time } from '@app/components/WormMarketReadout.jsx';
@@ -36,20 +36,25 @@ const CHART_TIME_ZONE = 'America/Mexico_City';
 
 function MarketChart({ id, market, lang, initialOutcome }) {
   const en = lang === 'en';
-  const [range, setRange] = useState('7d');
+  const [selection, setSelection] = useState({ range: '7d' });
   const [outcome, setOutcome] = useState(initialOutcome || 'yes');
   const [result, setResult] = useState(null);
   useEffect(() => {
     const controller = new AbortController();
-    wormClient.history(id, { range, includeWindow: true, signal: controller.signal }).then(history => {
-      if (!controller.signal.aborted) setResult({ range, history });
+    const load = range => {
+      controller.signal.throwIfAborted();
+      return wormClient.history(id, { range, includeWindow: true, signal: controller.signal });
+    };
+    loadWormHistoryWithFallback(selection.range, load).then(value => {
+      if (!controller.signal.aborted) setResult({ id, selection, ...value });
     }).catch(() => {
-      if (!controller.signal.aborted) setResult({ range, error: true });
+      if (!controller.signal.aborted) setResult({ id, selection, error: true });
     });
     return () => controller.abort();
-  }, [id, range]);
-  const active = result?.range === range ? result : null;
+  }, [id, selection]);
+  const active = result?.id === id && result.selection === selection ? result : null;
   const history = active?.history;
+  const range = history?.range ?? selection.range;
   const selectedSeries = history?.series.find(line => line.key === outcome);
   const label = outcomeLabel(market, outcome, lang);
   const color = outcome === 'yes' ? 'var(--yes)' : 'var(--red)';
@@ -99,12 +104,14 @@ function MarketChart({ id, market, lang, initialOutcome }) {
           </p>
         )}
         <footer className="worm-chart-footer">
-          {latest && selectedSeries.derived && (
+          {latest && (selectedSeries.derived || active.usedFallback) && (
             <div className="worm-chart-notes">
+              {active.usedFallback && <small role="status">{wormHistoryFallbackMessage(selection.range, lang)}</small>}
               {selectedSeries.derived && <small>{label} = 100% − {outcomeLabel(market, 'yes', lang)}</small>}
             </div>
           )}
-          <Tabs label={en ? 'Time range' : 'Periodo'} value={range} onChange={setRange}
+          <Tabs label={en ? 'Time range' : 'Periodo'} value={range}
+            onChange={next => { if (next !== range) setSelection({ range: next }); }}
             options={Object.entries(WORM_HISTORY_RANGES).map(([value, { label }]) => ({ value, label: en ? label.en : label.es }))} />
         </footer>
       </div>

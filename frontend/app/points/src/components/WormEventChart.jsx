@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import MultiSparkline from '@app/components/MultiSparkline.jsx';
-import { WORM_HISTORY_RANGES } from '../../../../shared/worm-history.js';
+import { WORM_HISTORY_RANGES, wormHistoryFallbackMessage, wormHistoryFallbackRange, wormHistoryHasData } from '../../../../shared/worm-history.js';
 import { wormClient } from '../lib/useWormCatalog.js';
 import { localizeWormMarket } from '../lib/wormDiscovery.js';
 import { wormLastYesTrade } from '../lib/wormMarketDisplay.js';
@@ -43,7 +43,8 @@ export function topWormMarketsByVolume(markets, volumes, limit = 4) {
 
 export default function WormEventChart({ markets, volumes, lang, height = 240, initialRange = '7d', showRanges = true, seed = '', fitDomain = false }) {
   const en = lang === 'en';
-  const [range, setRange] = useState(initialRange);
+  const [selection, setSelection] = useState({ range: initialRange });
+  const fallbackRange = wormHistoryFallbackRange(selection.range);
   const top = useMemo(() => topWormMarketsByVolume(markets, volumes), [markets, volumes]);
   const ids = top.map(market => market.id).join(',');
   const [result, setResult] = useState(null);
@@ -51,20 +52,38 @@ export default function WormEventChart({ markets, volumes, lang, height = 240, i
     if (!ids) return undefined;
     const controller = new AbortController();
     const list = ids.split(',');
-    const histories = list.map(() => ({ status: 'pending' }));
-    const publish = () => { if (!controller.signal.aborted) setResult({ key: ids + range, histories: [...histories] }); };
-    list.forEach((id, index) => {
-      loadWormHistory(id, range, controller.signal).then(value => {
-        histories[index] = { status: 'fulfilled', value };
-      }, reason => {
-        histories[index] = { status: 'rejected', reason };
-      }).finally(publish);
-    });
+    function load(range) {
+      const histories = list.map(() => ({ status: 'pending' }));
+      let pending = list.length;
+      const publish = () => setResult({ ids, selection, range, histories: [...histories] });
+      publish();
+      list.forEach((id, index) => {
+        loadWormHistory(id, range, controller.signal).then(value => {
+          histories[index] = { status: 'fulfilled', value };
+        }, reason => {
+          histories[index] = { status: 'rejected', reason };
+        }).finally(() => {
+          pending--;
+          if (controller.signal.aborted) return;
+          // Compare every contract on the same time window.
+          if (pending === 0 && range === selection.range && fallbackRange
+            && histories.every(entry => entry.status === 'fulfilled' && !wormHistoryHasData(entry.value))) {
+            load(fallbackRange);
+            return;
+          }
+          publish();
+        });
+      });
+    }
+    load(selection.range);
     return () => controller.abort();
-  }, [ids, range]);
+  }, [ids, selection, fallbackRange]);
 
-  const active = result?.key === ids + range ? result : null;
+  const active = result?.ids === ids && result.selection === selection ? result : null;
+  const range = active?.range ?? selection.range;
   const settled = active?.histories.every(entry => entry.status !== 'pending');
+  const usedFallback = range !== selection.range;
+  const fallbackHasHistory = usedFallback && active.histories.some(entry => entry.status === 'fulfilled' && wormHistoryHasData(entry.value));
   const intervalSeconds = WORM_HISTORY_RANGES[range].intervalSeconds;
   const percent = new Intl.NumberFormat(en ? 'en-US' : 'es-MX', { style: 'percent', maximumFractionDigits: 1 });
   const span = WORM_HISTORY_RANGES[range];
@@ -81,7 +100,8 @@ export default function WormEventChart({ markets, volumes, lang, height = 240, i
     const current = data.length ? data.at(-1).p : lastTrade == null ? null : lastTrade * 100;
     // Worm only emits a candle when the market trades, so carry the last price to the right edge
     // (and draw a flat line for a quiet market) rather than leaving the chart empty.
-    if (entry && entry.status !== 'pending' && current != null) {
+    const showReference = (!fallbackRange || settled || data.length > 0) && (!usedFallback || fallbackHasHistory);
+    if (entry && entry.status !== 'pending' && current != null && showReference) {
       if (!data.length) data = [{ t: frame.startTime, p: current }];
       if (data.at(-1).t < frame.endTime) data = [...data, { t: frame.endTime, p: data.at(-1).p }];
     }
@@ -131,7 +151,9 @@ export default function WormEventChart({ markets, volumes, lang, height = 240, i
         )}
       </div>
       {showRanges && <div className="worm-event-chart-footer">
-        <Tabs label={en ? 'Time range' : 'Periodo'} value={range} onChange={setRange}
+        {fallbackHasHistory && <small role="status">{wormHistoryFallbackMessage(selection.range, lang)}</small>}
+        <Tabs label={en ? 'Time range' : 'Periodo'} value={range}
+          onChange={next => { if (next !== range) setSelection({ range: next }); }}
           options={Object.entries(WORM_HISTORY_RANGES).map(([value, { label }]) => ({ value, label: en ? label.en : label.es }))} />
       </div>}
     </div>
