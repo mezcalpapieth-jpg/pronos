@@ -22,6 +22,7 @@ import { stocksEnabled } from '../lib/stockApi.js';
 import { usePointsExecution } from '../lib/PointsExecution.jsx';
 
 const WORM_DISCOVERY = import.meta.env.VITE_WORM_PREVIEW_ENABLED === 'true';
+const INTERNAL_TABS = new Set(['noticias', 'stocks', 'nuevos-mercados', 'infraestructura', 'porresolver']);
 
 // Order here = visual order in the bar. Each entry maps a URL slug
 // (used in /c/<slug>) to the i18n key that produces the label.
@@ -59,7 +60,7 @@ export function activeSlugFromLocation(pathname, params) {
   return m ? m[1] : null; // null on unrelated pages (market detail, portfolio)
 }
 
-export default function PointsCategoryBar() {
+export default function PointsCategoryBar({ storefront = false }) {
   const { mode } = usePointsExecution();
   const navigate = useNavigate();
   const location = useLocation();
@@ -103,7 +104,8 @@ export default function PointsCategoryBar() {
           data-overflow-start={clippedStart || undefined}
           data-overflow-end={clippedEnd || undefined}
         >
-          {CATEGORY_TABS.filter(cat => mode !== 'onchain' || cat.slug !== 'stocks').map(cat => (
+          {CATEGORY_TABS.filter(cat => (!storefront || !INTERNAL_TABS.has(cat.slug))
+            && (mode !== 'onchain' || cat.slug !== 'stocks')).map(cat => (
             <Pill
               as="button"
               type="button"

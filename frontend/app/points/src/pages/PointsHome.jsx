@@ -28,6 +28,7 @@ import {
   quoteParlay,
 } from '../lib/pointsApi.js';
 import { usePointsAuth } from '@app/lib/pointsAuth.js';
+import WormCatalogUpdate from '../components/WormCatalogUpdate.jsx';
 import { usePointsExecution } from '../lib/PointsExecution.jsx';
 import { useLang, useT } from '@app/lib/i18n.js';
 import { useIsMobile } from '@app/lib/useIsMobile.js';
@@ -148,7 +149,7 @@ function countdownParts(totalSeconds) {
   return { days, hours, minutes, seconds };
 }
 
-export default function PointsHome({ onOpenLogin }) {
+export default function PointsHome({ onOpenLogin, storefront = false }) {
   const { authenticated, refresh } = usePointsAuth();
   const { mode } = usePointsExecution();
   const onchain = mode === 'onchain';
@@ -161,7 +162,7 @@ export default function PointsHome({ onOpenLogin }) {
   const isMobile = useIsMobile();
   const [markets, setMarkets] = useState([]);
   const [positionByMarket, setPositionByMarket] = useState({});
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!storefront);
   const [error, setError] = useState(null);
   const wormDiscovery = import.meta.env.VITE_WORM_PREVIEW_ENABLED === 'true';
   const showDyneroxPartner = wormDiscovery && import.meta.env.BASE_URL === '/solana/';
@@ -199,7 +200,8 @@ export default function PointsHome({ onOpenLogin }) {
     enabled: wormDiscovery && trendingView === 'markets',
   });
   const { markets: wormMarkets, pending: wormMarketPending, error: wormMarketError } = wormCatalog;
-  const { markets: wormWeatherMarkets, pending: wormWeatherPending, error: wormWeatherError } = useWormCatalog({
+  const { markets: wormWeatherMarkets, pending: wormWeatherPending, error: wormWeatherError,
+    observedAt: weatherObservedAt } = useWormCatalog({
     weatherEvents: true, limit: 48, lang, enabled: wormDiscovery && trendingView === 'map',
   });
 
@@ -215,6 +217,7 @@ export default function PointsHome({ onOpenLogin }) {
   }, [curateWorm, lang]);
 
   useEffect(() => {
+    if (storefront) return undefined;
     let cancelled = false;
     async function load() {
       setLoading(true);
@@ -261,10 +264,10 @@ export default function PointsHome({ onOpenLogin }) {
     }
     load();
     return () => { cancelled = true; };
-  }, [authenticated]);
+  }, [authenticated, storefront]);
 
   useEffect(() => {
-    if (onchain) return undefined;
+    if (onchain || storefront) return undefined;
     let cancelled = false;
     async function loadCycle() {
       try {
@@ -280,7 +283,7 @@ export default function PointsHome({ onOpenLogin }) {
       cancelled = true;
       window.clearInterval(id);
     };
-  }, []);
+  }, [onchain, storefront]);
 
   useEffect(() => {
     const id = window.setInterval(() => setTick(value => value + 1), 1000);
@@ -288,7 +291,7 @@ export default function PointsHome({ onOpenLogin }) {
   }, []);
 
   useEffect(() => {
-    if (trendingView !== 'map' || sharedMapLoaded) return;
+    if (storefront || trendingView !== 'map' || sharedMapLoaded) return;
     let cancelled = false;
     Promise.allSettled([
       fetchNews({ category: 'featured', limit: 120 }),
@@ -307,11 +310,11 @@ export default function PointsHome({ onOpenLogin }) {
       if (!cancelled) setSharedMapLoaded(true);
     });
     return () => { cancelled = true; };
-  }, [trendingView, sharedMapLoaded]);
+  }, [storefront, trendingView, sharedMapLoaded]);
 
   useEffect(() => {
-    storeParlaySlip(parlaySlip);
-  }, [parlaySlip]);
+    if (!storefront) storeParlaySlip(parlaySlip);
+  }, [parlaySlip, storefront]);
 
   // Map mode is broader than the home cards: it should expose every
   // active market with a geo signal, while the card grid stays curated.
@@ -608,7 +611,7 @@ export default function PointsHome({ onOpenLogin }) {
             >
               Mercados
             </button>
-            {!onchain && <button
+            {!onchain && !storefront && <button
               type="button"
               className={`filter-btn${comboOpen ? ' active' : ''}`}
               onClick={() => setComboOpen(true)}
@@ -626,7 +629,7 @@ export default function PointsHome({ onOpenLogin }) {
             </button>}
           </div>
         )}
-        {!onchain && <CombinadaMarketPickerDrawer
+        {!onchain && !storefront && <CombinadaMarketPickerDrawer
           open={comboOpen}
           onClose={() => setComboOpen(false)}
           legs={parlaySlip}
@@ -660,6 +663,8 @@ export default function PointsHome({ onOpenLogin }) {
           </div>
         )}
         {trendingView === 'markets' && <PointsMarketSort />}
+        {storefront && <WormCatalogUpdate lang={lang} timestamps={showingMap
+          ? [weatherObservedAt] : [wormCatalog.observedAt, curateWorm ? featuredWorm?.observedAt : null]} />}
         {!gridLoading && !gridError && !showResults && (
           <div style={{
             textAlign: 'center',
@@ -698,7 +703,7 @@ export default function PointsHome({ onOpenLogin }) {
       </section>
 
       {/* ── How it works ──────────────────────────────────── */}
-      {!onchain && <section id="how-it-works" className="points-home-info">
+      {!onchain && !storefront && <section id="how-it-works" className="points-home-info">
         <div className="section-header">
           <div className="section-title">{t('points.how.title')}</div>
         </div>
@@ -725,7 +730,7 @@ export default function PointsHome({ onOpenLogin }) {
           MXNB is the peso-pegged stablecoin we'll eventually use for
           on-chain settlement. Logos are text badges for now to keep
           the build self-contained — can swap in SVG art later. */}
-      {(!onchain || showDyneroxPartner) && <section id="partners" className="points-home-info">
+      {!storefront && (!onchain || showDyneroxPartner) && <section id="partners" className="points-home-info">
         <div className="section-header">
           <div className="section-title">{t('points.home.partners.title')}</div>
         </div>

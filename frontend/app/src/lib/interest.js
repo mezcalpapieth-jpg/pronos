@@ -50,7 +50,7 @@ export function interestDailyStorageKey(payload = {}, date = new Date()) {
 }
 
 export function trackInterest(payload) {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined' || import.meta.env?.BASE_URL === '/worm-storefront/') return;
 
   const storageKey = interestDailyStorageKey(payload);
   const existingSignals = Math.max(0, Number(storageKey ? storageGet(storageKey) : 0) || 0);

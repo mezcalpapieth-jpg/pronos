@@ -23,6 +23,7 @@ import { matchesMarketSearch, normalizeSearchText } from '../lib/marketSearch.js
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useLang, useT } from '@app/lib/i18n.js';
 import { usePointsAuth } from '@app/lib/pointsAuth.js';
+import WormCatalogUpdate from '../components/WormCatalogUpdate.jsx';
 import { useIsMobile } from '@app/lib/useIsMobile.js';
 import { prioritizeFeaturedMarkets, useFeaturedTeamKeys } from '@app/lib/featuredTeams.js';
 import { fetchMarkets, fetchPositions } from '../lib/pointsApi.js';
@@ -259,7 +260,7 @@ function isRecentlyOpenedMarket(m, now = Date.now()) {
   return openedAt >= now - NEW_MARKET_WINDOW_MS && openedAt <= now + 5 * 60 * 1000;
 }
 
-export default function PointsCategoryPage() {
+export default function PointsCategoryPage({ storefront = false }) {
   const { slug: routeSlug } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -278,7 +279,7 @@ export default function PointsCategoryPage() {
   const isMobile = useIsMobile();
   const [markets, setMarkets] = useState([]);
   const [positionByMarket, setPositionByMarket] = useState({});
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!storefront);
   const [error, setError] = useState(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [wormSports, setWormSports] = useState(null);
@@ -422,6 +423,7 @@ export default function PointsCategoryPage() {
   const supportsTopicFilters = activeFilterCategory === 'mexico' || activeFilterCategory === 'musica';
 
   useEffect(() => {
+    if (storefront) return undefined;
     let cancelled = false;
     async function load() {
       setLoading(true);
@@ -463,7 +465,7 @@ export default function PointsCategoryPage() {
     }
     load();
     return () => { cancelled = true; };
-  }, [fetchStatus, authenticated]);
+  }, [fetchStatus, authenticated, storefront]);
 
   useEffect(() => {
     if (!isNewMarketsShelf) return undefined;
@@ -694,6 +696,10 @@ export default function PointsCategoryPage() {
         )}
         {showAicmHubCard && ' · Hub AICM'}
       </p>
+      {storefront && <WormCatalogUpdate lang={lang} timestamps={[
+        wormCatalog.observedAt, entertainmentCatalog.observedAt, weatherCatalog.observedAt,
+        regionalSoccerCatalog.observedAt, latamSoccerCatalog.observedAt,
+      ]} />}
 
       {/* Top-level category chips — only on /c/resueltos. Lets users
           scope an otherwise-huge resolved list to one category before

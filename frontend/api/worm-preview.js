@@ -15,6 +15,8 @@ import { createWormSnapshotService } from './_lib/worm-snapshot.js';
 import { createWormStreamService } from './_lib/worm-stream.js';
 import { readSession } from './_lib/session.js';
 import { createWormSharedStore } from './_lib/worm-shared-store.js';
+import { createWormNeonStore } from './_lib/worm-neon-store.js';
+import { isWormStorefrontPreview } from './_lib/worm-storefront-mode.js';
 import { createWormBudgetFetch, createWormSharedReads, wormSharedStoreUnavailable } from './_lib/worm-shared-reads.js';
 import { getWormFeaturedFeed } from './_lib/worm-featured-feed.js';
 import { getWormTournamentFeature } from '../shared/worm-solana-demo.js';
@@ -77,12 +79,16 @@ function responseCacheSeconds({ view, range, live, only }, data) {
   return CATALOG_CACHE_SECONDS[view];
 }
 
-function sharedReadPolicy(query) {
+function sharedReadPolicy(query, storefront) {
   if (query.view === 'book') return { freshMs: 5_000 };
   if (query.view === 'stream') return query.only ? null : { freshMs: 60_000 };
   if (query.view === 'snapshot') return { freshMs: 15_000 };
+  if (storefront && query.view === 'trade') return { freshMs: 5_000 };
   const ttl = CATALOG_CACHE_SECONDS[query.view] && responseCacheSeconds(query);
-  return ttl ? { freshMs: ttl * 1000, retentionMs: (ttl + 120) * 1000 } : null;
+  if (!ttl) return null;
+  const freshMs = ttl * 1000;
+  const retentionMs = storefront ? 3_600_000 : freshMs + 120_000;
+  return { freshMs, retentionMs };
 }
 
 function publicReadKey(query) {
@@ -209,7 +215,7 @@ export function createWormPreviewHandler({
   fetchImpl = globalThis.fetch,
   now = Date.now,
   fx = checkoutData({ fetchImpl, now }).fx,
-  localizeMarkets = createWormTranslator({ env, fetchImpl, now }),
+  localizeMarkets,
   markets = getWormMarkets,
   resolvedMarkets = getWormResolvedMarkets,
   market = getWormMarket,
@@ -231,11 +237,13 @@ export function createWormPreviewHandler({
   featuredPins,
   catalogSnapshot = tournamentSnapshot,
 } = {}) {
+  const storefront = isWormStorefrontPreview(env);
   const freezeEnabled = env.VERCEL_ENV === 'preview' && env.VERCEL_GIT_COMMIT_REF === 'worm-tournament'
     && env.WORM_TOURNAMENT_CATALOG_FROZEN === 'true';
-  const localize = freezeEnabled ? createWormTranslator({
-    env: {}, now, reviewedCopy: tournamentSpanish, referenceCopy: tournamentSpanishReference,
-  }) : localizeMarkets;
+  const translationOptions = freezeEnabled || storefront
+    ? { env: {}, now, reviewedCopy: tournamentSpanish, referenceCopy: tournamentSpanishReference }
+    : { env, fetchImpl, now };
+  const localize = (freezeEnabled ? null : localizeMarkets) ?? createWormTranslator(translationOptions);
   let frozenCatalog;
   function getFrozenCatalog() {
     if (!freezeEnabled) return null;
@@ -245,10 +253,10 @@ export function createWormPreviewHandler({
     return frozenCatalog;
   }
   let store = sharedStore;
-  let requiresStore = env.VERCEL === '1';
-  if (store === undefined && env.WORM_PREVIEW_ENABLED === 'true') {
+  let requiresStore = storefront || env.VERCEL === '1';
+  if (store === undefined && (storefront || env.WORM_PREVIEW_ENABLED === 'true')) {
     try {
-      store = createWormSharedStore({ env, fetchImpl });
+      store = storefront ? createWormNeonStore({ env }) : createWormSharedStore({ env, fetchImpl });
     } catch {
       requiresStore = true;
     }
@@ -275,7 +283,7 @@ export function createWormPreviewHandler({
   async function loadSharedEvent(eventId, fetchImpl) {
     const load = () => loadEvent(eventId, fetchImpl);
     const query = { view: 'event', eventId };
-    return readShared ? (await readShared(cacheKeyFor(query), load, sharedReadPolicy(query))).data : load();
+    return readShared ? (await readShared(cacheKeyFor(query), load, sharedReadPolicy(query, storefront))).data : load();
   }
   const eventVolumes = createWormEventVolumes({
     event: loadSharedEvent, fetchImpl: cardsFetch, now, readShared,
@@ -300,7 +308,8 @@ export function createWormPreviewHandler({
       case 'resolved_markets':
         return resolvedMarkets({ fetchImpl: pagesFetch, now, limit, cursor, category, q, sort, sport, league, geo });
       case 'featured': {
-        const data = await getWormFeaturedFeed({ env, featuredPins, market,
+        const pins = featuredPins ?? (storefront ? async () => [] : undefined);
+        const data = await getWormFeaturedFeed({ env: storefront ? {} : env, featuredPins: pins, market,
           event: catalog ? args => loadEvent(args.eventId, args.fetchImpl) : event,
           fetchImpl: pagesFetch, readShared, now, catalog });
         return catalog ? catalog.filterFeatured(data) : data;
@@ -370,8 +379,9 @@ export function createWormPreviewHandler({
   return async function handler(req, res) {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
+    if (storefront) res.setHeader('X-Pronos-Worm-Storefront', 'preview');
     if (applyCors(req, res, { methods: 'GET, OPTIONS' })) return;
-    if (env.WORM_PREVIEW_ENABLED !== 'true') {
+    if (!storefront && env.WORM_PREVIEW_ENABLED !== 'true') {
       return res.status(404).json({ ok: false, error: 'worm_preview_disabled' });
     }
     if (req.method !== 'GET') {
@@ -381,6 +391,9 @@ export function createWormPreviewHandler({
     try {
       const query = readQuery(req);
       const { view, lang, range } = query;
+      if (storefront && (view === 'funding' || view === 'stream' || (view === 'snapshot' && query.live === '1'))) {
+        return res.status(404).json({ ok: false, error: 'worm_preview_view_disabled' });
+      }
       const catalog = await getFrozenCatalog();
       if (catalog && ((query.marketId && !catalog.hasMarket(query.marketId))
         || query.marketIds?.some(id => !catalog.hasMarket(id))
@@ -388,14 +401,17 @@ export function createWormPreviewHandler({
         return res.status(404).json({ ok: false, error: 'market_not_found' });
       }
       if (requiresStore && !store && view !== 'funding') throw wormSharedStoreUnavailable();
-      const demo = getWormTournamentFeature(env);
-      const policy = sharedReadPolicy(query);
+      const demo = storefront ? null : getWormTournamentFeature(env);
+      const policy = sharedReadPolicy(query, storefront);
       const cacheKey = cacheKeyFor(query);
       const scopedKey = demo && view === 'featured' ? `${cacheKey}:tournament-feature:${demo.eventId}` : cacheKey;
       const result = readShared && policy
         ? await readShared(scopedKey, () => readView(query, req, res, catalog), policy)
         : { data: await readView(query, req, res, catalog) };
       let { data } = result;
+      if (storefront && policy && result.freshUntil && data && !data.observedAt) {
+        data = { ...data, observedAt: new Date(result.freshUntil - policy.freshMs).toISOString() };
+      }
       if (lang === 'es' && view === 'market') [data] = await localize([data], { detail: true });
       if (lang === 'es' && MARKET_LIST_VIEWS.includes(view) && Array.isArray(data.markets)) {
         const localizedMarkets = await localize(data.markets);

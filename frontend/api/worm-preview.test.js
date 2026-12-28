@@ -7,6 +7,7 @@ const NOW = Date.UTC(2026, 10, 25);
 const PATH = '/api/worm-preview';
 const ID = '5N5PfUTFJJGT1YXJ6p5meUrcXFkRQaBdP1MoT7k36wx6';
 const ENABLED = { WORM_PREVIEW_ENABLED: 'true' };
+const STOREFRONT = { VERCEL: '1', VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'codex/worm-storefront-preview' };
 
 async function request(handler, query, method = 'GET') {
   const res = {
@@ -18,6 +19,26 @@ async function request(handler, query, method = 'GET') {
   await handler({ url: PATH + '?' + query, method, headers: {} }, res);
   return res;
 }
+
+test('the storefront Preview requires its own cache and never falls back to Redis or funding', async () => {
+  const handler = createWormPreviewHandler({
+    env: { ...STOREFRONT, ...ENABLED, WORM_MELD_ENABLED: 'true', MXN_CHECKOUT_ENABLED: 'true',
+      WORM_REDIS_REST_URL: 'https://unused.upstash.io/', WORM_REDIS_REST_TOKEN: 'unused' },
+    fetchImpl: () => assert.fail('Out-of-scope upstream request'),
+    markets: () => assert.fail('Do not bypass the missing store'),
+    funding: () => assert.fail('Do not call funding, even when enabled in inherited settings'),
+  });
+  const catalog = await request(handler, 'view=markets');
+  assert.equal(catalog.code, 503);
+  assert.equal(catalog.body.error, 'worm_store_unavailable');
+  assert.equal(catalog.headers['X-Pronos-Worm-Storefront'], 'preview');
+  assert.equal(catalog.headers['Cache-Control'], 'no-store');
+
+  for (const query of ['view=funding&direction=deposit&mxnAmount=100', 'view=stream', `view=snapshot&marketId=${ID}&live=1`]) {
+    assert.equal((await request(handler, query)).code, 404);
+  }
+  assert.equal((await request(handler, 'view=markets', 'POST')).code, 405);
+});
 
 test('the frozen tournament serves its Spanish catalog and rejects unlisted children before fetching Worm', async () => {
   const eventId = WORM_SOLANA_DEMO.eventId;

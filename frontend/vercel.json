@@ -1,146 +1,30 @@
 {
-  "buildCommand": "cd app && npm install && npm run build",
-  "outputDirectory": ".",
-  "cleanUrls": true,
-  "trailingSlash": false,
-  "git": {
-    "deploymentEnabled": {
-      "codex/worm-tournament-*": false
-    }
-  },
-  "redirects": [
-    { "source": "/",          "destination": "/points/",          "permanent": false },
-    { "source": "/privacy",   "destination": "/points/privacy",   "permanent": false },
-    { "source": "/terms",     "destination": "/points/terms",     "permanent": false },
-    { "source": "/portfolio",  "destination": "/points/portfolio",  "permanent": true },
-    { "source": "/admin",      "destination": "/points/admin",      "permanent": true },
-    { "source": "/points/deck","destination": "/deck",              "permanent": true },
-    { "source": "/earn",       "destination": "/points/earn",       "permanent": true },
-    { "source": "/market",     "destination": "/points/market",     "permanent": true },
-    { "source": "/teams",      "destination": "/points/teams",      "permanent": true },
-    { "source": "/teams/:sport/:teamSlug", "destination": "/points/teams/:sport/:teamSlug", "permanent": true },
-    { "source": "/u/:username","destination": "/points/u/:username","permanent": true },
-    { "source": "/c/infraestructura/aicm", "destination": "/points/c/infraestructura/aicm", "permanent": true },
-    { "source": "/c/deportes/uefa-champions-league", "destination": "/points/c/deportes/uefa-champions-league", "permanent": true },
-    { "source": "/c/:slug",    "destination": "/points/c/:slug",    "permanent": true }
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "builds": [
+    { "src": "package.json", "use": "@vercel/static-build", "config": { "distDir": "storefront-public" } },
+    { "src": "api/worm-preview.js", "use": "@vercel/node" },
+    { "src": "api/worm-storefront-waitlist.js", "use": "@vercel/node" },
+    { "src": "api/team-directory.js", "use": "@vercel/node" },
+    { "src": "api/team-schedule.js", "use": "@vercel/node" },
+    { "src": "api/team-standings.js", "use": "@vercel/node" }
   ],
-  "rewrites": [
-    { "source": "/r/:username",        "destination": "/api/share/referral?username=:username" },
-    { "source": "/que-es-el-libro-de-ordenes",  "destination": "/que-es-el-libro-de-ordenes.html" },
-    { "source": "/que-es-el-libro-de-ordenes/", "destination": "/que-es-el-libro-de-ordenes.html" },
-    { "source": "/que-son-los-mercados-de-predicciones",  "destination": "/que-son-los-mercados-de-predicciones.html" },
-    { "source": "/que-son-los-mercados-de-predicciones/", "destination": "/que-son-los-mercados-de-predicciones.html" },
-    { "source": "/what-are-prediction-markets",  "destination": "/what-are-prediction-markets.html" },
-    { "source": "/what-are-prediction-markets/", "destination": "/what-are-prediction-markets.html" },
-    { "source": "/mvp/market",    "destination": "/mvp/" },
-    { "source": "/mvp/portfolio", "destination": "/mvp/" },
-    { "source": "/mvp/hip4",      "destination": "/mvp/" },
-    { "source": "/mvp/polymarket", "destination": "/mvp/" },
-    { "source": "/mvp/mxn-checkout", "destination": "/mvp/" },
-    { "source": "/mvp/worm",      "destination": "/mvp/" },
-    { "source": "/mvp/admin",     "destination": "/mvp/" },
-    { "source": "/mvp/teams",     "destination": "/mvp/" },
-    { "source": "/mvp/teams/:sport/:teamSlug", "destination": "/mvp/" },
-    { "source": "/mvp/c/deportes/uefa-champions-league", "destination": "/mvp/" },
-    { "source": "/mvp/privacy",   "destination": "/mvp/" },
-    { "source": "/mvp/terms",     "destination": "/mvp/" },
-    { "source": "/ris26",              "destination": "/points/" },
-    { "source": "/ris26/:path*",       "destination": "/points/" },
-    { "source": "/points/market",       "destination": "/points/" },
-    { "source": "/points/portfolio",    "destination": "/points/" },
-    { "source": "/points/admin",        "destination": "/points/" },
-    { "source": "/demo",                "destination": "/points/" },
-    { "source": "/demo/:path*",         "destination": "/points/" },
-    { "source": "/points-demo",         "destination": "/points/" },
-    { "source": "/points-demo/:path*",  "destination": "/points/" },
-    { "source": "/deck",                "destination": "/points/" },
-    { "source": "/investors",           "destination": "/points/" },
-    { "source": "/developer",           "destination": "/points/" },
-    { "source": "/points/earn",         "destination": "/points/" },
-    { "source": "/points/developer",    "destination": "/points/" },
-    { "source": "/points/teams",        "destination": "/points/" },
-    { "source": "/points/teams/:sport/:teamSlug", "destination": "/points/" },
-    { "source": "/points/privacy",      "destination": "/points/" },
-    { "source": "/points/terms",        "destination": "/points/" },
-    { "source": "/points/r/:username",  "destination": "/points/" },
-    { "source": "/points/u/:username",  "destination": "/points/" },
-    { "source": "/points/c/infraestructura/aicm", "destination": "/points/" },
-    { "source": "/points/c/deportes/uefa-champions-league", "destination": "/points/" },
-    { "source": "/points/c/:slug",      "destination": "/points/" },
-    { "source": "/points/:path*",       "destination": "/points/" },
-    { "source": "/solana/api/:endpoint(worm-preview|worm-solana-demo|solana-recording-session|team-directory|team-schedule|team-standings)", "destination": "/api/:endpoint" },
-    { "source": "/solana/api/points/auth/:endpoint(init-otp|verify-otp|me|username|logout)", "destination": "/api/points/auth/:endpoint" },
-    { "source": "/solana/api/points/:endpoint(ack-resolution-correction|buy|cancel-limit-order|claim-daily|claimable|comment-delete|comments|crypto-history|crypto-tick|daily-status|dismiss-position|history|leaderboard|limit-orders|maker-rewards|market|market-news|markets|news|orderbook|pnl-history|positions|price-history|profile|pwa-install-bonus|pwa-install-status|quote-buy|quote-sell|redeem|resolution-review|sell|social-links|stats|support-tickets|top-holders|tournament-join|tournament-results|trade-activity|trade-tape|u|unlink-social)", "destination": "/api/points/:endpoint" },
-    { "source": "/solana/api/points/cycles/:endpoint(current|history)", "destination": "/api/points/cycles/:endpoint" },
-    { "source": "/solana/api/points/parlays/:endpoint(quote)", "destination": "/api/points/parlays/:endpoint" },
-    { "source": "/solana/api/points/parlays", "destination": "/api/points/parlays" },
-    { "source": "/solana/api/points/stocks/:endpoint(assets|buy|candles|health|positions|quote|sell)", "destination": "/api/points/stocks/:endpoint" },
-    { "source": "/solana/api/points/social-tasks/:endpoint(catalog|submit)", "destination": "/api/points/social-tasks/:endpoint" },
-    { "source": "/solana/api/points/referrals/:endpoint(claim-pending|stats)", "destination": "/api/points/referrals/:endpoint" },
-    { "source": "/solana/api/points/aicm/overview", "destination": "/api/points/aicm/overview" },
-    { "source": "/solana/api/share/market", "destination": "/api/share/market" },
-    { "source": "/solana/:page(c|market|markets|external-markets|portfolio|stocks|torneo|earn|support|r|u|teams|privacy|terms|stream)/:path*", "destination": "/solana/" }
-  ],
-  "headers": [
+  "routes": [
     {
-      "source": "/(.*)",
-      "headers": [
-        { "key": "X-Frame-Options", "value": "DENY" },
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
-        { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
-        { "key": "X-XSS-Protection", "value": "0" },
-        { "key": "Strict-Transport-Security", "value": "max-age=63072000; includeSubDomains; preload" },
-        {
-          "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.sentry-cdn.com https://browser.sentry-cdn.com https://cdn.jsdelivr.net https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https: http://localhost:*; connect-src https://api.hyperliquid-testnet.xyz 'self' wss://api.hyperliquid.xyz wss://markets.skew.trade https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://api.turnkey.com https://*.turnkey.com https://*.alchemy.com https://*.alchemyapi.io https://api.resend.com https://api.twitter.com https://graph.instagram.com https://api.instagram.com https://o0.ingest.sentry.io https://*.ingest.sentry.io https://o4.ingest.us.sentry.io https://api.exchange.coinbase.com wss://*.alchemy.com wss://*.alchemyapi.io wss://ws-feed.exchange.coinbase.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://accounts.google.com https://twitter.com https://www.instagram.com https://api.instagram.com https://www.tiktok.com; object-src 'none'; upgrade-insecure-requests"
-        }
-      ]
+      "src": "/(.*)",
+      "headers": {
+        "X-Robots-Tag": "noindex, nofollow",
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "strict-origin-when-cross-origin",
+        "X-Frame-Options": "DENY",
+        "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+        "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
+      },
+      "continue": true
     },
-    {
-      "source": "/api/(.*)",
-      "headers": [
-        { "key": "Cache-Control", "value": "no-store, no-cache" }
-      ]
-    },
-    {
-      "source": "/mvp/(.*)",
-      "headers": [
-        { "key": "Cache-Control", "value": "no-store, no-cache" }
-      ]
-    },
-    {
-      "source": "/points/(.*)",
-      "headers": [
-        { "key": "Cache-Control", "value": "no-store, no-cache" }
-      ]
-    },
-    {
-      "source": "/demo",
-      "headers": [
-        { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
-        { "key": "Cache-Control", "value": "no-store, no-cache" }
-      ]
-    },
-    {
-      "source": "/points-demo",
-      "headers": [
-        { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
-        { "key": "Cache-Control", "value": "no-store, no-cache" }
-      ]
-    },
-    {
-      "source": "/deck",
-      "headers": [
-        { "key": "Cache-Control", "value": "no-store, no-cache" }
-      ]
-    },
-    {
-      "source": "/investors",
-      "headers": [
-        { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
-        { "key": "Cache-Control", "value": "no-store, no-cache" }
-      ]
-    }
+    { "src": "/(?:points|solana)/((?:c|markets|teams)(?:/.*)?|privacy|terms|admin)/?", "methods": ["GET", "HEAD"], "status": 307, "headers": { "Location": "/$1" } },
+    { "src": "/(?:points|solana)/?", "methods": ["GET", "HEAD"], "status": 307, "headers": { "Location": "/" } },
+    { "handle": "filesystem" },
+    { "src": "/(?:admin|privacy|terms|c(?:/.*)?|markets(?:/.*)?|teams(?:/.*)?)?/?", "methods": ["GET", "HEAD"], "dest": "/worm-storefront/index.html" },
+    { "src": "/.*", "status": 404, "headers": { "Cache-Control": "no-store" } }
   ]
 }

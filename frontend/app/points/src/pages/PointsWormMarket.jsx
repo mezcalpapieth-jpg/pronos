@@ -24,7 +24,8 @@ import WormResolvedResult from '../components/WormResolvedResult.jsx';
 import WormTradeTicker from '../components/WormTradeTicker.jsx';
 import './PointsWormMarket.css';
 
-const WormSolanaPilot = lazy(() => import('../components/WormSolanaPilot.jsx'));
+const WormSolanaPilot = import.meta.env.BASE_URL === '/worm-storefront/'
+  ? null : lazy(() => import('../components/WormSolanaPilot.jsx'));
 
 function outcomeLabel(market, outcome, lang) {
   const isYes = outcome === 'yes';
@@ -289,7 +290,7 @@ function OrderBook({ id, market, lang, initialOutcome }) {
   );
 }
 
-function WormMarketDetail({ id, lang, onOpenLogin }) {
+function WormMarketDetail({ id, lang, onOpenLogin, storefront }) {
   const en = lang === 'en';
   const location = useLocation();
   const [params] = useSearchParams();
@@ -328,7 +329,7 @@ function WormMarketDetail({ id, lang, onOpenLogin }) {
   const localized = market && localizeWormMarket(market, lang);
   const lastYes = wormLastYesTrade(card);
   const open = card && market.state === 'open';
-  const isDemo = market?.solanaDemo?.marketId === id;
+  const isDemo = WormSolanaPilot && !storefront && market?.solanaDemo?.marketId === id;
   const isRecording = isDemo && solanaRecordingDemoEnabled;
   const showMobileBuyBar = isMobile && open && !error;
   const tradeOutcome = tradeSelection && tradeSelection.routeOutcome === selectedOutcome
@@ -445,11 +446,11 @@ function WormMarketDetail({ id, lang, onOpenLogin }) {
   );
 }
 
-export default function PointsWormMarket({ onOpenLogin }) {
+export default function PointsWormMarket({ onOpenLogin, storefront = false }) {
   const { id } = useParams();
   const lang = useLang();
   const [params] = useSearchParams();
-  if (id) return <WormMarketDetail key={id} id={id} lang={lang} onOpenLogin={onOpenLogin} />;
+  if (id) return <WormMarketDetail key={id} id={id} lang={lang} onOpenLogin={onOpenLogin} storefront={storefront} />;
   const map = params.get('view') === 'map';
   const category = WORM_CATEGORIES.find(entry => entry.providerCategory === params.get('category'))?.category;
   const path = map || !category || category === 'other' ? '/' : '/c/' + category;

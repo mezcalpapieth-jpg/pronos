@@ -322,7 +322,7 @@ function CupParticipationPanel({ competitions, lang }) {
   );
 }
 
-function TeamProfileBody({ surface }) {
+function TeamProfileBody({ surface, storefront }) {
   const { sport, teamSlug } = useParams();
   const navigate = useNavigate();
   const lang = useLang();
@@ -347,7 +347,7 @@ function TeamProfileBody({ surface }) {
       try {
         const [scheduleData, marketRows, standingsData] = await Promise.all([
           getJson(`/api/team-schedule?sport=${encodeURIComponent(team.sport)}&team=${encodeURIComponent(team.slug)}`),
-          loadMarkets(surface),
+          storefront ? [] : loadMarkets(surface),
           getJson(`/api/team-standings?sport=${encodeURIComponent(team.sport)}&team=${encodeURIComponent(team.slug)}`).catch(() => null),
         ]);
         if (!cancelled) {
@@ -365,7 +365,7 @@ function TeamProfileBody({ surface }) {
       }
     })();
     return () => { cancelled = true; };
-  }, [surface, team]);
+  }, [surface, storefront, team]);
 
   useEffect(() => {
     if (!team) return;
@@ -643,8 +643,8 @@ function TeamProfileBody({ surface }) {
   );
 }
 
-export default function TeamProfilePage({ surface = 'mvp', onOpenLogin }) {
-  const body = <TeamProfileBody surface={surface} />;
+export default function TeamProfilePage({ surface = 'mvp', onOpenLogin, storefront = false }) {
+  const body = <TeamProfileBody surface={surface} storefront={storefront} />;
   if (surface === 'points') return body;
   return (
     <>

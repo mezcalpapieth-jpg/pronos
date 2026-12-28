@@ -984,16 +984,15 @@ export function turnkeyBrowserNodecryptoStub() {
   };
 }
 
-function solanaPreviewHtml() {
+function wormPreviewHtml(base) {
   const stylesheets = ['base.css', 'components.css', 'sections.css'];
   return {
-    name: 'solana-preview-html',
+    name: 'worm-preview-html',
     transformIndexHtml(html) {
-      const tournamentHtml = html.replace('    <link rel="manifest" href="/points/site.webmanifest" />\n', '')
-        .replaceAll('href="/points/', 'href="/solana/')
-        .replaceAll('href="/css/', 'href="/solana/css/');
       return {
-        html: tournamentHtml,
+        html: html.replace('    <link rel="manifest" href="/points/site.webmanifest" />\n', '')
+          .replaceAll('href="/points/', `href="${base}`)
+          .replaceAll('href="/css/', `href="${base}css/`),
         tags: [{ tag: 'meta', attrs: { name: 'robots', content: 'noindex, nofollow' } }],
       };
     },
@@ -1002,6 +1001,20 @@ function solanaPreviewHtml() {
         const source = await fs.readFile(path.resolve(__dirname, '../css', name));
         this.emitFile({ type: 'asset', fileName: `css/${name}`, source });
       }));
+    },
+  };
+}
+
+function wormStorefrontEntryHtml() {
+  return {
+    name: 'worm-storefront-entry',
+    transformIndexHtml: {
+      order: 'pre',
+      handler: html => html
+        .replace(/    <!-- Google tag \(gtag\.js\) -->[\s\S]*?(?=    <meta charset)/, '')
+        .replace(/    <!-- Anti-flash:[^\n]*\n    <script>[^\n]*\n/, '')
+        .replace(/(<meta name="description" content=")[^"]+/, '$1Explora mercados de predicción y estima pagos en Pronos.')
+        .replace('src="./src/main.jsx"', 'src="./src/storefront/main.jsx"'),
     },
   };
 }
@@ -1044,35 +1057,48 @@ function solanaScopedUrls() {
   };
 }
 
-const target = ['points', 'solana'].includes(process.env.BUILD_TARGET) ? process.env.BUILD_TARGET : 'mvp';
+const target = ['points', 'solana', 'worm-storefront'].includes(process.env.BUILD_TARGET) ? process.env.BUILD_TARGET : 'mvp';
 const isSolana = target === 'solana';
+const isWormStorefront = target === 'worm-storefront';
+const base = `/${target}/`;
 if (isSolana && process.env.VERCEL_ENV
   && (process.env.VERCEL_ENV !== 'preview' || process.env.VERCEL_GIT_COMMIT_REF !== 'worm-tournament')) {
   throw new Error('The Solana build requires the worm-tournament Preview.');
 }
+if (isWormStorefront && process.env.VERCEL_ENV && process.env.VERCEL_ENV !== 'preview') {
+  throw new Error('The Worm storefront build requires a Vercel Preview.');
+}
 
 export default defineConfig({
-  plugins: [pointsRootDeckDevMiddleware(), sharedCssDevMiddleware(), mvpAccessDevGate(), videoAccessDevGate(), demoAccessDevGate(), ris26DevApiMiddleware(), deckDevApiMiddleware(), turnkeyBrowserNodecryptoStub(), isSolana && [solanaPreviewHtml(), solanaScopedUrls(), solanaTurnkeyStorage()], react()],
-  base: `/${target}/`,
+  plugins: [pointsRootDeckDevMiddleware(), sharedCssDevMiddleware(), mvpAccessDevGate(), videoAccessDevGate(), demoAccessDevGate(), ris26DevApiMiddleware(), deckDevApiMiddleware(), turnkeyBrowserNodecryptoStub(), isSolana && [wormPreviewHtml(base), solanaScopedUrls(), solanaTurnkeyStorage()], isWormStorefront && [wormStorefrontEntryHtml(), wormPreviewHtml(base)], react()],
+  base,
   root: target === 'mvp' ? __dirname : path.resolve(__dirname, 'points'),
   define: {
     'import.meta.env.VITE_VERCEL_ENV': JSON.stringify(process.env.VERCEL_ENV || process.env.VITE_VERCEL_ENV || ''),
+    ...(isWormStorefront && {
+      'import.meta.env.VITE_WORM_PREVIEW_ENABLED': JSON.stringify('true'),
+      'import.meta.env.VITE_MXN_CHECKOUT_ENABLED': JSON.stringify('false'),
+    }),
   },
   build: {
     outDir: path.resolve(__dirname, '..', target),
     emptyOutDir: true,
     rollupOptions: {
       output: {
-        manualChunks,
+        manualChunks: isWormStorefront ? undefined : manualChunks,
       },
     },
   },
   resolve: {
-    alias: {
-      '/css': path.resolve(__dirname, '../css'),
-      '@app': path.resolve(__dirname, 'src'),
-      crypto: path.resolve(__dirname, 'src/lib/browserCryptoModule.js'),
-    },
+    alias: [
+      ...(isWormStorefront ? [{
+        find: /^(?:@app\/lib\/|\.\.\/lib\/|\.\/)pointsAuth\.js$/,
+        replacement: path.resolve(__dirname, 'points/src/storefront/guestAuth.js'),
+      }] : []),
+      { find: '/css', replacement: path.resolve(__dirname, '../css') },
+      { find: '@app', replacement: path.resolve(__dirname, 'src') },
+      { find: 'crypto', replacement: path.resolve(__dirname, 'src/lib/browserCryptoModule.js') },
+    ],
   },
   // Dev-server proxy. Default target = localhost vercel-dev so a
   // running `vercel dev` instance handles /api/*. Set

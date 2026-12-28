@@ -24,9 +24,10 @@ import './PointsExternalMarkets.css';
 import './PointsWormEvent.css';
 
 const EMPTY_MARKETS = [];
-const WormSolanaPilot = lazy(() => import('../components/WormSolanaPilot.jsx'));
+const WormSolanaPilot = import.meta.env.BASE_URL === '/worm-storefront/'
+  ? null : lazy(() => import('../components/WormSolanaPilot.jsx'));
 
-function WormEventDetail({ eventId, onOpenLogin }) {
+function WormEventDetail({ eventId, onOpenLogin, storefront }) {
   const lang = useLang();
   const en = lang === 'en';
   const location = useLocation();
@@ -70,7 +71,7 @@ function WormEventDetail({ eventId, onOpenLogin }) {
     ? event?.localizedTitle || event?.markets.find(market => market.translations?.es?.eventTitle)?.translations.es.eventTitle || event?.title
     : event?.title;
   const markets = event?.markets ?? EMPTY_MARKETS;
-  const tradable = new Set(solanaRecordingDemoEnabled
+  const tradable = new Set(!WormSolanaPilot || storefront ? [] : solanaRecordingDemoEnabled
     ? [WORM_SOLANA_DEMO.marketId]
     : [...(event?.solanaDemo?.marketIds ?? []), event?.solanaDemo?.marketId].filter(Boolean));
   const openBuy = (market, side, amount = 0) => {
@@ -150,7 +151,7 @@ function WormEventDetail({ eventId, onOpenLogin }) {
           <WormEventChart markets={markets} volumes={volumeDetail?.volumes} lang={lang} seed={eventId} />
         </section>
       )}
-      {sheet && (
+      {WormSolanaPilot && sheet && (
         <Suspense fallback={null}>
           <WormSolanaPilot key={sheet.market.id + sheet.side} sheetOnly marketId={sheet.market.id} lang={lang}
             onOpenLogin={onOpenLogin} side={sheet.side} onSideChange={side => setSheet(value => value && { ...value, side })}
@@ -214,8 +215,8 @@ function WormEventDetail({ eventId, onOpenLogin }) {
   );
 }
 
-export default function PointsWormEvent({ onOpenLogin }) {
+export default function PointsWormEvent({ onOpenLogin, storefront = false }) {
   const { eventId } = useParams();
   return validWormEventId(eventId)
-    ? <WormEventDetail key={eventId} eventId={eventId} onOpenLogin={onOpenLogin} /> : <Navigate to="/" replace />;
+    ? <WormEventDetail key={eventId} eventId={eventId} onOpenLogin={onOpenLogin} storefront={storefront} /> : <Navigate to="/" replace />;
 }
