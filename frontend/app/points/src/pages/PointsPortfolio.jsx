@@ -21,6 +21,7 @@ import { HistorySkeleton, LeaderboardSkeleton, PositionSkeleton } from '../compo
 import PointsSellPreviewModal from '../components/PointsSellPreviewModal.jsx';
 import PointsWinShareButton from '../components/PointsWinShareButton.jsx';
 import {
+  fetchMarkets,
   fetchPositions,
   fetchHistory,
   fetchMakerRewards,
@@ -41,6 +42,8 @@ import {
 import PnlChartCard from '../components/PnlChartCard.jsx';
 import { emitPointsRefresh, onPointsRefresh } from '../lib/pointsLiveRefresh.js';
 import { fetchStockPortfolio, stocksEnabled, mergePnlSeries, stockErrorMessage } from '../lib/stockApi.js';
+import SampleBanner from '../components/SampleBanner.jsx';
+import { buildSamplePortfolio, SAMPLE_USER } from '../lib/samplePortfolio.js';
 import { StockPositions, StockHistory } from '../components/StockShared.jsx';
 
 function fmt(n) {
@@ -228,7 +231,8 @@ function PositionCard({ position, username, onSell, onRedeem, onDismiss, selling
 // request, we want the sidebar to feel "done" after claiming rather than
 // showing a disabled button. The claim card still appears on /earn with a
 // greyed-out locked state, so the user can see the streak progression.
-function DailyClaimCard({ onClaimed }) {
+function DailyClaimCard({ onClaimed, onOpenLogin }) {
+  const { authenticated } = usePointsAuth();
   const lang = useLang();
   // `status` = null → still loading, undefined payload → no check ran yet,
   // `{ alreadyClaimedToday: true, ... }` → already claimed (card hidden).
@@ -246,6 +250,10 @@ function DailyClaimCard({ onClaimed }) {
   useEffect(() => { refreshStatus(); }, []);
 
   async function handle() {
+    if (!authenticated) {
+      onOpenLogin?.();
+      return;
+    }
     setState({ loading: true, msg: null, err: null });
     try {
       const r = await claimDaily();
@@ -1042,32 +1050,44 @@ function ParlaysView({ parlays, loading, onClaim, actionState }) {
 }
 
 // ─── Main Portfolio ──────────────────────────────────────────────────────────
-export default function PointsPortfolio() {
-  const navigate = useNavigate();
+export default function PointsPortfolio({ onOpenLogin }) {
   const t = useT();
   const lang = useLang();
-  const { authenticated, user, loading: authLoading, refresh } = usePointsAuth();
+  const { authenticated, user: account, loading: authLoading, refresh } = usePointsAuth();
+  // Without an account the page shows an example of what it would look like.
+  const isSample = !authLoading && !authenticated;
+  const user = isSample ? SAMPLE_USER : account;
+  const [sample, setSample] = useState(null);
   const [tab, setTab] = useState('activo');
   const watchlist = usePointsWatchlist();
-  const [positions, setPositions] = useState([]);
-  const [history, setHistory] = useState([]);
+  const [accountPositions, setPositions] = useState([]);
+  const [accountHistory, setHistory] = useState([]);
   const [rewards, setRewards] = useState([]);
   const [parlays, setParlays] = useState([]);
-  const [summary, setSummary] = useState(null);
+  const [accountSummary, setSummary] = useState(null);
   const [stockPortfolio, setStockPortfolio] = useState(null);
   const [stockError, setStockError] = useState(null);
   const [assetFilter, setAssetFilter] = useState('all');
-  const [historySummary, setHistorySummary] = useState(null);
+  const [accountHistorySummary, setHistorySummary] = useState(null);
   const [rewardSummary, setRewardSummary] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [accountLoading, setLoading] = useState(false);
   const [actionState, setActionState] = useState({ id: null, type: null });
   const [sellPreview, setSellPreview] = useState(null);
   const [msg, setMsg] = useState(null);
-  const [pnlSeries, setPnlSeries] = useState([]);
-  const [pnlLoading, setPnlLoading] = useState(true);
+  const [accountPnlSeries, setPnlSeries] = useState([]);
+  const [accountPnlLoading, setPnlLoading] = useState(true);
   const [pnlRange, setPnlRange] = useState(0); // 0 = since first trade in selected cycle
   const [pnlCycleScope, setPnlCycleScope] = useState('current');
   const [historyCycleScope, setHistoryCycleScope] = useState('current');
+  const positions = isSample ? sample?.positions || [] : accountPositions;
+  const summary = isSample ? sample?.summary : accountSummary;
+  const history = isSample ? sample?.history : accountHistory;
+  const historySummary = isSample ? sample?.historySummary : accountHistorySummary;
+  const pnlSeries = isSample
+    ? (sample?.pnlSeries || []).slice(pnlRange ? -pnlRange - 1 : 0)
+    : accountPnlSeries;
+  const loading = isSample ? !sample : accountLoading;
+  const pnlLoading = isSample ? !sample : accountPnlLoading;
   const sellQuoteSeqRef = useRef(0);
   const sellQuoteTimerRef = useRef(null);
 
@@ -1076,14 +1096,22 @@ export default function PointsPortfolio() {
   }, []);
 
   useEffect(() => {
-    if (authLoading) return;
-    if (!authenticated) {
-      navigate('/');
-      return;
-    }
+    if (authLoading || !authenticated) return;
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authLoading, authenticated, tab, historyCycleScope]);
+
+  useEffect(() => {
+    if (!isSample) return undefined;
+    let cancelled = false;
+    Promise.all([
+      fetchMarkets({ status: 'active', featured: 'all', limit: 40 }).catch(() => []),
+      fetchMarkets({ status: 'resolved', limit: 40 }).catch(() => []),
+    ]).then(([active, resolved]) => {
+      if (!cancelled) setSample(buildSamplePortfolio(active, resolved));
+    });
+    return () => { cancelled = true; };
+  }, [isSample]);
 
   // Separate from load(): switching the chart range must not refetch
   // positions and history and flash the whole page.
@@ -1222,6 +1250,10 @@ export default function PointsPortfolio() {
 
   async function confirmSellPreview() {
     if (!sellPreview?.position || !sellPreview?.preview || sellPreview.submitting) return;
+    if (!authenticated) {
+      onOpenLogin?.();
+      return;
+    }
     const pos = sellPreview.position;
     const preview = sellPreview.preview;
     const key = `${pos.marketId}-${pos.outcomeIndex}`;
@@ -1353,6 +1385,8 @@ export default function PointsPortfolio() {
           {t('points.portfolio.title')}
         </h1>
       </div>
+
+      {isSample && <SampleBanner />}
 
       {/* Tabs */}
       <div className="points-portfolio-tabs">
@@ -1521,13 +1555,13 @@ export default function PointsPortfolio() {
 
         {/* Right sidebar */}
         <aside className="points-portfolio-sidebar">
-          <DailyClaimCard onClaimed={() => {
+          <DailyClaimCard onOpenLogin={onOpenLogin} onClaimed={() => {
             refresh();
             load();
             emitPointsRefresh({ source: 'daily_claim' });
           }} />
-          <MiniLeaderboard currentUsername={user?.username} />
-          <CycleHistoryLeaderboard currentUsername={user?.username} />
+          <MiniLeaderboard currentUsername={account?.username} />
+          <CycleHistoryLeaderboard currentUsername={account?.username} />
         </aside>
       </div>
     </main>
@@ -1694,7 +1728,7 @@ function HistoryView({
                   </p>
                 )}
                 <div className="points-history-row-actions">
-                  {m.outcomeStatus === 'won' && (
+                  {m.outcomeStatus === 'won' && !m.sample && (
                     <PointsWinShareButton
                       item={m}
                       username={username}

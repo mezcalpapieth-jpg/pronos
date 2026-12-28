@@ -2949,10 +2949,6 @@ export default function PointsMarketDetail({ onOpenLogin, isAdmin = false }) {
   }
 
   function handleBuyClick(target, outcomeIndex, outcomeLabel, options = {}) {
-    if (!authenticated) {
-      onOpenLogin?.();
-      return;
-    }
     const lockTarget = target || market;
     // Leg targets are synthesised client-side and may not carry gating
     // fields. Fall back to the parent's status rather than treating a
@@ -3228,8 +3224,6 @@ export default function PointsMarketDetail({ onOpenLogin, isAdmin = false }) {
           userPositions={userPositions}
           onTradeSuccess={handleTradeSuccess}
           isMobile={isMobile}
-          authenticated={authenticated}
-          onOpenLogin={onOpenLogin}
         />
       </main>
     );
@@ -3419,10 +3413,6 @@ export default function PointsMarketDetail({ onOpenLogin, isAdmin = false }) {
     : null;
 
   function openOutcomeChooser() {
-    if (!authenticated) {
-      onOpenLogin?.();
-      return;
-    }
     setBuyState({ market: displayMarket, variant: 'drawer', chooseOutcome: true });
   }
 

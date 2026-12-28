@@ -1,8 +1,8 @@
 /**
  * Landing for /r/:username — someone arrived via a referral link.
  *
- * Stashes the referrer in localStorage, bounces to the home page, and
- * opens the signup modal. When the user finishes picking a username,
+ * Stashes the referrer in localStorage and bounces to the home page, where
+ * the waitlist asks for their email. When the user finishes picking a username,
  * PointsAuthProvider calls /api/points/referrals/claim-pending with
  * the stashed value so the referrer gets their MXNP credit.
  */
@@ -43,16 +43,15 @@ export function peekPendingReferrer() {
   }
 }
 
-export default function PointsReferralLanding({ onOpenLogin }) {
+export default function PointsReferralLanding() {
   const { username } = useParams();
   const navigate = useNavigate();
 
   useEffect(() => {
     stashReferrer(username);
-    onOpenLogin?.();
     // Replace so pressing back doesn't loop them back to /r/*
     navigate('/', { replace: true });
-  }, [username, navigate, onOpenLogin]);
+  }, [username, navigate]);
 
   // Render something friendly during the brief mount/navigate window.
   return (
@@ -70,7 +69,7 @@ export default function PointsReferralLanding({ onOpenLogin }) {
       }}>
         @{username} te invitó
       </div>
-      <p>Abriendo formulario de registro…</p>
+      <p>Abriendo Pronos…</p>
     </main>
   );
 }

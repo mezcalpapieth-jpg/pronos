@@ -8,7 +8,7 @@ const verifyOtpSource = await readFile(new URL('./verify-otp.js', import.meta.ur
 test('OTP send is limited by IP and normalized email', () => {
   assert.match(initOtpSource, /init-otp:\$\{clientIp\(req\)\}/);
   assert.match(initOtpSource, /init-otp-email:\$\{normalizedEmail\}/);
-  assert.match(initOtpSource, /getOrCreateSuborg\(normalizedEmail\)/);
+  assert.match(initOtpSource, /findSuborg\(normalizedEmail\)/);
   assert.match(initOtpSource, /sendOtp\(normalizedEmail\)/);
 });
 

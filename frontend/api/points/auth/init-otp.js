@@ -3,7 +3,8 @@
  * Body: { email }
  *
  * Step 1 of the email-OTP login flow:
- *   1. Resolve or create a Turnkey sub-organization for this email.
+ *   1. Look up the Turnkey sub-organization for this email. New accounts
+ *      are on the waitlist, so an unknown email never creates a wallet.
  *   2. Send a 6-digit code to the email.
  *   3. Return { otpId, suborgId } so the client can pass both back on verify.
  *
@@ -12,12 +13,13 @@
  *
  * Error codes (short strings, never raw DB / Turnkey payloads):
  *   invalid_email      — email doesn't parse
+ *   account_not_found  — no account for this email; nothing was created
  *   turnkey_unavailable — SDK error; actual detail is server-logged
  *   rate_limited       — IP hit the request ceiling
  */
 
 import { applyCors } from '../../_lib/cors.js';
-import { getOrCreateSuborg, sendOtp } from '../../_lib/turnkey.js';
+import { findSuborg, sendOtp } from '../../_lib/turnkey.js';
 import { rateLimit, clientIp } from '../../_lib/rate-limit.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -57,7 +59,9 @@ export default async function handler(req, res) {
     if (emailLimited) return;
 
     try {
-      const { suborgId } = await getOrCreateSuborg(normalizedEmail);
+      const account = await findSuborg(normalizedEmail);
+      if (!account) return res.status(404).json({ error: 'account_not_found' });
+      const { suborgId } = account;
       const { otpId } = await sendOtp(normalizedEmail);
       return res.status(200).json({ otpId, suborgId });
     } catch (e) {

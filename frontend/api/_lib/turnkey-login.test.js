@@ -94,3 +94,15 @@ test('invalid separate Turnkey login configuration fails before calling the prov
   await assert.rejects(otpLogin(request), /credentials must be separate/);
   assert.equal(fetch.mock.callCount(), 0);
 });
+
+test('looking up an unknown email never creates a sub-organization', async t => {
+  setConfig(t);
+  const operations = [];
+  t.mock.method(globalThis, 'fetch', async url => {
+    operations.push(new URL(url).pathname.split('/').at(-1));
+    return Response.json({ organizationIds: [] });
+  });
+  const turnkey = await import('./turnkey.js?login=waitlist');
+  assert.equal(await turnkey.findSuborg('new@example.invalid'), null);
+  assert.deepEqual(operations, ['list_verified_suborgs']);
+});

@@ -100,16 +100,14 @@ export function buildSuborgCreationParams(email, { nowMs = Date.now() } = {}) {
 }
 
 /**
- * Find an existing sub-organization for an email, or create one.
- * Email-verified sub-orgs are preferred when present; unverified ones
- * are only returned if explicitly requested. Idempotent on email.
+ * Find an existing sub-organization for an email. Never creates one:
+ * returns null when the email has no account.
  */
-export async function getOrCreateSuborg(email) {
+export async function findSuborg(email) {
   const { orgId } = getEnv();
   const normalized = email.toLowerCase().trim();
   const login = loginApi();
 
-  // Step 1 — look up existing sub-orgs keyed to this email.
   let lookup;
   try {
     lookup = await login.getVerifiedSubOrgIds({
@@ -127,15 +125,23 @@ export async function getOrCreateSuborg(email) {
     });
   }
   const existing = lookup?.organizationIds?.[0];
-  if (existing) {
-    return { suborgId: existing };
-  }
+  return existing ? { suborgId: existing } : null;
+}
 
-  // Step 2 — no match, create a fresh sub-org with only the human
+/**
+ * Find or create the sub-organization (and its wallet) for an email.
+ * Not reachable from public login while new accounts are on the waitlist.
+ */
+export async function getOrCreateSuborg(email) {
+  const existing = await findSuborg(email);
+  if (existing) return existing;
+  const normalized = email.toLowerCase().trim();
+
+  // No match, create a fresh sub-org with only the human
   // email user in the root quorum. The backend must never be installed
   // as root: day-to-day preauthorized investing should be handled by a
   // scoped Turnkey policy, not root authority.
-  const created = await login.createSubOrganization(buildSuborgCreationParams(normalized));
+  const created = await loginApi().createSubOrganization(buildSuborgCreationParams(normalized));
   if (!created?.subOrganizationId) {
     throw new Error('createSubOrganization returned no subOrganizationId');
   }
