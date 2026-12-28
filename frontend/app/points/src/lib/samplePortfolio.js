@@ -14,17 +14,22 @@ const CLOSED_TRADES = [
   { cost: 250, entryPrice: 0.7, won: true },
 ];
 
+// The likeliest outcome that isn't practically decided. The recurring crypto
+// markets close within the hour, so they'd make a poor open position.
 function tradable(market) {
-  const legId = market.legIds?.[0];
-  if (market.ammMode === 'parallel' && !legId) return null;
-  const price = Number(market.prices?.[0]);
-  if (!(price >= 0.05 && price <= 0.9) || !market.outcomes?.[0]) return null;
+  if (market.crypto5min || (market.ammMode === 'parallel' && !market.legIds)) return null;
+  const outcomeIndex = (market.prices || []).reduce((best, price, i) => (
+    price >= 0.05 && price <= 0.9 && price > (market.prices[best] ?? 0) ? i : best
+  ), -1);
+  if (outcomeIndex < 0) return null;
+  const legId = market.legIds?.[outcomeIndex];
   return {
     marketId: legId || market.id,
     parentMarketId: legId ? market.id : null,
     question: market.question,
-    outcomeLabel: market.outcomes[0],
-    price,
+    outcomeIndex: legId ? 0 : outcomeIndex,
+    outcomeLabel: market.outcomes[outcomeIndex],
+    price: Number(market.prices[outcomeIndex]),
   };
 }
 
@@ -36,7 +41,6 @@ export function buildSamplePortfolio(activeMarkets, resolvedMarkets, nowMs = Dat
       const currentValue = shares * price;
       return {
         ...market,
-        outcomeIndex: 0,
         status: 'active',
         shares,
         costBasis,
