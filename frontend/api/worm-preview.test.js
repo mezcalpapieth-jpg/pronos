@@ -20,9 +20,10 @@ async function request(handler, query, method = 'GET') {
   return res;
 }
 
-test('the storefront Preview requires its own cache and never falls back to Redis or funding', async () => {
+for (const mode of ['preview', 'production']) test(`the storefront ${mode} requires Neon and blocks funding`, async () => {
   const handler = createWormPreviewHandler({
-    env: { ...STOREFRONT, ...ENABLED, WORM_MELD_ENABLED: 'true', MXN_CHECKOUT_ENABLED: 'true',
+    env: { ...STOREFRONT, ...ENABLED, VERCEL_ENV: mode, WORM_STOREFRONT_PRODUCTION_ENABLED: 'true',
+      WORM_MELD_ENABLED: 'true', MXN_CHECKOUT_ENABLED: 'true',
       WORM_REDIS_REST_URL: 'https://unused.upstash.io/', WORM_REDIS_REST_TOKEN: 'unused' },
     fetchImpl: () => assert.fail('Out-of-scope upstream request'),
     markets: () => assert.fail('Do not bypass the missing store'),
@@ -31,7 +32,7 @@ test('the storefront Preview requires its own cache and never falls back to Redi
   const catalog = await request(handler, 'view=markets');
   assert.equal(catalog.code, 503);
   assert.equal(catalog.body.error, 'worm_store_unavailable');
-  assert.equal(catalog.headers['X-Pronos-Worm-Storefront'], 'preview');
+  assert.equal(catalog.headers['X-Pronos-Worm-Storefront'], mode);
   assert.equal(catalog.headers['Cache-Control'], 'no-store');
 
   for (const query of ['view=funding&direction=deposit&mxnAmount=100', 'view=stream', `view=snapshot&marketId=${ID}&live=1`]) {

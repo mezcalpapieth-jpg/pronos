@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { neon } from '@neondatabase/serverless';
 import { clientIp, rateLimit } from './_lib/rate-limit.js';
-import { getWormStorefrontDatabaseUrl, isWormStorefrontPreview } from './_lib/worm-storefront-mode.js';
+import { getWormStorefrontDatabaseUrl, getWormStorefrontMode } from './_lib/worm-storefront-mode.js';
 
 const COOKIE = 'pronos_storefront_waitlist';
 const SESSION_SECONDS = 60 * 60 * 24 * 30;
@@ -43,7 +43,8 @@ function parseEmail(body) {
 }
 
 export function createWormStorefrontWaitlist({ env = process.env, sqlFor = neon } = {}) {
-  const connectionString = isWormStorefrontPreview(env) && getWormStorefrontDatabaseUrl(env);
+  const mode = getWormStorefrontMode(env);
+  const connectionString = mode && getWormStorefrontDatabaseUrl(env);
   const sql = connectionString && sqlFor(connectionString);
   const query = (statement, params) => sql.query(statement, params, {
     fetchOptions: { signal: AbortSignal.timeout(5_000) },
@@ -51,7 +52,7 @@ export function createWormStorefrontWaitlist({ env = process.env, sqlFor = neon 
 
   return async function handler(req, res) {
     res.setHeader('Cache-Control', 'private, no-store');
-    if (!isWormStorefrontPreview(env)) return res.status(404).json({ error: 'not_found' });
+    if (!mode) return res.status(404).json({ error: 'not_found' });
     if (!['GET', 'POST'].includes(req.method)) {
       res.setHeader('Allow', 'GET, POST');
       return res.status(405).json({ error: 'method_not_allowed' });

@@ -16,7 +16,7 @@ import { createWormStreamService } from './_lib/worm-stream.js';
 import { readSession } from './_lib/session.js';
 import { createWormSharedStore } from './_lib/worm-shared-store.js';
 import { createWormNeonStore } from './_lib/worm-neon-store.js';
-import { isWormStorefrontPreview } from './_lib/worm-storefront-mode.js';
+import { getWormStorefrontMode } from './_lib/worm-storefront-mode.js';
 import { createWormBudgetFetch, createWormSharedReads, wormSharedStoreUnavailable } from './_lib/worm-shared-reads.js';
 import { getWormFeaturedFeed } from './_lib/worm-featured-feed.js';
 import { getWormTournamentFeature } from '../shared/worm-solana-demo.js';
@@ -237,7 +237,7 @@ export function createWormPreviewHandler({
   featuredPins,
   catalogSnapshot = tournamentSnapshot,
 } = {}) {
-  const storefront = isWormStorefrontPreview(env);
+  const storefront = getWormStorefrontMode(env);
   const freezeEnabled = env.VERCEL_ENV === 'preview' && env.VERCEL_GIT_COMMIT_REF === 'worm-tournament'
     && env.WORM_TOURNAMENT_CATALOG_FROZEN === 'true';
   const translationOptions = freezeEnabled || storefront
@@ -379,7 +379,7 @@ export function createWormPreviewHandler({
   return async function handler(req, res) {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    if (storefront) res.setHeader('X-Pronos-Worm-Storefront', 'preview');
+    if (storefront) res.setHeader('X-Pronos-Worm-Storefront', storefront);
     if (applyCors(req, res, { methods: 'GET, OPTIONS' })) return;
     if (!storefront && env.WORM_PREVIEW_ENABLED !== 'true') {
       return res.status(404).json({ ok: false, error: 'worm_preview_disabled' });

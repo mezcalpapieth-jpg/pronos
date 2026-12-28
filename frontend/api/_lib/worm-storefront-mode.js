@@ -1,10 +1,14 @@
 export const STOREFRONT_PREVIEW_BRANCH = 'codex/worm-storefront-preview';
 
-export function isWormStorefrontPreview(env = process.env) {
+export function getWormStorefrontMode(env = process.env) {
   if (env.VERCEL === '1') {
-    return env.VERCEL_ENV === 'preview' && env.VERCEL_GIT_COMMIT_REF === STOREFRONT_PREVIEW_BRANCH;
+    if (env.VERCEL_GIT_COMMIT_REF !== STOREFRONT_PREVIEW_BRANCH) return null;
+    if (env.VERCEL_ENV === 'preview') return 'preview';
+    if (env.VERCEL_ENV === 'production' && env.WORM_STOREFRONT_PRODUCTION_ENABLED === 'true') {
+      return 'production';
+    }
   }
-  return !env.VERCEL_ENV && env.WORM_STOREFRONT_PREVIEW === 'true';
+  return !env.VERCEL_ENV && env.WORM_STOREFRONT_PREVIEW === 'true' ? 'preview' : null;
 }
 
 function databaseTarget(value) {

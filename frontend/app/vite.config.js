@@ -5,6 +5,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { solanaTurnkeyStorage } from './solana-turnkey-storage.js';
+import { getWormStorefrontMode } from '../api/_lib/worm-storefront-mode.js';
 import {
   MVP_ACCESS_COOKIE_NAME,
   buildMvpAccessCookie,
@@ -1065,8 +1066,8 @@ if (isSolana && process.env.VERCEL_ENV
   && (process.env.VERCEL_ENV !== 'preview' || process.env.VERCEL_GIT_COMMIT_REF !== 'worm-tournament')) {
   throw new Error('The Solana build requires the worm-tournament Preview.');
 }
-if (isWormStorefront && process.env.VERCEL_ENV && process.env.VERCEL_ENV !== 'preview') {
-  throw new Error('The Worm storefront build requires a Vercel Preview.');
+if (isWormStorefront && process.env.VERCEL_ENV && !getWormStorefrontMode()) {
+  throw new Error('The Worm storefront is only available on its configured Vercel branch.');
 }
 
 export default defineConfig({

@@ -1,12 +1,18 @@
 import { spawnSync } from 'node:child_process';
 import { cp, mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { isWormStorefrontPreview } from '../api/_lib/worm-storefront-mode.js';
+import { getWormStorefrontDatabaseUrl, getWormStorefrontMode } from '../api/_lib/worm-storefront-mode.js';
 
 const frontend = new URL('../', import.meta.url);
-const env = { ...process.env, VITE_MXN_CHECKOUT_ENABLED: 'false' };
-if (env.VERCEL && !isWormStorefrontPreview(env)) {
-  throw new Error('The Worm storefront build is restricted to its Preview branch.');
+const env = {
+  ...process.env, MXN_CHECKOUT_ENABLED: 'false', VITE_MXN_CHECKOUT_ENABLED: 'false', WORM_MELD_ENABLED: 'false',
+};
+const mode = getWormStorefrontMode(env);
+if (env.VERCEL && !mode) {
+  throw new Error('The Worm storefront is only available on its configured Vercel branch.');
+}
+if (mode === 'production' && !getWormStorefrontDatabaseUrl(env)) {
+  throw new Error('The production Worm storefront requires a dedicated Neon database.');
 }
 
 function runNpm(args, extraEnvironment = {}) {

@@ -22,12 +22,14 @@ async function call(handler, options = {}) {
   return { status: res.statusCode, body: res.body, headers };
 }
 
-test('isolated waitlist joins once, validates sessions and keeps signup responses private', async t => {
+const production = { ...env, VERCEL_ENV: 'production', WORM_STOREFRONT_PRODUCTION_ENABLED: 'true' };
+
+async function checkWaitlist(t, environment) {
   const db = new PGlite();
   t.after(() => db.close());
   await db.exec(await readFile(new URL('../ops/worm-storefront-waitlist.sql', import.meta.url), 'utf8'));
   const sqlFor = () => ({ query: async (statement, params) => (await db.query(statement, params)).rows });
-  const handler = createWormStorefrontWaitlist({ env, sqlFor });
+  const handler = createWormStorefrontWaitlist({ env: environment, sqlFor });
   assert.deepEqual((await call(handler)).body, { joined: false });
   const first = await call(handler, { method: 'POST', body: { email: '  Test@Example.invalid ' } });
   const second = await call(handler, { method: 'POST', body: { email: 'test@example.invalid' } });
@@ -44,16 +46,22 @@ test('isolated waitlist joins once, validates sessions and keeps signup response
   assert.equal((await call(handler, { method: 'DELETE' })).status, 405);
   const rows = await db.query('SELECT email FROM public.worm_storefront_waitlist');
   assert.deepEqual(rows.rows, [{ email: 'test@example.invalid' }]);
-});
+}
 
-test('waitlist rejects production and an inherited shared database', async () => {
-  const sqlFor = () => assert.fail('must not open a shared or production database');
+test('Preview waitlist deduplicates emails and keeps guest sessions private', t => checkWaitlist(t, env));
+test('Production waitlist applies the same email and session rules', t => checkWaitlist(t, production));
+
+test('waitlist rejects an inherited database or production without the release branch and opt-in', async () => {
+  const sqlFor = () => assert.fail('must not open a database when release guards fail');
   const shared = createWormStorefrontWaitlist({ env: {
     ...env, DATABASE_URL: 'postgresql://other:other@ep-storefront-pooler.neon.tech/preview',
   }, sqlFor });
   assert.equal((await call(shared)).status, 503);
-  const production = createWormStorefrontWaitlist({ env: {
-    ...env, VERCEL_ENV: 'production',
-  }, sqlFor });
-  assert.equal((await call(production)).status, 404);
+  for (const overrides of [
+    { WORM_STOREFRONT_PRODUCTION_ENABLED: 'false' },
+    { VERCEL_GIT_COMMIT_REF: 'pointbreak' },
+  ]) {
+    const disabled = createWormStorefrontWaitlist({ env: { ...production, ...overrides }, sqlFor });
+    assert.equal((await call(disabled)).status, 404);
+  }
 });
