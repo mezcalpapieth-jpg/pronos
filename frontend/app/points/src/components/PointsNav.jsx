@@ -56,7 +56,7 @@ function getInitialTheme() {
   return 'light';
 }
 
-export default function PointsNav({ onOpenLogin, isAdmin, isAdminWorkspace, showBottomNav }) {
+export default function PointsNav({ onInvite, isAdmin, isAdminWorkspace, showBottomNav }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -311,9 +311,9 @@ export default function PointsNav({ onOpenLogin, isAdmin, isAdminWorkspace, show
     navigate('/');
   }
 
-  function handleOpenLogin() {
+  function handleInvite() {
     closeDropdown();
-    onOpenLogin?.();
+    onInvite?.();
   }
 
   const username = user?.username ? `@${user.username}` : t('points.nav.account');
@@ -453,26 +453,21 @@ export default function PointsNav({ onOpenLogin, isAdmin, isAdminWorkspace, show
 
       <div className="nav-links">
         <Link to="/" style={navLinkStyle}>{t('points.nav.markets')}</Link>
-        {authenticated && (
-          <>
-            <Link to="/portfolio" style={navLinkStyle} className="points-nav-link-alert">
-              <span>{t('points.nav.portfolio')}</span>
-              {claimableCount > 0 && (
-                <span className="points-nav-alert-badge">
-                  {claimableCount > 99 ? '99+' : claimableCount}
-                </span>
-              )}
-            </Link>
-            <Link to="/earn" style={navLinkStyle}>{t('points.nav.earn')}</Link>
-          </>
-        )}
+        {/* Without an account, Portfolio and Perfil show a labelled example. */}
+        <Link to="/portfolio" style={navLinkStyle} className="points-nav-link-alert">
+          <span>{t('points.nav.portfolio')}</span>
+          {claimableCount > 0 && (
+            <span className="points-nav-alert-badge">
+              {claimableCount > 99 ? '99+' : claimableCount}
+            </span>
+          )}
+        </Link>
+        <Link to="/earn" style={navLinkStyle}>{t('points.nav.earn')}</Link>
         {/* Tournament is public and needs no account to read — it renders
             the prize ladder and the live leaderboard either way. It is
             also the ONLY place the prize ladder lives now that the home
             hero is gone, so gating the link would leave a logged-out
-            visitor with no way to find out what they'd be playing for.
-            Portfolio and Earn stay gated: both are personal and require
-            an account to do anything with. */}
+            visitor with no way to find out what they'd be playing for. */}
         <Link to="/torneo" style={navLinkStyle} className="points-nav-link-alert">
           <span>{t('points.nav.tournament')}</span>
           {tournamentTaskCount > 0 && (
@@ -494,8 +489,8 @@ export default function PointsNav({ onOpenLogin, isAdmin, isAdminWorkspace, show
       <div className="points-nav-actions">
         {authenticated && !isAdminWorkspace && <PointsNotifications key={user?.suborgId} />}
         {!authenticated && (
-          <button type="button" className="nav-signup-cta" onClick={handleOpenLogin}>
-            {t('points.nav.signUp')}
+          <button type="button" className="nav-signup-cta" onClick={handleInvite}>
+            {t('points.nav.invite')}
           </button>
         )}
         <div className="points-account" ref={dropdownRef}>
@@ -539,14 +534,12 @@ export default function PointsNav({ onOpenLogin, isAdmin, isAdminWorkspace, show
             <Link to="/" onClick={closeDropdown} className="points-account-compact-link points-menu-primary">
               {t('points.nav.markets')}
             </Link>
-            {authenticated && (
-              <Link to="/portfolio" onClick={closeDropdown} className="points-menu-primary">
-                <span>{t('points.nav.portfolio')}</span>
-                {claimableCount > 0 && (
-                  <span className="points-nav-alert-badge">{claimableCount > 99 ? '99+' : claimableCount}</span>
-                )}
-              </Link>
-            )}
+            <Link to="/portfolio" onClick={closeDropdown} className="points-menu-primary">
+              <span>{t('points.nav.portfolio')}</span>
+              {claimableCount > 0 && (
+                <span className="points-nav-alert-badge">{claimableCount > 99 ? '99+' : claimableCount}</span>
+              )}
+            </Link>
             <Link to="/torneo" onClick={closeDropdown} className="points-account-compact-link points-menu-primary">
               <span>{t('points.nav.tournament')}</span>
               {tournamentTaskCount > 0 && (
@@ -554,9 +547,7 @@ export default function PointsNav({ onOpenLogin, isAdmin, isAdminWorkspace, show
               )}
             </Link>
             <Link to="/support" onClick={closeDropdown}>{lang === 'en' ? 'Support' : 'Soporte'}</Link>
-            {authenticated && (
-              <Link to="/earn" onClick={closeDropdown} className="points-menu-primary">{t('points.nav.earn')}</Link>
-            )}
+            <Link to="/earn" onClick={closeDropdown} className="points-menu-primary">{t('points.nav.earn')}</Link>
             <a
               className="points-account-compact-link"
               href={howItWorksUrl}
@@ -596,8 +587,8 @@ export default function PointsNav({ onOpenLogin, isAdmin, isAdminWorkspace, show
             {authenticated ? (
               <button type="button" onClick={handleLogout}>{t('points.nav.signOut')}</button>
             ) : (
-              <button type="button" className="points-account-mobile-signup" onClick={handleOpenLogin}>
-                {t('points.nav.signUp')}
+              <button type="button" className="points-account-mobile-signup" onClick={handleInvite}>
+                {t('points.nav.invite')}
               </button>
             )}
           </div>
@@ -606,8 +597,6 @@ export default function PointsNav({ onOpenLogin, isAdmin, isAdminWorkspace, show
     </nav>
     {showBottomNav && (
       <PointsBottomNav
-        authenticated={authenticated}
-        onOpenLogin={onOpenLogin}
         claimableCount={claimableCount}
         tournamentTaskCount={tournamentTaskCount}
       />

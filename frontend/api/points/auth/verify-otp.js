@@ -23,6 +23,7 @@
  *   email_mismatch        — body email differs from Turnkey-verified email
  *   session_failed        — otpLogin call did not return a session
  *   turnkey_unavailable   — other Turnkey SDK error
+ *   account_not_found     — accounts are closed for this user
  *   db_unavailable        — Postgres call failed
  */
 
@@ -30,6 +31,7 @@ import { neon } from '@neondatabase/serverless';
 import { applyCors } from '../../_lib/cors.js';
 import { verifyOtp, otpLogin, getSuborgWalletAddress, getSuborgRootUserEmail } from '../../_lib/turnkey.js';
 import { ensurePointsSchema } from '../../_lib/points-schema.js';
+import { canUseAccount } from '../../_lib/points-accounts.js';
 import { createSessionToken, setSessionCookie } from '../../_lib/session.js';
 import { rateLimit, clientIp } from '../../_lib/rate-limit.js';
 import { capturePointsRiskEvent } from '../../_lib/points-risk.js';
@@ -161,6 +163,10 @@ export default async function handler(req, res) {
     } catch (e) {
       console.error('[auth/verify-otp] db error', { message: e?.message, code: e?.code });
       return res.status(500).json({ error: 'db_unavailable', detail: e?.message?.slice(0, 240) || null });
+    }
+
+    if (!canUseAccount(req, username)) {
+      return res.status(403).json({ error: 'account_not_found' });
     }
 
     let token;

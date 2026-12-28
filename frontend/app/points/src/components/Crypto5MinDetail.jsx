@@ -241,7 +241,7 @@ function pointsForMarketWindow(points, market) {
   });
 }
 
-export default function Crypto5MinDetail({ market, userPositions = [], onTradeSuccess, isMobile = false, authenticated, onOpenLogin }) {
+export default function Crypto5MinDetail({ market, userPositions = [], onTradeSuccess, isMobile = false }) {
   const navigate = useNavigate();
   const t = useT();
   const lang = useLang();
@@ -511,10 +511,6 @@ export default function Crypto5MinDetail({ market, userPositions = [], onTradeSu
   // markets so its internals stay unchanged.
   function openBuy(outcomeIndex, variant) {
     if (!canTrade) return;
-    if (variant === 'drawer' && !authenticated) {
-      onOpenLogin?.();
-      return;
-    }
     setBuyState({
       market: selectedMarket,
       outcomeIndex,

@@ -140,7 +140,7 @@ function SupportAttachments({ attachments, compact = false }) {
   );
 }
 
-export default function PointsSupport({ onOpenLogin }) {
+export default function PointsSupport() {
   const lang = useLang();
   const isMobile = useIsMobile();
   const { authenticated, user, loading } = usePointsAuth();
@@ -270,11 +270,9 @@ export default function PointsSupport({ onOpenLogin }) {
             Soporte
           </div>
           <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 34, margin: '0 0 12px' }}>
-            {lang === 'en' ? 'Sign in to contact support' : 'Inicia sesión para contactar soporte'}
+            {lang === 'en' ? 'How can we help?' : '¿En qué te ayudamos?'}
           </h1>
-          <button type="button" className="btn-primary" onClick={onOpenLogin}>
-            {lang === 'en' ? 'Sign in' : 'Iniciar sesión'}
-          </button>
+          <a className="btn-primary" href="mailto:support@pronos.io">support@pronos.io</a>
         </div>
       </main>
     );

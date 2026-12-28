@@ -40,7 +40,7 @@ export default function CombinadaSlipPanel({
         cap: 'Max payout',
         remove: 'Remove',
         clear: 'Clear',
-        signIn: 'Sign in',
+        signIn: 'Coming soon',
       }
     : {
         title: 'Combinada',
@@ -55,7 +55,7 @@ export default function CombinadaSlipPanel({
         cap: 'Tope',
         remove: 'Quitar',
         clear: 'Limpiar',
-        signIn: 'Inicia sesion',
+        signIn: 'Próximamente',
       };
   const minLegs = Number(rules?.minLegs || PARLAY_RULES_FALLBACK.minLegs);
   const maxLegs = Number(rules?.maxLegs || PARLAY_RULES_FALLBACK.maxLegs);

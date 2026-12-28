@@ -17,6 +17,8 @@ import { usePointsAuth } from '@app/lib/pointsAuth.js';
 import { useLang, useT } from '@app/lib/i18n.js';
 import { useIsMobile } from '@app/lib/useIsMobile.js';
 import { Button, Card, Checkbox, Input } from '../ui/index.jsx';
+import SampleBanner from '../components/SampleBanner.jsx';
+import { SAMPLE_USER } from '../lib/samplePortfolio.js';
 import SocialTaskAccountPrompt from '../components/SocialTaskAccountPrompt.jsx';
 import { hasSocialTaskAccount, SOCIAL_LINKS_CHANGED_EVENT } from '../lib/socialTaskAccount.js';
 import {
@@ -248,12 +250,20 @@ function DailyClaimCardWithStatus({ onClaimed }) {
   );
 }
 
+const SAMPLE_REFERRALS = {
+  authenticated: true,
+  link: `https://pronos.io/r/${SAMPLE_USER.username}`,
+  count: 3,
+  totalEarned: 300,
+};
+
 // ─── Referral card ───────────────────────────────────────────────────────────
-function ReferralCard() {
-  const [data, setData] = useState(null);
+function ReferralCard({ sample }) {
+  const [data, setData] = useState(sample);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
+    if (sample) return;
     fetchReferralStats().then(setData).catch(() => setData(null));
   }, []);
 
@@ -641,7 +651,7 @@ const SOCIAL_PROVIDERS = [
   },
 ];
 
-function SocialLinksCard() {
+function SocialLinksCard({ isSample }) {
   const lang = useLang();
   const t = useT();
   const [links, setLinks] = useState(null);
@@ -652,6 +662,7 @@ function SocialLinksCard() {
   const [saveBusy, setSaveBusy] = useState(null);
 
   async function load() {
+    if (isSample) return;
     try {
       const r = await fetchSocialLinks();
       const map = {};
@@ -1202,18 +1213,10 @@ function DeveloperApiCard() {
 // ─── Main page ───────────────────────────────────────────────────────────────
 export default function PointsEarn({ onOpenLogin }) {
   const navigate = useNavigate();
-  const { authenticated, user, loading, refresh } = usePointsAuth();
+  const { authenticated, user: account, loading, refresh } = usePointsAuth();
   const isMobile = useIsMobile();
   const lang = useLang();
   const t = useT();
-
-  useEffect(() => {
-    if (!loading && !authenticated) {
-      // Fall back to the login modal so the user can sign in without
-      // losing context of where they came from.
-      onOpenLogin?.();
-    }
-  }, [loading, authenticated, onOpenLogin]);
 
   if (loading) {
     return (
@@ -1222,26 +1225,21 @@ export default function PointsEarn({ onOpenLogin }) {
       </main>
     );
   }
-  if (!authenticated) {
-    return (
-      <main style={{ padding: '80px 48px', maxWidth: 720, margin: '0 auto', textAlign: 'center' }}>
-        <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--text-3xl)', marginBottom: 16 }}>
-          {t('points.earn.title')}
-        </h1>
-        <p style={{ color: 'var(--text-muted)', marginBottom: 24 }}>
-          Crea tu cuenta (gratis) para ver tu racha, referir amigos, y completar tareas sociales.
-        </p>
-        <button className="btn-primary" onClick={onOpenLogin} style={{ padding: '12px 24px' }}>
-          {lang === 'en' ? 'Log In' : 'Únete'}
-        </button>
-      </main>
-    );
-  }
-
+  // Without an account the page is an example: everything is visible, and any
+  // control explains that accounts aren't open yet instead of acting.
+  const isSample = !authenticated;
+  const user = isSample ? SAMPLE_USER : account;
   const balance = Number(user?.balance || 0);
 
+  function stopSampleAction(event) {
+    if (!event.target.closest('a, button, label, input')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    onOpenLogin?.();
+  }
+
   return (
-    <main style={{
+    <main onClickCapture={isSample ? stopSampleAction : undefined} style={{
       padding: isMobile ? '32px 16px 56px' : '60px 48px',
       maxWidth: 1160,
       margin: '0 auto',
@@ -1266,6 +1264,8 @@ export default function PointsEarn({ onOpenLogin }) {
         </p>
       </div>
 
+      {isSample && <SampleBanner />}
+
       <div style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
@@ -1273,12 +1273,12 @@ export default function PointsEarn({ onOpenLogin }) {
       }}>
         <ProfileSettingsCard user={user} onSaved={refresh} />
         <DailyClaimCardWithStatus onClaimed={refresh} />
-        <ReferralCard />
+        <ReferralCard sample={isSample ? SAMPLE_REFERRALS : null} />
         <InstallAppBonusCard onClaimed={refresh} />
       </div>
 
       <div style={{ marginTop: 24 }}>
-        <SocialLinksCard />
+        <SocialLinksCard isSample={isSample} />
       </div>
 
       <div style={{ marginTop: 24 }}>

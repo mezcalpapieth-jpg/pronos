@@ -21,6 +21,7 @@
  */
 
 import { createHmac, timingSafeEqual, webcrypto } from 'crypto';
+import { canUseAccount } from './points-accounts.js';
 import { appendResponseCookie } from './response-cookies.js';
 
 const COOKIE_NAME = 'pronos_points_session';
@@ -139,7 +140,8 @@ export function readSessionCookie(req) {
 
 /**
  * Parse and verify the session cookie on an incoming request.
- * Returns the claims object if valid, or null if missing/invalid/expired.
+ * Returns the claims object if valid, or null if missing/invalid/expired or
+ * if accounts are closed for this user.
  * On older-but-valid sessions, sets a refreshed cookie on the response.
  */
 export function readSession(req, res) {
@@ -151,6 +153,7 @@ export function readSession(req, res) {
     if (res) clearSessionCookie(res);
     return null;
   }
+  if (!canUseAccount(req, claims.username)) return null;
   const now = Math.floor(Date.now() / 1000);
   if (res && claims.iat && (now - claims.iat) > ROTATE_AFTER_SEC) {
     const refreshed = createSessionToken({

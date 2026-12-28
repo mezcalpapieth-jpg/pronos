@@ -14,6 +14,7 @@ import { createPortal } from 'react-dom';
 import { quoteBuy, executeBuy, publicErrorMessage } from '../lib/pointsApi.js';
 import { localizedOutcomeLabels, localizedTitle, useLang, useT } from '@app/lib/i18n.js';
 import { usePointsAuth } from '@app/lib/pointsAuth.js';
+import { usePointsWatchlist } from './PointsWatchlist.jsx';
 import { emitPointsRefresh } from '../lib/pointsLiveRefresh.js';
 
 const TOURNAMENT_MIN_BUY_MXNP = 100;
@@ -42,7 +43,8 @@ export default function PointsBuyModal({
   outcomePicker = null,
   minimumEntrySatisfied = false,
 }) {
-  const { user, refresh } = usePointsAuth();
+  const { authenticated, user, refresh } = usePointsAuth();
+  const requireAccount = usePointsWatchlist()?.onOpenLogin;
   const t = useT();
   const lang = useLang();
   const [amount, setAmount] = useState(String(TOURNAMENT_MIN_BUY_MXNP));
@@ -59,7 +61,9 @@ export default function PointsBuyModal({
   const defaultAmount = requiresMinimumEntry ? TOURNAMENT_MIN_BUY_MXNP : 50;
   const inputMin = requiresMinimumEntry ? TOURNAMENT_MIN_BUY_MXNP : 1;
   const belowMinimum = requiresMinimumEntry && numAmount > 0 && numAmount < TOURNAMENT_MIN_BUY_MXNP;
-  const insufficientBalance = numAmount > balance;
+  // Visitors without an account get the full quote; only confirming needs one.
+  const insufficientBalance = authenticated && numAmount > balance;
+  const overBalance = amountOption => authenticated && amountOption > balance;
   const numberLocale = lang === 'en' ? 'en-US' : 'es-MX';
   const balanceLabel = formatMxnp(balance, numberLocale);
 
@@ -110,6 +114,10 @@ export default function PointsBuyModal({
 
   async function handleConfirm() {
     if (submitting || !quote) return;
+    if (!authenticated) {
+      requireAccount?.();
+      return;
+    }
     setSubmitting(true);
     setSubmitError('');
     try {
@@ -217,23 +225,25 @@ export default function PointsBuyModal({
         {outcomePicker || (
           <>
             {/* Balance + amount */}
-            <div style={{
-              background: 'var(--surface2)',
-              border: '1px solid var(--border)',
-              borderRadius: 10,
-              padding: '12px 14px',
-              marginBottom: 12,
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              fontFamily: 'var(--font-mono)',
-              fontSize: 12,
-            }}>
-              <span style={{ color: 'var(--text-muted)' }}>{t('points.buy.balance')}</span>
-              <span style={{ color: 'var(--green)', fontWeight: 700 }}>
-                {balanceLabel} MXNP
-              </span>
-            </div>
+            {authenticated && (
+              <div style={{
+                background: 'var(--surface2)',
+                border: '1px solid var(--border)',
+                borderRadius: 10,
+                padding: '12px 14px',
+                marginBottom: 12,
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                fontFamily: 'var(--font-mono)',
+                fontSize: 12,
+              }}>
+                <span style={{ color: 'var(--text-muted)' }}>{t('points.buy.balance')}</span>
+                <span style={{ color: 'var(--green)', fontWeight: 700 }}>
+                  {balanceLabel} MXNP
+                </span>
+              </div>
+            )}
 
             <label style={{
               display: 'block',
@@ -284,7 +294,7 @@ export default function PointsBuyModal({
                 <button
                   key={v}
                   onClick={() => setAmount(String(v))}
-                  disabled={submitting || v > balance}
+                  disabled={submitting || overBalance(v)}
                   style={{
                     flex: 1,
                     padding: '8px 0',
@@ -293,9 +303,9 @@ export default function PointsBuyModal({
                     borderRadius: 8,
                     fontFamily: 'var(--font-mono)',
                     fontSize: 11,
-                    color: v > balance ? 'var(--text-muted)' : 'var(--text-secondary)',
-                    cursor: v > balance ? 'not-allowed' : 'pointer',
-                    opacity: v > balance ? 0.4 : 1,
+                    color: overBalance(v) ? 'var(--text-muted)' : 'var(--text-secondary)',
+                    cursor: overBalance(v) ? 'not-allowed' : 'pointer',
+                    opacity: overBalance(v) ? 0.4 : 1,
                   }}
                 >
                   {v}

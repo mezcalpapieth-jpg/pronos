@@ -6,6 +6,7 @@ import {
   randomBytes,
   timingSafeEqual,
 } from 'crypto';
+import { canUseAccount } from './points-accounts.js';
 import { clientIp } from './rate-limit.js';
 import { hashRiskSignal, safeRiskMetadata } from './points-risk.js';
 
@@ -311,6 +312,12 @@ export async function authenticatePointsApiRequest(sql, req, {
     const err = new Error('missing_api_permission');
     err.status = 403;
     err.code = 'missing_api_permission';
+    throw err;
+  }
+  if (required === 'TRADE' && !canUseAccount(req, key.username)) {
+    const err = new Error('accounts_closed');
+    err.status = 403;
+    err.code = 'accounts_closed';
     throw err;
   }
 
