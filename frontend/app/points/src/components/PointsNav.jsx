@@ -56,7 +56,7 @@ function getInitialTheme() {
   return 'light';
 }
 
-export default function PointsNav({ onOpenLogin, isAdmin, isAdminWorkspace, showBottomNav }) {
+export default function PointsNav({ onInvite, isAdmin, isAdminWorkspace, showBottomNav }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -311,9 +311,9 @@ export default function PointsNav({ onOpenLogin, isAdmin, isAdminWorkspace, show
     navigate('/');
   }
 
-  function handleOpenLogin() {
+  function handleInvite() {
     closeDropdown();
-    onOpenLogin?.();
+    onInvite?.();
   }
 
   const username = user?.username ? `@${user.username}` : t('points.nav.account');
@@ -489,8 +489,8 @@ export default function PointsNav({ onOpenLogin, isAdmin, isAdminWorkspace, show
       <div className="points-nav-actions">
         {authenticated && !isAdminWorkspace && <PointsNotifications key={user?.suborgId} />}
         {!authenticated && (
-          <button type="button" className="nav-signup-cta" onClick={handleOpenLogin}>
-            {t('points.nav.signUp')}
+          <button type="button" className="nav-signup-cta" onClick={handleInvite}>
+            {t('points.nav.invite')}
           </button>
         )}
         <div className="points-account" ref={dropdownRef}>
@@ -587,8 +587,8 @@ export default function PointsNav({ onOpenLogin, isAdmin, isAdminWorkspace, show
             {authenticated ? (
               <button type="button" onClick={handleLogout}>{t('points.nav.signOut')}</button>
             ) : (
-              <button type="button" className="points-account-mobile-signup" onClick={handleOpenLogin}>
-                {t('points.nav.signUp')}
+              <button type="button" className="points-account-mobile-signup" onClick={handleInvite}>
+                {t('points.nav.invite')}
               </button>
             )}
           </div>

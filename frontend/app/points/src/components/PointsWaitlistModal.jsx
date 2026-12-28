@@ -1,20 +1,46 @@
 /**
- * Waitlist window. New accounts are closed, so:
+ * Waitlist window. Accounts are closed, so:
  *   - a visitor who hasn't left an email gets the form, which can't be
  *     dismissed: the email is what lets them in to browse;
  *   - a visitor already on the list who tries something that needs an account
- *     gets a short notice they can close.
- * Existing users log in from either one.
+ *     gets a short notice they can close;
+ *   - `dialog="invite"` lets them share Pronos with a friend.
  */
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useT } from '@app/lib/i18n.js';
+import { useLang, useT } from '@app/lib/i18n.js';
 import { Button, Input, Modal } from '../ui/index.jsx';
-import { joinWaitlist } from '../lib/waitlist.js';
+import { inviteLinks, joinWaitlist } from '../lib/waitlist.js';
+import SocialLinks from './SocialLinks.jsx';
 import './points-waitlist.css';
 
-export default function PointsWaitlistModal({ joined, source, onJoined, onClose, onLogin }) {
+function InviteActions() {
   const t = useT();
+  const [copied, setCopied] = useState(false);
+  const { url, whatsapp } = inviteLinks(t('points.invite.message'));
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+    } catch {
+      window.prompt(t('points.invite.copy'), url);
+    }
+  }
+
+  return (
+    <>
+      <Button as="a" variant="primary" href={whatsapp} target="_blank" rel="noopener noreferrer">
+        {t('points.invite.whatsapp')}
+      </Button>
+      <Button onClick={copy} aria-live="polite">{t(copied ? 'points.invite.copied' : 'points.invite.copy')}</Button>
+    </>
+  );
+}
+
+export default function PointsWaitlistModal({ joined, dialog, source, onJoined, onClose, onInvite }) {
+  const t = useT();
+  const lang = useLang();
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -24,7 +50,7 @@ export default function PointsWaitlistModal({ joined, source, onJoined, onClose,
     setBusy(true);
     setError('');
     try {
-      await joinWaitlist(email.trim(), source);
+      await joinWaitlist(email.trim(), source, lang);
       onJoined();
     } catch (e) {
       const key = `points.auth.error.${e.code}`;
@@ -40,6 +66,16 @@ export default function PointsWaitlistModal({ joined, source, onJoined, onClose,
     if (!joined && event.key === 'Escape') event.preventDefault();
   }
 
+  let title = 'points.waitlist.title';
+  let body = 'points.waitlist.body';
+  if (joined && dialog === 'invite') {
+    title = 'points.nav.invite';
+    body = 'points.invite.body';
+  } else if (joined) {
+    title = 'points.waitlist.notice.title';
+    body = 'points.waitlist.notice.body';
+  }
+
   return (
     <Modal
       className="points-waitlist"
@@ -48,10 +84,15 @@ export default function PointsWaitlistModal({ joined, source, onJoined, onClose,
       onKeyDown={keepOpen}
     >
       <span className="points-waitlist-brand">PRONOS</span>
-      <h2 id="points-waitlist-title">{t(joined ? 'points.waitlist.notice.title' : 'points.waitlist.title')}</h2>
-      <p>{t(joined ? 'points.waitlist.notice.body' : 'points.waitlist.body')}</p>
+      <h2 id="points-waitlist-title">{t(title)}</h2>
+      <p>{t(body)}</p>
       {joined ? (
-        <Button variant="primary" onClick={onClose}>{t('points.waitlist.notice.close')}</Button>
+        <div className="points-waitlist-actions">
+          {dialog === 'invite'
+            ? <InviteActions />
+            : <Button variant="primary" onClick={onInvite}>{t('points.nav.invite')}</Button>}
+          <Button onClick={onClose}>{t('points.waitlist.notice.close')}</Button>
+        </div>
       ) : (
         <form onSubmit={submit}>
           <Input
@@ -76,9 +117,7 @@ export default function PointsWaitlistModal({ joined, source, onJoined, onClose,
           </small>
         </form>
       )}
-      <button type="button" className="points-waitlist-login" onClick={onLogin}>
-        {t('points.waitlist.haveAccount')}
-      </button>
+      <SocialLinks />
     </Modal>
   );
 }

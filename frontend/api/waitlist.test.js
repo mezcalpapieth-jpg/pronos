@@ -11,8 +11,18 @@ test('asking for a login code never creates an account or a wallet', async () =>
   assert.doesNotMatch(source, /getOrCreateSuborg|createSubOrganization/);
 });
 
-test('joining the waitlist stores the email and sends nothing', async () => {
+test('joining the waitlist adds and emails only people who are new', async () => {
   const source = await read('./waitlist.js');
   assert.match(source, /ON CONFLICT \(email\) DO NOTHING/);
-  assert.doesNotMatch(source, /resend/i);
+  assert.match(source, /WHERE NOT EXISTS \(SELECT 1 FROM points_users WHERE LOWER\(email\)/);
+  assert.match(source, /added\.length && await sendWaitlistEmail/);
+});
+
+test('existing users join the waitlist once, only on the live site and without an email', async () => {
+  const source = await read('./waitlist.js');
+  const step = source.slice(source.indexOf('async function addExistingUsers'), source.indexOf('let tableReady'));
+  assert.match(step, /VERCEL_ENV !== 'production'\) return/);
+  assert.match(step, /NOT EXISTS \(SELECT 1 FROM waitlist WHERE source = 'usuario'\)/);
+  assert.match(step, /ON CONFLICT \(email\) DO NOTHING/);
+  assert.doesNotMatch(step, /sendWaitlistEmail/);
 });

@@ -1,11 +1,29 @@
 import { neon } from '@neondatabase/serverless';
 import { applyCors } from './_lib/cors.js';
+import { sendWaitlistEmail } from './_lib/waitlist-email.js';
 import { rateLimit, clientIp } from './_lib/rate-limit.js';
 
 const sql = neon(process.env.DATABASE_URL);
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SOURCE_RE = /^[a-z0-9_.-]{1,64}$/;
+
+// Everyone who already had an account joins the waitlist too, without an email.
+// It runs once, on the live site only: after that, people who ask to leave the
+// list stay off it.
+async function addExistingUsers() {
+  if (process.env.VERCEL_ENV !== 'production') return;
+  const added = await sql`
+    INSERT INTO waitlist (email, source)
+    SELECT DISTINCT LOWER(TRIM(email)), 'usuario'
+    FROM points_users
+    WHERE email LIKE '%_@_%'
+      AND NOT EXISTS (SELECT 1 FROM waitlist WHERE source = 'usuario')
+    ON CONFLICT (email) DO NOTHING
+    RETURNING id
+  `;
+  if (added.length) console.info('[waitlist] existing users added', { count: added.length });
+}
 
 let tableReady = null;
 function ensureWaitlistTable() {
@@ -18,7 +36,7 @@ function ensureWaitlistTable() {
       email_sent      BOOLEAN DEFAULT FALSE,
       created_at      TIMESTAMPTZ DEFAULT NOW()
     )
-  `.catch((e) => { tableReady = null; throw e; });
+  `.then(addExistingUsers).catch((e) => { tableReady = null; throw e; });
   return tableReady;
 }
 
@@ -61,7 +79,7 @@ export default async function handler(req, res) {
   });
   if (limited) return;
 
-  const { email, source } = req.body || {};
+  const { email, source, language } = req.body || {};
   const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
   if (normalizedEmail.length > 254 || !EMAIL_RE.test(normalizedEmail)) {
     return res.status(400).json({ error: 'invalid_email' });
@@ -70,13 +88,18 @@ export default async function handler(req, res) {
 
   try {
     await ensureWaitlistTable();
-    await sql`
+    const added = await sql`
       INSERT INTO waitlist (email, source)
-      VALUES (${normalizedEmail}, ${SOURCE_RE.test(normalizedSource) ? normalizedSource : 'landing'})
+      SELECT ${normalizedEmail}::text, ${SOURCE_RE.test(normalizedSource) ? normalizedSource : 'landing'}::text
+      WHERE NOT EXISTS (SELECT 1 FROM points_users WHERE LOWER(email) = ${normalizedEmail}::text)
       ON CONFLICT (email) DO NOTHING
+      RETURNING id
     `;
-    // Same answer for new and repeated emails, so it can't be used to look
-    // up who is on the list.
+    if (added.length && await sendWaitlistEmail(normalizedEmail, language)) {
+      await sql`UPDATE waitlist SET email_sent = TRUE WHERE id = ${added[0].id}`;
+    }
+    // People who already had an account aren't added again. Same answer for
+    // new and known emails, so it can't be used to look up who is on the list.
     return res.status(200).json({ ok: true });
   } catch (e) {
     // Log internals server-side; don't leak them to the client.

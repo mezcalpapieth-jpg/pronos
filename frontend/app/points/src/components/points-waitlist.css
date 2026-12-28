@@ -58,16 +58,30 @@
   color: var(--danger);
 }
 
-.points-waitlist-login {
-  min-height: 44px;
-  margin-top: var(--points-space-2);
-  padding: 0 var(--points-space-3);
-  border: 0;
-  background: none;
+.points-waitlist-actions {
+  display: grid;
+  gap: var(--points-space-3);
+}
+
+.points-waitlist-social {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: var(--points-space-3);
   color: var(--text-secondary);
   font-size: var(--text-sm);
-  text-decoration: underline;
-  cursor: pointer;
+}
+
+.points-waitlist-social a {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--text-primary);
+}
+
+.points-waitlist-social a:hover {
+  color: var(--orange);
 }
 
 .points-sample-banner {

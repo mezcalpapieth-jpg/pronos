@@ -13,7 +13,7 @@ import { approvalIssueLabels, checkProposalApproval, ProposalApproval, ResolverS
  * nav link for non-admins but the endpoints would 403 anyway.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import DeckAdminPanel from '../components/DeckAdminPanel.jsx';
 import MarketLiquidityPanel from '../components/MarketLiquidityPanel.jsx';
 import AdminInterestPanel from '@app/components/AdminInterestPanel.jsx';
@@ -421,7 +421,7 @@ function formatSuggestedPricingSource(pricing) {
   return pricing.source;
 }
 
-export default function PointsAdmin({ isAdmin }) {
+export default function PointsAdmin({ isAdmin, onLogin }) {
   const [params] = useSearchParams();
   const tab = adminTab(params);
   const question = params.get('question');
@@ -429,7 +429,6 @@ export default function PointsAdmin({ isAdmin }) {
     question: question.slice(0, 200),
     category: (params.get('category') || '').slice(0, 32) || null,
   } : null;
-  const navigate = useNavigate();
   const { authenticated, user, loading: authLoading } = usePointsAuth();
   const [adminTaskCounts, setAdminTaskCounts] = useState(null);
   const [overviewLoading, setOverviewLoading] = useState(true);
@@ -463,8 +462,8 @@ export default function PointsAdmin({ isAdmin }) {
   }
 
   useEffect(() => {
-    if (!authLoading && !authenticated) navigate('/');
-  }, [authLoading, authenticated, navigate]);
+    if (!authLoading && !authenticated) onLogin();
+  }, [authLoading, authenticated, onLogin]);
 
   useEffect(() => {
     if (!authenticated || !isAdmin || tab !== 'overview') return;
@@ -478,7 +477,16 @@ export default function PointsAdmin({ isAdmin }) {
     return () => { active = false; };
   }, [authenticated, isAdmin, tab, taskRefreshKey]);
 
-  if (!authenticated) return null;
+  if (authLoading) return null;
+  if (!authenticated) {
+    // The site has no login button while accounts are closed, so the team
+    // signs in here.
+    return (
+      <main style={{ padding: '100px 48px', textAlign: 'center' }}>
+        <button type="button" className="btn-primary" onClick={onLogin}>Acceso del equipo</button>
+      </main>
+    );
+  }
   if (!isAdmin) {
     return (
       <main style={{ padding: '100px 48px', textAlign: 'center' }}>

@@ -249,7 +249,8 @@ function PointsAppChrome({ pathname, basename }) {
   const [loginOpen, setLoginOpen] = useState(false);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [joined, setJoined] = useState(hasJoinedWaitlist);
-  const [noticeOpen, setNoticeOpen] = useState(false);
+  // Window a visitor on the list has open: 'notice', 'invite' or null.
+  const [dialog, setDialog] = useState(null);
   // Read once on arrival: the effects below clean these params off the URL.
   const [source] = useState(() => waitlistSource(
     window.location.pathname,
@@ -258,7 +259,8 @@ function PointsAppChrome({ pathname, basename }) {
   ));
   const openLogin = useCallback(() => setLoginOpen(true), []);
   // What a page calls when a visitor tries something that needs an account.
-  const requireAccount = useCallback(() => setNoticeOpen(true), []);
+  const requireAccount = useCallback(() => setDialog('notice'), []);
+  const openInvite = useCallback(() => setDialog('invite'), []);
   const publicityConversionUsernameRef = useRef(null);
 
   useEffect(() => {
@@ -266,7 +268,7 @@ function PointsAppChrome({ pathname, basename }) {
     if (typeof window === 'undefined') return;
     if (isFestivalCategoryPath(window.location.pathname)) return;
     if (!shouldOpenSignupFromSearch(window.location.search)) return;
-    if (!authenticated) setNoticeOpen(true);
+    if (!authenticated) setDialog('notice');
     const cleanUrl = cleanSignupUrl(window.location.pathname, window.location.search);
     window.history.replaceState(null, '', cleanUrl || '/points/');
   }, [loading, authenticated]);
@@ -346,7 +348,7 @@ function PointsAppChrome({ pathname, basename }) {
     <BrowserRouter basename={basename}>
       <PointsSiteTimeTracker enabled={authenticated && !!user?.username} />
       <PointsWatchlistProvider onOpenLogin={requireAccount}>
-        <Shell onLogin={openLogin} onOpenLogin={requireAccount} isAdmin={isAdmin} authLoading={loading} />
+        <Shell onLogin={openLogin} onInvite={openInvite} onOpenLogin={requireAccount} isAdmin={isAdmin} authLoading={loading} />
       </PointsWatchlistProvider>
       <PointsLoginModal
         open={loginOpen}
@@ -361,11 +363,11 @@ function PointsAppChrome({ pathname, basename }) {
       {!loading && !authenticated && !loginOpen && (
         <WaitlistGate
           joined={joined}
-          noticeOpen={noticeOpen}
+          dialog={dialog}
           source={source}
-          onJoined={() => { setJoined(true); setNoticeOpen(false); }}
-          onClose={() => setNoticeOpen(false)}
-          onLogin={() => { setNoticeOpen(false); openLogin(); }}
+          onJoined={() => { setJoined(true); setDialog(null); }}
+          onClose={() => setDialog(null)}
+          onInvite={openInvite}
         />
       )}
       {isVideoDemoActive() && (
@@ -378,9 +380,9 @@ function PointsAppChrome({ pathname, basename }) {
 }
 
 // Separate component so it has access to the current route.
-function WaitlistGate({ noticeOpen, ...props }) {
+function WaitlistGate(props) {
   const { pathname } = useLocation();
-  if (props.joined ? !noticeOpen : !needsWaitlist(pathname)) return null;
+  if (props.joined ? !props.dialog : !needsWaitlist(pathname)) return null;
   return <PointsWaitlistModal {...props} />;
 }
 
@@ -393,7 +395,7 @@ function FestivalCategoryRoute({ isAdmin, authLoading }) {
 
 // Separate component so it has access to the router hooks (useLocation).
 // Renders the ticker only on the Home page to match the landing's layout.
-function Shell({ onLogin, onOpenLogin, isAdmin, authLoading }) {
+function Shell({ onLogin, onInvite, onOpenLogin, isAdmin, authLoading }) {
   const location = useLocation();
   const path = location.pathname;
   const isHome = path === '/';
@@ -416,7 +418,7 @@ function Shell({ onLogin, onOpenLogin, isAdmin, authLoading }) {
     <div className={showBottomNav ? 'points-app-with-bottom-nav' : undefined}>
       {isHome && <PointsTicker />}
       {path.startsWith('/stocks') && <Suspense fallback={null}><StockLiveTicker /></Suspense>}
-      <PointsNav onOpenLogin={onLogin} isAdmin={isAdmin} isAdminWorkspace={isAdminWorkspace} showBottomNav={showBottomNav} />
+      <PointsNav onInvite={onInvite} isAdmin={isAdmin} isAdminWorkspace={isAdminWorkspace} showBottomNav={showBottomNav} />
       {showCategoryBar && <PointsCategoryBar />}
       {!isAdminWorkspace && <TournamentExtensionBanner />}
       <Suspense fallback={<RouteFallback />}>
@@ -447,7 +449,7 @@ function Shell({ onLogin, onOpenLogin, isAdmin, authLoading }) {
           <Route path="/earn" element={<PointsEarn onOpenLogin={onOpenLogin} />} />
           <Route path="/developer" element={<PointsDeveloper onOpenLogin={onOpenLogin} />} />
           <Route path="/support" element={<PointsSupport onOpenLogin={onOpenLogin} />} />
-          <Route path="/admin" element={<PointsAdmin isAdmin={isAdmin} />} />
+          <Route path="/admin" element={<PointsAdmin isAdmin={isAdmin} onLogin={onLogin} />} />
           <Route path="/deck" element={<InvestorDeck />} />
           <Route path="/investors" element={<InvestorDashboard />} />
           <Route path="/r/:username" element={<PointsReferralLanding />} />

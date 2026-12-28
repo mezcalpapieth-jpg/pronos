@@ -3,8 +3,8 @@ import { postJson } from './pointsApi.js';
 const JOINED_KEY = 'pronos-points-waitlist-joined';
 
 // Pages people reach without wanting to use Pronos: legal text (linked from
-// the form itself) and the investor material.
-const OPEN_PATH = /^\/(deck|investors|privacy|terms)(\/|$)/;
+// the form itself), the investor material, and the team's own entrance.
+const OPEN_PATH = /^\/(admin|deck|investors|privacy|terms)(\/|$)/;
 
 export function hasJoinedWaitlist() {
   try {
@@ -28,8 +28,15 @@ export function waitlistSource(pathname, search, publicitySource) {
   return publicitySource || '';
 }
 
-export async function joinWaitlist(email, source) {
-  await postJson('/api/waitlist', { email, source });
+// What "Invita a un amigo" shares. The source shows up on the waitlist, so we
+// can tell how many people came from an invitation.
+export function inviteLinks(message, origin = window.location.origin) {
+  const url = `${origin}/points/?utm_source=invitacion`;
+  return { url, whatsapp: `https://wa.me/?text=${encodeURIComponent(`${message} ${url}`)}` };
+}
+
+export async function joinWaitlist(email, source, language) {
+  await postJson('/api/waitlist', { email, source, language });
   try {
     localStorage.setItem(JOINED_KEY, '1');
   } catch { /* storage blocked: the visitor stays joined until reload */ }
