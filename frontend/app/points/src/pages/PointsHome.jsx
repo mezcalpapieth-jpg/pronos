@@ -194,7 +194,12 @@ export default function PointsHome({ onOpenLogin, storefront = false }) {
   const canSearchWorm = wormQuery.length >= 2 && wormQuery.length <= 120;
   const curateWorm = wormDiscovery && trendingView === 'markets' && sort === 'trending' && !wormQuery;
   const [featuredWorm, setFeaturedWorm] = useState(null);
-  const wormSort = { volume: 'total_volume', closing: 'ending_soon', new: 'created' }[sort];
+  const wormSort = {
+    trending: storefront && !canSearchWorm ? 'trending' : undefined,
+    volume: 'total_volume',
+    closing: 'ending_soon',
+    new: 'created',
+  }[sort];
   const wormCatalog = useWormCatalog({
     q: canSearchWorm ? wormQuery : undefined, sort: wormSort, limit: 64, lang,
     enabled: wormDiscovery && trendingView === 'markets',

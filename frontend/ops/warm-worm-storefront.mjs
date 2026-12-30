@@ -25,7 +25,7 @@ async function warm(query) {
 }
 
 try {
-  const home = await warm({ view: 'markets', limit: 64, lang: 'es' });
+  const home = await warm({ view: 'markets', limit: 64, sort: 'trending', lang: 'es' });
   if (!home) throw new Error('The homepage catalog could not be warmed.');
   const ids = [...new Set(home.markets.slice(0, 12).map(market => market.id))];
   for (let offset = 0; offset < ids.length; offset += WORM_CARD_BOOK_BATCH_SIZE) {
