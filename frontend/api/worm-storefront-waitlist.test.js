@@ -106,6 +106,34 @@ test('only the authorized preview address receives one welcome across concurrent
   assert.deepEqual(rows, [{ email: 'test@example.invalid' }]);
 });
 
+test('the project Resend key is available only with explicit Preview opt-in', async t => {
+  const { db, sqlFor } = await openWaitlistDatabase(t);
+  const options = {
+    ...env, WORM_STOREFRONT_PREVIEW_EMAIL_ENABLED: 'true', RESEND_API_KEY: 'shared-test-key',
+  };
+  const deliveries = [];
+  const sendWelcomeEmail = async (email, language, { key }) => {
+    deliveries.push({ email, language, key });
+    return true;
+  };
+  const signup = async (email, overrides = {}) => {
+    const handler = createWormStorefrontWaitlist({ env: {
+      ...options, WORM_STOREFRONT_PREVIEW_EMAIL_TO: email, ...overrides,
+    }, sqlFor, sendWelcomeEmail });
+    return call(handler, { method: 'POST', body: { email, language: 'es' } });
+  };
+  assert.equal((await signup('disabled@example.invalid')).status, 200);
+  assert.equal((await signup('enabled@example.invalid', {
+    WORM_STOREFRONT_PREVIEW_USE_PROJECT_RESEND: 'true',
+  })).status, 200);
+  assert.equal((await signup('production@example.invalid', {
+    ...production, WORM_STOREFRONT_PREVIEW_USE_PROJECT_RESEND: 'true',
+  })).status, 200);
+  assert.deepEqual(deliveries, [{ email: 'enabled@example.invalid', language: 'es', key: 'shared-test-key' }]);
+  const { rows } = await db.query('SELECT email FROM public.worm_storefront_waitlist WHERE email_sent');
+  assert.deepEqual(rows, [{ email: 'enabled@example.invalid' }]);
+});
+
 test('welcome failure still creates a guest session and is not retried on duplicate signup', async t => {
   const { db, sqlFor } = await openWaitlistDatabase(t);
   let attempts = 0;

@@ -56,13 +56,16 @@ export function createWormStorefrontWaitlist({
   const query = (statement, params) => sql.query(statement, params, {
     fetchOptions: { signal: AbortSignal.timeout(5_000) },
   });
-  const previewRecipient = mode === 'preview' && env.VERCEL_ENV === 'preview'
-    && env.WORM_STOREFRONT_PREVIEW_EMAIL_ENABLED === 'true' && env.WORM_STOREFRONT_RESEND_API_KEY
+  const previewMailEnabled = mode === 'preview' && env.VERCEL_ENV === 'preview'
+    && env.WORM_STOREFRONT_PREVIEW_EMAIL_ENABLED === 'true';
+  const resendKey = env.WORM_STOREFRONT_RESEND_API_KEY?.trim()
+    || (env.WORM_STOREFRONT_PREVIEW_USE_PROJECT_RESEND === 'true' ? env.RESEND_API_KEY?.trim() : null);
+  const previewRecipient = previewMailEnabled && resendKey
     ? env.WORM_STOREFRONT_PREVIEW_EMAIL_TO?.trim().toLowerCase() : null;
 
   async function sendWelcome({ email, language }) {
     try {
-      const accepted = await sendWelcomeEmail(email, language, { key: env.WORM_STOREFRONT_RESEND_API_KEY });
+      const accepted = await sendWelcomeEmail(email, language, { key: resendKey });
       if (!accepted) {
         console.error('[storefront-waitlist] welcome email was not accepted');
         return;
