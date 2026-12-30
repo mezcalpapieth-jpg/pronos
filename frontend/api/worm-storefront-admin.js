@@ -143,7 +143,10 @@ export function createWormStorefrontAdmin({
       await auth.verify(pending.otpId, code);
     } catch (error) {
       const status = error.status ?? error.statusCode;
-      if (status === 400 || status === 404) {
+      // The Pointbreak SDK exposes Turnkey's RPC code instead of an HTTP status.
+      const rejectedOtp = error.name === 'TurnkeyRequestError'
+        && ([3, 5].includes(error.code) || (error.code === 9 && /expired/i.test(error.message)));
+      if (status === 400 || status === 404 || rejectedOtp) {
         return res.status(401).json({ error: 'invalid_admin_code' });
       }
       return res.status(503).json({ error: 'admin_auth_unavailable' });

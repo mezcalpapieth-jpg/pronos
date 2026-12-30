@@ -198,7 +198,7 @@ test('admin can paginate waitlist and revoking staff disables its existing sessi
 test('invalid proof exhausts its five tries without issuing a session', async t => {
   const { db, providerCalls, request } = await setup(t, {
     ip: '192.0.2.6',
-    verifyProof: async () => { throw Object.assign(new Error('Invalid test proof'), { status: 400 }); },
+    verifyProof: async () => { throw Object.assign(new Error('Invalid test code'), { name: 'TurnkeyRequestError', code: 3 }); },
   });
   const started = await request(startRequest(STAFF_EMAIL));
   assert.equal(started.status, 200);
