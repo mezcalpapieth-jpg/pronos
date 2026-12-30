@@ -1,30 +1,26 @@
 import { Turnkey } from '@turnkey/sdk-server';
-import { initTournamentOtp, verifyTournamentOtp } from './worm-tournament-turnkey-otp.js';
+import { authenticationCredentials, sendOtp, verifyOtp } from './turnkey.js';
 
 export function createWormStorefrontTurnkey(env) {
   const organizationId = env.TURNKEY_ORGANIZATION_ID?.trim();
-  const apiPublicKey = env.WORM_STOREFRONT_TURNKEY_API_PUBLIC_KEY?.trim();
-  const apiPrivateKey = env.WORM_STOREFRONT_TURNKEY_API_PRIVATE_KEY?.trim();
-  if (!organizationId || !apiPublicKey || !apiPrivateKey) return null;
-  if (apiPublicKey.toLowerCase() === env.TURNKEY_API_PUBLIC_KEY?.trim().toLowerCase()
-    || apiPrivateKey.toLowerCase() === env.TURNKEY_API_PRIVATE_KEY?.trim().toLowerCase()) return null;
+  if (!organizationId || !env.TURNKEY_AUTH_API_PUBLIC_KEY || !env.TURNKEY_AUTH_API_PRIVATE_KEY) return null;
+  const { pubKey, privKey } = authenticationCredentials(env, { requireSeparate: true });
 
   const api = new Turnkey({
     apiBaseUrl: 'https://api.turnkey.com',
     defaultOrganizationId: organizationId,
-    apiPublicKey,
-    apiPrivateKey,
+    apiPublicKey: pubKey,
+    apiPrivateKey: privKey,
   }).apiClient();
-  const otpAccount = email => ({ email, suborgId: organizationId, apiPublicKey, apiPrivateKey });
 
   return {
     async start(email, suborgId) {
       const match = await api.getSubOrgIds({ organizationId, filterType: 'EMAIL', filterValue: email });
       if (!match?.organizationIds?.includes(suborgId)) return null;
-      return initTournamentOtp(otpAccount(email), { appName: 'Pronos' });
+      return sendOtp(email, { client: api, appName: env.TURNKEY_APP_NAME || 'Pronos' });
     },
-    async verify(email, proof) {
-      await verifyTournamentOtp(otpAccount(email), proof);
+    async verify(otpId, code) {
+      await verifyOtp(otpId, code, { client: api });
     },
   };
 }

@@ -94,3 +94,38 @@ test('invalid separate Turnkey login configuration fails before calling the prov
   await assert.rejects(otpLogin(request), /turnkey_auth_signer_must_be_separate/);
   assert.equal(fetch.mock.callCount(), 0);
 });
+
+test('Worm staff login reuses the Pointbreak auth credential without creating an account or wallet session', async t => {
+  setConfig(t, login.publicKey, login.privateKey);
+  const operations = [];
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    const request = new URL(url);
+    const operation = request.pathname.split('/').at(-1);
+    const stamp = JSON.parse(Buffer.from(options.headers['X-Stamp'], 'base64url'));
+    const body = JSON.parse(options.body);
+    assert.equal(request.origin, 'https://api.turnkey.com');
+    assert.equal(stamp.publicKey, login.publicKey);
+    assert.equal(body.organizationId, parent);
+    operations.push(operation);
+    if (operation === 'list_suborgs') {
+      assert.equal(body.filterValue, 'user@example.invalid');
+      return Response.json({ organizationIds: [account] });
+    }
+    if (operation === 'init_otp') {
+      assert.equal(body.parameters.contact, 'user@example.invalid');
+      return completed({ initOtpResult: { otpId: 'test-otp' } });
+    }
+    assert.equal(operation, 'verify_otp');
+    assert.deepEqual(body.parameters, { otpId: 'test-otp', otpCode: '012345' });
+    return completed({ verifyOtpResult: { verificationToken: 'test-verification' } });
+  });
+  const { createWormStorefrontTurnkey } = await import('./worm-storefront-turnkey.js');
+  const auth = createWormStorefrontTurnkey(process.env);
+  assert.equal(await auth.start('user@example.invalid', parent), null);
+  assert.deepEqual(await auth.start('user@example.invalid', account), { otpId: 'test-otp' });
+  await auth.verify('test-otp', '012345');
+  assert.deepEqual(operations, ['list_suborgs', 'list_suborgs', 'init_otp', 'verify_otp']);
+  assert.equal(createWormStorefrontTurnkey({ ...process.env, TURNKEY_AUTH_API_PRIVATE_KEY: '' }), null);
+  assert.throws(() => createWormStorefrontTurnkey({ ...process.env, TURNKEY_AUTH_API_PRIVATE_KEY: trading.privateKey }),
+    /turnkey_auth_signer_must_be_separate/);
+});

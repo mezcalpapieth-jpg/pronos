@@ -172,9 +172,8 @@ export async function ensureBackendRootUser() {
  * echo back to the client — verify-otp passes it back to complete the
  * flow. `appName` is mandatory in emailCustomization as of Dec 2025.
  */
-export async function sendOtp(email, { otpLength = 6 } = {}) {
-  const { appName } = getEnv();
-  const result = await authApi().initOtp({
+export async function sendOtp(email, { otpLength = 6, client = authApi(), appName = getEnv().appName } = {}) {
+  const result = await client.initOtp({
     otpType: 'OTP_TYPE_EMAIL',
     contact: email.toLowerCase().trim(),
     appName,
@@ -186,8 +185,8 @@ export async function sendOtp(email, { otpLength = 6 } = {}) {
   return { otpId: result.otpId };
 }
 
-export async function verifyOtp(otpId, otpCode) {
-  const result = await authApi().verifyOtp({ otpId, otpCode });
+export async function verifyOtp(otpId, otpCode, { client = authApi() } = {}) {
+  const result = await client.verifyOtp({ otpId, otpCode });
   if (!result?.verificationToken) {
     throw new Error('verifyOtp returned no verificationToken');
   }

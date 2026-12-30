@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useLang } from '@app/lib/i18n.js';
 import { wormMarketPath } from '@app/lib/wormRoutes.js';
 import { Button, Input } from '../ui/index.jsx';
 import { isOpenWormChild } from '../lib/wormChildMarketOrdering.js';
 import { wormClient } from '../lib/useWormCatalog.js';
-import { encryptStaffOtp, storefrontAdminRequest } from './storefrontAdminApi.js';
+import { storefrontAdminRequest } from './storefrontAdminApi.js';
 import './storefrontAdmin.css';
 
 const COPY = {
@@ -13,6 +13,7 @@ const COPY = {
     admin: 'Administración', back: 'Volver a mercados', loading: 'Cargando…', retry: 'Reintentar',
     unavailable: 'No pudimos conectar con administración.', expired: 'Tu sesión terminó. Vuelve a ingresar.',
     signIn: 'Acceso del equipo', email: 'Correo del equipo', request: 'Enviar código', code: 'Código de acceso',
+    password: 'Contraseña de administración', unlock: 'Continuar', invalidPassword: 'La contraseña es incorrecta.',
     checkEmail: 'Si el correo tiene acceso, recibirá un código.', verify: 'Ingresar', startOver: 'Solicitar otro código',
     codeUnavailable: 'No pudimos enviar el código. Revisa el correo o espera antes de volver a intentarlo.',
     invalidCode: 'Revisa el código o solicita uno nuevo.', limited: 'Demasiados intentos. Espera un momento y vuelve a intentar.',
@@ -30,6 +31,7 @@ const COPY = {
     admin: 'Administration', back: 'Back to markets', loading: 'Loading…', retry: 'Retry',
     unavailable: 'We could not connect to administration.', expired: 'Your session expired. Sign in again.',
     signIn: 'Team sign-in', email: 'Team email', request: 'Send code', code: 'Sign-in code',
+    password: 'Admin password', unlock: 'Continue', invalidPassword: 'The password is incorrect.',
     checkEmail: 'If this email has access, it will receive a code.', verify: 'Sign in', startOver: 'Request another code',
     codeUnavailable: 'We could not send the code. Check the email address or wait before retrying.',
     invalidCode: 'Check the code or request a new one.', limited: 'Too many attempts. Wait a moment and try again.',
@@ -45,7 +47,48 @@ const COPY = {
   },
 };
 
-function StaffSignIn({ copy, expired, onSignedIn }) {
+function StaffPassword({ copy, onUnlocked }) {
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  async function submit(event) {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await storefrontAdminRequest({ action: 'unlock', password });
+      onUnlocked();
+    } catch (failure) {
+      if (failure.status === 429) setError('limited');
+      else if (failure.code === 'invalid_admin_password') setError('invalidPassword');
+      else setError('unavailable');
+    } finally {
+      setPassword('');
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="storefront-gate">
+      <section className="storefront-gate-panel" aria-labelledby="staff-password-title">
+        <h1 id="staff-password-title">{copy.signIn}</h1>
+        <form onSubmit={submit} aria-busy={busy}>
+          <label htmlFor="staff-password">{copy.password}</label>
+          <Input id="staff-password" type="password" autoComplete="current-password" maxLength={256}
+            value={password} onChange={event => setPassword(event.target.value)} required />
+          <Button type="submit" variant="primary" disabled={busy}>{busy ? copy.loading : copy.unlock}</Button>
+          {error && <p role="alert">{copy[error]}</p>}
+        </form>
+        <Link to="/">{copy.back}</Link>
+      </section>
+    </main>
+  );
+}
+
+function StaffSignIn({ copy, expired, onPasswordRequired, onSignedIn }) {
+  const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [challenge, setChallenge] = useState(null);
   const [code, setCode] = useState('');
@@ -59,17 +102,19 @@ function StaffSignIn({ copy, expired, onSignedIn }) {
     setError(null);
     try {
       if (challenge) {
-        const proof = await encryptStaffOtp(code, challenge.otpEncryptionTargetBundle);
-        await storefrontAdminRequest({ action: 'verify', challenge: challenge.id, ...proof });
+        await storefrontAdminRequest({ action: 'verify', challenge, code });
         onSignedIn();
       } else {
         const result = await storefrontAdminRequest({ action: 'start', email: email.trim() });
-        if (typeof result.challenge !== 'string' || !result.challenge || typeof result.otpEncryptionTargetBundle !== 'string'
-          || !result.otpEncryptionTargetBundle) throw new Error('Missing staff challenge');
-        setChallenge({ id: result.challenge, otpEncryptionTargetBundle: result.otpEncryptionTargetBundle });
+        if (typeof result.challenge !== 'string' || !result.challenge) throw new Error('Missing staff challenge');
+        setChallenge(result.challenge);
       }
     } catch (failure) {
-      if (failure.status === 429) setError('limited');
+      if (failure.status === 403 && failure.code === 'admin_not_allowed') {
+        navigate('/', { replace: true });
+      } else if (failure.status === 401 && failure.code === 'admin_password_required') {
+        onPasswordRequired();
+      } else if (failure.status === 429) setError('limited');
       else if (challenge && [400, 401, 403, 410].includes(failure.status)) setError('invalidCode');
       else if (!challenge && [400, 403].includes(failure.status)) setError('codeUnavailable');
       else setError('unavailable');
@@ -184,7 +229,7 @@ function Pins({ copy, lang, pins, refreshing, onExpired, onSaved }) {
       setMutation({ active: null, error: false, saved: true });
       onSaved();
     } catch (error) {
-      if (error.status === 401) onExpired();
+      if (error.status === 401) onExpired(error);
       else setMutation({ active: null, error: true, saved: false });
     }
   }
@@ -257,7 +302,7 @@ function Workspace({ copy, lang, onExpired, onSignedOut }) {
       })
       .catch(error => {
         if (controller.signal.aborted) return;
-        if (error.status === 401) onExpired();
+        if (error.status === 401) onExpired(error);
         else setReadError(true);
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
@@ -324,15 +369,25 @@ export default function StorefrontAdmin() {
   const copy = COPY[lang] || COPY.es;
   const [auth, setAuth] = useState('checking');
   const [attempt, setAttempt] = useState(0);
-  const expireSession = useCallback(() => setAuth('expired'), []);
+  const expireSession = useCallback(error => {
+    setAuth(error.code === 'admin_password_required' ? 'password' : 'expired');
+  }, []);
+
+  function checkSession() {
+    setAuth('checking');
+    setAttempt(value => value + 1);
+  }
 
   useEffect(() => {
     const controller = new AbortController();
     storefrontAdminRequest({ signal: controller.signal })
       .then(result => {
         if (controller.signal.aborted) return;
-        if (typeof result.authenticated !== 'boolean') throw new Error('Missing staff status');
-        setAuth(result.authenticated ? 'staff' : 'guest');
+        if (typeof result.authenticated !== 'boolean' || typeof result.passwordRequired !== 'boolean') {
+          throw new Error('Missing staff status');
+        }
+        if (result.passwordRequired) setAuth('password');
+        else setAuth(result.authenticated ? 'staff' : 'guest');
       })
       .catch(() => { if (!controller.signal.aborted) setAuth('unavailable'); });
     return () => controller.abort();
@@ -343,9 +398,11 @@ export default function StorefrontAdmin() {
     <main className="storefront-message">
       <h1>{copy.admin}</h1>
       <p role="alert">{copy.unavailable}</p>
-      <Button onClick={() => { setAuth('checking'); setAttempt(value => value + 1); }}>{copy.retry}</Button>
+      <Button onClick={checkSession}>{copy.retry}</Button>
     </main>
   );
-  if (auth === 'staff') return <Workspace copy={copy} lang={lang} onExpired={expireSession} onSignedOut={() => setAuth('guest')} />;
-  return <StaffSignIn copy={copy} expired={auth === 'expired'} onSignedIn={() => setAuth('staff')} />;
+  if (auth === 'password') return <StaffPassword copy={copy} onUnlocked={() => setAuth('guest')} />;
+  if (auth === 'staff') return <Workspace copy={copy} lang={lang} onExpired={expireSession} onSignedOut={checkSession} />;
+  return <StaffSignIn copy={copy} expired={auth === 'expired'} onPasswordRequired={() => setAuth('password')}
+    onSignedIn={() => setAuth('staff')} />;
 }

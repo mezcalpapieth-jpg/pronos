@@ -8,10 +8,10 @@ import { createWormStorefrontAdmin } from './worm-storefront-admin.js';
 const env = {
   VERCEL: '1', VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'codex/worm-storefront-preview',
   WORM_STOREFRONT_DATABASE_URL: 'postgresql://test:test@ep-storefront.neon.tech/preview',
+  WORM_STOREFRONT_ADMIN_PASSWORD: 'fixture-only-admin-password',
 };
 const STAFF_EMAIL = 'staff@example.invalid';
 const STAFF_SUBORG = 'b7d76c59-b9fe-44cf-8f33-e804cd47eb79';
-const PUBLIC_KEY = `02${'a'.repeat(64)}`;
 const MARKET_ID = '4'.repeat(43);
 const CLOSED_MARKET_ID = '5'.repeat(43);
 const MARKET_TITLE = 'Will the city council approve the project?';
@@ -21,7 +21,7 @@ const now = () => Date.parse('2026-01-02T03:00:00Z');
 const schema = await Promise.all(['cache', 'waitlist', 'admin'].map(name =>
   readFile(new URL(`../ops/worm-storefront-${name}.sql`, import.meta.url), 'utf8')));
 
-async function setup(t, { verifyProof = async () => {}, ip } = {}) {
+async function setup(t, { verifyProof = async () => {}, ip, clock = now } = {}) {
   const db = new PGlite();
   t.after(() => db.close());
   for (const migration of schema) await db.exec(migration);
@@ -33,11 +33,11 @@ async function setup(t, { verifyProof = async () => {}, ip } = {}) {
   const auth = {
     async start(email, suborgId) {
       providerCalls.push({ type: 'start', email, suborgId });
-      return { otpId: 'fixture-otp-id', otpEncryptionTargetBundle: 'fixture-target-bundle' };
+      return { otpId: 'fixture-otp-id' };
     },
-    async verify(email, proof) {
-      providerCalls.push({ type: 'verify', email, ...proof });
-      await verifyProof(proof);
+    async verify(otpId, code) {
+      providerCalls.push({ type: 'verify', otpId, code });
+      await verifyProof(code);
     },
   };
   const fetchImpl = async (target, options) => {
@@ -52,8 +52,16 @@ async function setup(t, { verifyProof = async () => {}, ip } = {}) {
       outcomes: [{ is_yes: true, text: 'Sí' }, { is_yes: false, text: 'No' }],
     } });
   };
-  const handler = createWormStorefrontAdmin({ env, auth, sqlFor, fetchImpl, now });
-  return { db, providerCalls, request: options => request(handler, { ip, ...options }) };
+  const handler = createWormStorefrontAdmin({ env, auth, sqlFor, fetchImpl, now: clock });
+  const lockedRequest = options => request(handler, { ip, ...options });
+  const unlock = await lockedRequest({ body: { action: 'unlock', password: env.WORM_STOREFRONT_ADMIN_PASSWORD } });
+  assert.equal(unlock.status, 200);
+  const accessCookie = unlock.headers['set-cookie'];
+  const accessPair = accessCookie.split(';')[0];
+  return {
+    db, providerCalls, lockedRequest, accessCookie,
+    request: (options = {}) => lockedRequest({ ...options, cookie: [accessPair, options.cookie].filter(Boolean).join('; ') }),
+  };
 }
 
 async function request(handler, { body, cookie, headers = {}, ip = '192.0.2.1', query = {} } = {}) {
@@ -70,8 +78,8 @@ async function request(handler, { body, cookie, headers = {}, ip = '192.0.2.1', 
 }
 
 const startRequest = email => ({ body: { action: 'start', email } });
-const verifyRequest = (challenge, encryptedOtpBundle = 'fixture-encrypted-proof') => ({
-  body: { action: 'verify', publicKey: PUBLIC_KEY, challenge, encryptedOtpBundle },
+const verifyRequest = (challenge, code = '012345') => ({
+  body: { action: 'verify', challenge, code },
 });
 
 async function signIn(request) {
@@ -79,7 +87,6 @@ async function signIn(request) {
   assert.equal(started.status, 200);
   assert.equal(started.body.ok, true);
   assert.match(started.body.challenge, /^[\w-]{43}$/);
-  assert.equal(started.body.otpEncryptionTargetBundle, 'fixture-target-bundle');
   const verified = await request(verifyRequest(started.body.challenge));
   assert.equal(verified.status, 200);
   assert.deepEqual(verified.body, { ok: true });
@@ -87,10 +94,35 @@ async function signIn(request) {
   return { challenge: started.body.challenge, cookie: verified.headers['set-cookie'].split(';')[0] };
 }
 
+test('password gate protects OTP and admin API, and rejects wrong, tampered, and expired credentials', async t => {
+  let time = now();
+  const { lockedRequest, accessCookie, providerCalls } = await setup(t, { ip: '192.0.2.7', clock: () => time });
+  const locked = await lockedRequest();
+  assert.deepEqual(locked.body, { authenticated: false, passwordRequired: true });
+  for (const options of [startRequest(STAFF_EMAIL), verifyRequest('a'.repeat(43)), { query: { view: 'waitlist' } },
+    { body: { action: 'pin', marketId: MARKET_ID } }]) {
+    const response = await lockedRequest(options);
+    assert.equal(response.status, 401);
+    assert.deepEqual(response.body, { error: 'admin_password_required' });
+  }
+  const wrong = await lockedRequest({ body: { action: 'unlock', password: 'wrong-password' } });
+  assert.equal(wrong.status, 401);
+  assert.deepEqual(wrong.body, { error: 'invalid_admin_password' });
+  assert.equal(wrong.headers['set-cookie'], undefined);
+  assert.match(accessCookie, /^pronos_storefront_staff_access=\d+\.[\w-]{43}; Path=\/api\/worm-storefront-admin; Max-Age=28800; HttpOnly; SameSite=Lax; Secure$/);
+  const cookie = accessCookie.split(';')[0];
+  const invalid = await lockedRequest({ cookie: cookie.replace(/.$/, last => last === 'A' ? 'B' : 'A') });
+  assert.equal(invalid.body.passwordRequired, true);
+  assert.equal((await lockedRequest({ cookie })).body.passwordRequired, false);
+  time += 8 * 60 * 60 * 1000;
+  assert.equal((await lockedRequest({ cookie })).body.passwordRequired, true);
+  assert.deepEqual(providerCalls, []);
+});
+
 test('guests and disabled staff cannot reach admin data, mutate pins, or invoke providers', async t => {
   const { db, providerCalls, request } = await setup(t, { ip: '192.0.2.2' });
   await db.query('UPDATE public.worm_storefront_admin_staff SET enabled = false');
-  assert.deepEqual((await request()).body, { authenticated: false });
+  assert.deepEqual((await request()).body, { authenticated: false, passwordRequired: false });
   for (const view of ['waitlist', 'pins']) {
     const response = await request({ query: { view }, cookie: `pronos_storefront_waitlist=${'a'.repeat(43)}` });
     assert.equal(response.status, 401);
@@ -101,7 +133,9 @@ test('guests and disabled staff cannot reach admin data, mutate pins, or invoke 
     assert.equal((await request({ body: { action, marketId: MARKET_ID } })).status, 401);
   }
   for (const email of [STAFF_EMAIL, 'unknown@example.invalid']) {
-    assert.deepEqual((await request(startRequest(email))).body, { error: 'admin_code_unavailable' });
+    const denied = await request(startRequest(email));
+    assert.equal(denied.status, 403);
+    assert.deepEqual(denied.body, { error: 'admin_not_allowed' });
   }
   assert.equal((await request(verifyRequest('a'.repeat(43)))).status, 401);
   assert.equal((await request({ ...startRequest(STAFF_EMAIL), headers: { origin: 'https://other.example' } })).status, 403);
@@ -114,21 +148,21 @@ test('Turnkey proof creates one hashed staff session, rejects replay, and logs o
   const { challenge, cookie } = await signIn(request);
   assert.deepEqual(providerCalls, [
     { type: 'start', email: STAFF_EMAIL, suborgId: STAFF_SUBORG },
-    { type: 'verify', email: STAFF_EMAIL, otpId: 'fixture-otp-id', publicKey: PUBLIC_KEY,
-      encryptedOtpBundle: 'fixture-encrypted-proof' },
+    { type: 'verify', otpId: 'fixture-otp-id', code: '012345' },
   ]);
   const [session] = (await db.query('SELECT email, token_hash FROM public.worm_storefront_admin_session')).rows;
   assert.equal(session.email, STAFF_EMAIL);
   assert.equal(session.token_hash, createHash('sha256').update(cookie.split('=')[1]).digest('hex'));
-  assert.deepEqual((await request({ cookie })).body, { authenticated: true });
+  assert.deepEqual((await request({ cookie })).body, { authenticated: true, passwordRequired: false });
   const replay = await request(verifyRequest(challenge));
   assert.equal(replay.status, 401);
   assert.equal(replay.headers['set-cookie'], undefined);
   assert.equal(providerCalls.length, 2);
   const logout = await request({ cookie, body: { action: 'logout' } });
   assert.equal(logout.status, 200);
-  assert.match(logout.headers['set-cookie'], /; Max-Age=0;/);
-  assert.deepEqual((await request({ cookie })).body, { authenticated: false });
+  assert.equal(logout.headers['set-cookie'].length, 2);
+  for (const expired of logout.headers['set-cookie']) assert.match(expired, /; Max-Age=0;/);
+  assert.deepEqual((await request({ cookie })).body, { authenticated: false, passwordRequired: false });
   assert.equal((await request({ cookie, query: { view: 'waitlist' } })).status, 401);
 });
 
@@ -155,7 +189,7 @@ test('admin can paginate waitlist and revoking staff disables its existing sessi
     ['signup-3@example.invalid', 'signup-2@example.invalid', 'signup-1@example.invalid']);
   assert.equal((await request({ cookie, query: { view: 'waitlist', offset: '-1' } })).status, 400);
   await db.query('UPDATE public.worm_storefront_admin_staff SET enabled = false');
-  assert.deepEqual((await request({ cookie })).body, { authenticated: false });
+  assert.deepEqual((await request({ cookie })).body, { authenticated: false, passwordRequired: false });
   assert.equal((await request({ cookie, query: { view: 'waitlist' } })).status, 401);
   assert.equal((await request({ cookie, body: { action: 'pin', marketId: MARKET_ID } })).status, 401);
   assert.deepEqual(providerCalls.map(call => call.type), ['start', 'verify']);
@@ -171,7 +205,7 @@ test('invalid proof exhausts its five tries without issuing a session', async t 
   const retry = await request(startRequest(STAFF_EMAIL));
   assert.equal(retry.status, 403);
   for (let attempt = 0; attempt < 6; attempt++) {
-    const invalid = await request(verifyRequest(started.body.challenge, 'wrong-proof'));
+    const invalid = await request(verifyRequest(started.body.challenge, '999999'));
     assert.equal(invalid.status, 401);
     assert.equal(invalid.headers['set-cookie'], undefined);
   }

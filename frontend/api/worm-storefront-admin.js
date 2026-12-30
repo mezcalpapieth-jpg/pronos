@@ -1,4 +1,5 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
+import { readCookie, safeEqual } from './_lib/mvp-access-gate.js';
 import { clientIp, rateLimit } from './_lib/rate-limit.js';
 import { wormContractIsOpen } from './_lib/worm-contest.js';
 import { createWormNeonStore } from './_lib/worm-neon-store.js';
@@ -9,23 +10,21 @@ import { getWormStorefrontMode } from './_lib/worm-storefront-mode.js';
 import { createWormStorefrontTurnkey } from './_lib/worm-storefront-turnkey.js';
 
 const COOKIE = 'pronos_storefront_staff';
+const PASSWORD_COOKIE = 'pronos_storefront_staff_access';
 const SESSION_SECONDS = 8 * 60 * 60;
+const MAX_PASSWORD_LENGTH = 256;
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
 const MARKET_ID = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-const PUBLIC_KEY = /^0[23][a-f0-9]{64}$/i;
 const WAITLIST_PAGE_SIZE = 50;
 
 function hash(token) {
   return createHash('sha256').update(token).digest('hex');
 }
 
-function sessionHash(header = '') {
-  for (const part of header.split(';')) {
-    const [name, value] = part.trim().split('=');
-    if (name === COOKIE && TOKEN.test(value ?? '')) return hash(value);
-  }
-  return null;
+function sessionHash(headers) {
+  const token = readCookie(headers, COOKIE);
+  return token && TOKEN.test(token) ? hash(token) : null;
 }
 
 function readBody(req) {
@@ -62,13 +61,39 @@ export function createWormStorefrontAdmin({
 } = {}) {
   const mode = getWormStorefrontMode(env);
   const query = mode && wormStorefrontQuery(env, sqlFor);
+  const password = env.WORM_STOREFRONT_ADMIN_PASSWORD;
+  const passwordHash = password && password.length >= 24 && password.length <= MAX_PASSWORD_LENGTH ? hash(password) : null;
   let auth = suppliedAuth;
-  const cookie = (value, maxAge) => `${COOKIE}=${value}; Path=/api/worm-storefront-admin; Max-Age=${maxAge}; HttpOnly; SameSite=Lax${env.VERCEL === '1' ? '; Secure' : ''}`;
+  const cookie = (name, value, maxAge) => `${name}=${value}; Path=/api/worm-storefront-admin; Max-Age=${maxAge}; HttpOnly; SameSite=Lax${env.VERCEL === '1' ? '; Secure' : ''}`;
+
+  function signPasswordExpiry(expiry) {
+    return createHmac('sha256', password).update(`${PASSWORD_COOKIE}:${expiry}`).digest('base64url');
+  }
+
+  function passwordAccepted(req) {
+    const token = readCookie(req.headers, PASSWORD_COOKIE);
+    const match = /^(\d{10,12})\.([A-Za-z0-9_-]{43})$/.exec(token ?? '');
+    return Boolean(match && Number(match[1]) > Math.floor(now() / 1000)
+      && safeEqual(match[2], signPasswordExpiry(match[1])));
+  }
+
+  function unlock(req, res, body) {
+    if (rateLimit(req, res, { key: `storefront-staff-password:${clientIp(req)}`, limit: 6, windowMs: 60_000 })) return;
+    if (typeof body.password !== 'string' || body.password.length > MAX_PASSWORD_LENGTH
+      || !safeEqual(hash(body.password), passwordHash)) {
+      return res.status(401).json({ error: 'invalid_admin_password' });
+    }
+    const expiry = Math.floor(now() / 1000) + SESSION_SECONDS;
+    res.setHeader('Set-Cookie', cookie(PASSWORD_COOKIE, `${expiry}.${signPasswordExpiry(expiry)}`, SESSION_SECONDS));
+    return res.status(200).json({ ok: true });
+  }
 
   async function start(req, res, body) {
     const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
     if (email.length > 254 || !EMAIL.test(email)) return res.status(400).json({ error: 'invalid_email' });
     if (rateLimit(req, res, { key: `storefront-staff-start:${clientIp(req)}`, limit: 12, windowMs: 60_000 })) return;
+    const [eligible] = await query('SELECT email FROM public.worm_storefront_admin_staff WHERE email = $1 AND enabled', [email]);
+    if (!eligible) return res.status(403).json({ error: 'admin_not_allowed' });
     if (!auth) return res.status(503).json({ error: 'admin_auth_unavailable' });
     const challenge = randomBytes(32).toString('base64url');
     const challengeHash = hash(challenge);
@@ -89,20 +114,17 @@ export function createWormStorefrontAdmin({
     if (!staff) return res.status(403).json({ error: 'admin_code_unavailable' });
 
     const started = await auth.start(email, staff.suborgId);
-    if (!started?.otpId || !started.otpEncryptionTargetBundle) {
-      return res.status(403).json({ error: 'admin_code_unavailable' });
-    }
+    if (!started?.otpId) return res.status(403).json({ error: 'admin_not_allowed' });
     await query(`
       UPDATE public.worm_storefront_admin_challenge SET otp_id = $1 WHERE token_hash = $2
     `, [started.otpId, challengeHash]);
-    return res.status(200).json({ ok: true, challenge, otpEncryptionTargetBundle: started.otpEncryptionTargetBundle });
+    return res.status(200).json({ ok: true, challenge });
   }
 
   async function verify(req, res, body) {
-    const { challenge, publicKey, encryptedOtpBundle } = body;
+    const { challenge, code } = body;
     if (typeof challenge !== 'string' || !TOKEN.test(challenge)
-      || typeof publicKey !== 'string' || !PUBLIC_KEY.test(publicKey)
-      || typeof encryptedOtpBundle !== 'string' || !encryptedOtpBundle || encryptedOtpBundle.length > 8192) {
+      || typeof code !== 'string' || !/^\d{6}$/.test(code)) {
       return res.status(400).json({ error: 'invalid_admin_challenge' });
     }
     if (rateLimit(req, res, { key: `storefront-staff-verify:${clientIp(req)}`, limit: 20, windowMs: 60_000 })) return;
@@ -118,12 +140,13 @@ export function createWormStorefrontAdmin({
     `, [challengeHash]);
     if (!pending) return res.status(401).json({ error: 'invalid_admin_code' });
     try {
-      await auth.verify(pending.email, { otpId: pending.otpId, publicKey, encryptedOtpBundle });
+      await auth.verify(pending.otpId, code);
     } catch (error) {
-      if (error.status === 401 || error.status === 403 || error.status === 429 || error.status >= 500) {
-        return res.status(503).json({ error: 'admin_auth_unavailable' });
+      const status = error.status ?? error.statusCode;
+      if (status === 400 || status === 404) {
+        return res.status(401).json({ error: 'invalid_admin_code' });
       }
-      return res.status(401).json({ error: 'invalid_admin_code' });
+      return res.status(503).json({ error: 'admin_auth_unavailable' });
     }
 
     const token = randomBytes(32).toString('base64url');
@@ -146,7 +169,7 @@ export function createWormStorefrontAdmin({
       RETURNING email
     `, [challengeHash, hash(token), SESSION_SECONDS]);
     if (!session) return res.status(401).json({ error: 'invalid_admin_code' });
-    res.setHeader('Set-Cookie', cookie(token, SESSION_SECONDS));
+    res.setHeader('Set-Cookie', cookie(COOKIE, token, SESSION_SECONDS));
     return res.status(200).json({ ok: true });
   }
 
@@ -205,21 +228,24 @@ export function createWormStorefrontAdmin({
       return res.status(405).json({ error: 'method_not_allowed' });
     }
     if (!sameOrigin(req, env.VERCEL === '1')) return res.status(403).json({ error: 'invalid_origin' });
-    if (!query) return res.status(503).json({ error: 'admin_unavailable' });
+    if (!query || !passwordHash) return res.status(503).json({ error: 'admin_unavailable' });
 
     try {
+      const unlocked = passwordAccepted(req);
       if (req.method === 'POST') {
         const body = readBody(req);
         if (!body || typeof body !== 'object') return res.status(400).json({ error: 'invalid_request' });
+        if (body.action === 'unlock') return unlock(req, res, body);
+        if (body.action === 'logout') {
+          const tokenHash = sessionHash(req.headers);
+          if (tokenHash) await query('DELETE FROM public.worm_storefront_admin_session WHERE token_hash = $1', [tokenHash]);
+          res.setHeader('Set-Cookie', [cookie(COOKIE, '', 0), cookie(PASSWORD_COOKIE, '', 0)]);
+          return res.status(200).json({ ok: true });
+        }
+        if (!unlocked) return res.status(401).json({ error: 'admin_password_required' });
         if (body.action === 'start' || body.action === 'verify') {
           if (auth === undefined) auth = createWormStorefrontTurnkey(env);
           return await (body.action === 'start' ? start(req, res, body) : verify(req, res, body));
-        }
-        if (body.action === 'logout') {
-          const tokenHash = sessionHash(req.headers.cookie);
-          if (tokenHash) await query('DELETE FROM public.worm_storefront_admin_session WHERE token_hash = $1', [tokenHash]);
-          res.setHeader('Set-Cookie', cookie('', 0));
-          return res.status(200).json({ ok: true });
         }
         const staff = await readSession(req);
         if (!staff) return res.status(401).json({ error: 'admin_required' });
@@ -227,8 +253,9 @@ export function createWormStorefrontAdmin({
         return res.status(400).json({ error: 'invalid_action' });
       }
 
-      const staff = await readSession(req);
-      if (!req.query?.view) return res.status(200).json({ authenticated: Boolean(staff) });
+      const staff = unlocked ? await readSession(req) : null;
+      if (!req.query?.view) return res.status(200).json({ authenticated: Boolean(staff), passwordRequired: !unlocked });
+      if (!unlocked) return res.status(401).json({ error: 'admin_password_required' });
       if (!staff) return res.status(401).json({ error: 'admin_required' });
       if (req.query.view === 'waitlist') return await listWaitlist(req, res);
       if (req.query.view === 'pins') {
@@ -246,7 +273,7 @@ export function createWormStorefrontAdmin({
   };
 
   async function readSession(req) {
-    const tokenHash = sessionHash(req.headers.cookie);
+    const tokenHash = sessionHash(req.headers);
     if (!tokenHash) return null;
     const [staff] = await query(`
       SELECT staff.email FROM public.worm_storefront_admin_session session
