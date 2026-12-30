@@ -200,6 +200,7 @@ test('waitlist rejects an inherited database or production without the release b
   assert.equal((await call(shared)).status, 503);
   for (const overrides of [
     { WORM_STOREFRONT_PRODUCTION_ENABLED: 'false' },
+    { VERCEL_GIT_COMMIT_REF: 'worm-waitlist', WORM_STOREFRONT_PRODUCTION_ENABLED: undefined },
     { VERCEL_GIT_COMMIT_REF: 'pointbreak' },
   ]) {
     const disabled = createWormStorefrontWaitlist({ env: { ...production, ...overrides }, sqlFor });

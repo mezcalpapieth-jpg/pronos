@@ -1,8 +1,8 @@
-export const STOREFRONT_PREVIEW_BRANCH = 'codex/worm-storefront-preview';
+const STOREFRONT_BRANCHES = new Set(['codex/worm-storefront-preview', 'worm-waitlist']);
 
 export function getWormStorefrontMode(env = process.env) {
   if (env.VERCEL === '1') {
-    if (env.VERCEL_GIT_COMMIT_REF !== STOREFRONT_PREVIEW_BRANCH) return null;
+    if (!STOREFRONT_BRANCHES.has(env.VERCEL_GIT_COMMIT_REF)) return null;
     if (env.VERCEL_ENV === 'preview') return 'preview';
     if (env.VERCEL_ENV === 'production' && env.WORM_STOREFRONT_PRODUCTION_ENABLED === 'true') {
       return 'production';

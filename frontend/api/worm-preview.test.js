@@ -7,7 +7,7 @@ const NOW = Date.UTC(2026, 10, 25);
 const PATH = '/api/worm-preview';
 const ID = '5N5PfUTFJJGT1YXJ6p5meUrcXFkRQaBdP1MoT7k36wx6';
 const ENABLED = { WORM_PREVIEW_ENABLED: 'true' };
-const STOREFRONT = { VERCEL: '1', VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'codex/worm-storefront-preview' };
+const STOREFRONT = { VERCEL: '1', VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'worm-waitlist' };
 
 async function request(handler, query, method = 'GET') {
   const res = {
