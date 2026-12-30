@@ -22,7 +22,7 @@ import { stocksEnabled } from '../lib/stockApi.js';
 import { usePointsExecution } from '../lib/PointsExecution.jsx';
 
 const WORM_DISCOVERY = import.meta.env.VITE_WORM_PREVIEW_ENABLED === 'true';
-const INTERNAL_TABS = new Set(['noticias', 'stocks', 'nuevos-mercados', 'infraestructura', 'porresolver']);
+const INTERNAL_TABS = new Set(['stocks', 'nuevos-mercados', 'infraestructura', 'porresolver']);
 
 // Order here = visual order in the bar. Each entry maps a URL slug
 // (used in /c/<slug>) to the i18n key that produces the label.

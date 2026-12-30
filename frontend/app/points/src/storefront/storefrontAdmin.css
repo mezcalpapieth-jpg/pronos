@@ -6,6 +6,10 @@
   gap: 20px;
 }
 
+.storefront-admin--markets {
+  width: min(1400px, 100%);
+}
+
 .storefront-admin h1,
 .storefront-admin h2,
 .storefront-admin p {

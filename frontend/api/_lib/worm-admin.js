@@ -9,8 +9,7 @@ function adminError(code, status = 400) {
   return Object.assign(new Error(code), { code, status });
 }
 
-function catalogRead({ env, fetchImpl, now }) {
-  const store = createWormSharedStore({ env, fetchImpl });
+export function createWormAdminCatalogRead({ env, fetchImpl, now, store = createWormSharedStore({ env, fetchImpl }) }) {
   if (!store && env.VERCEL === '1') throw wormSharedStoreUnavailable();
   const readShared = store && createWormSharedReads({ store, now });
   const pages = store ? createWormBudgetFetch({ store, fetchImpl, now })('pages') : fetchImpl;
@@ -55,8 +54,12 @@ async function loadWormAdminItem({ read, id, kind, now }) {
   return row;
 }
 
-export async function listWormAdminMarkets({ query, sql, env = process.env, fetchImpl = globalThis.fetch, now = Date.now }) {
-  if (env.WORM_PREVIEW_ENABLED !== 'true') throw adminError('worm_preview_disabled', 404);
+export async function listWormAdminMarkets({
+  query, sql, env = process.env, fetchImpl = globalThis.fetch, now = Date.now,
+  enabled = env.WORM_PREVIEW_ENABLED === 'true', readCatalog,
+  listPins = options => listWormFeaturedPins(sql, options),
+}) {
+  if (!enabled) throw adminError('worm_preview_disabled', 404);
   const { kind = 'event', featured, cursor } = query;
   if (!['event', 'market'].includes(kind) || (featured != null && featured !== '1')
     || (featured && cursor != null) || (query.q != null && typeof query.q !== 'string')) {
@@ -67,7 +70,7 @@ export async function listWormAdminMarkets({ query, sql, env = process.env, fetc
   const { category } = wormCatalogParameters({ category: query.category });
   const matchesCategory = row => row && (category == null || row.category === category);
 
-  const pins = await listWormFeaturedPins(sql, { includeDetails: Boolean(featured) });
+  const pins = await listPins({ includeDetails: Boolean(featured) });
   const pinnedKeys = new Set(pins.map(pin => wormFeaturedKey(pin.kind, pin.id)));
   if (featured) {
     const needle = q.toLocaleLowerCase();
@@ -77,7 +80,7 @@ export async function listWormAdminMarkets({ query, sql, env = process.env, fetc
       || row.id.includes(q))), nextCursor: null };
   }
 
-  const read = catalogRead({ env, fetchImpl, now });
+  const read = readCatalog ?? createWormAdminCatalogRead({ env, fetchImpl, now });
   const markRows = rows => rows.filter(matchesCategory).map(row => ({ ...row,
     featured: pinnedKeys.has(wormFeaturedKey(row.kind, row.id)) }));
   const exactId = q.replace(/^#/, '');
@@ -97,19 +100,23 @@ export async function listWormAdminMarkets({ query, sql, env = process.env, fetc
   return { markets: markRows(rows.filter(row => row?.status === 'active')), nextCursor: data.nextCursor };
 }
 
-export async function changeWormAdminFeature({ body, admin, sql, env = process.env, fetchImpl = globalThis.fetch, now = Date.now }) {
-  if (env.WORM_PREVIEW_ENABLED !== 'true') throw adminError('worm_preview_disabled', 404);
+export async function changeWormAdminFeature({
+  body, admin, sql, env = process.env, fetchImpl = globalThis.fetch, now = Date.now,
+  enabled = env.WORM_PREVIEW_ENABLED === 'true', readCatalog,
+  setPin = value => setWormFeaturedPin(sql, value),
+}) {
+  if (!enabled) throw adminError('worm_preview_disabled', 404);
   const { kind, id, featured } = body;
   if (Object.keys(body).some(key => !['provider', 'kind', 'id', 'featured'].includes(key))
     || !wormFeaturedKey(kind, id) || typeof featured !== 'boolean') throw adminError('invalid_worm_feature');
 
   let details;
   if (featured) {
-    const read = catalogRead({ env, fetchImpl, now });
+    const read = readCatalog ?? createWormAdminCatalogRead({ env, fetchImpl, now });
     details = await loadWormAdminItem({ read, id, kind, now });
     if (details.status !== 'active') throw adminError('worm_market_not_open', 409);
   }
-  return { ok: true, ...(await setWormFeaturedPin(sql, { kind, id, featured, reviewer: admin.username, details })) };
+  return { ok: true, ...(await setPin({ kind, id, featured, reviewer: admin.username, details })) };
 }
 
 export function sendWormAdminFailure(res, error) {

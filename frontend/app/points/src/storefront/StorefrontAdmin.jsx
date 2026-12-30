@@ -5,12 +5,13 @@ import { wormMarketPath } from '@app/lib/wormRoutes.js';
 import { Button, Input } from '../ui/index.jsx';
 import { isOpenWormChild } from '../lib/wormChildMarketOrdering.js';
 import { wormClient } from '../lib/useWormCatalog.js';
+import PointsAdminWormMarkets from '../pages/PointsAdminWormMarkets.jsx';
 import { storefrontAdminRequest } from './storefrontAdminApi.js';
 import './storefrontAdmin.css';
 
 const COPY = {
   es: {
-    admin: 'Administración', back: 'Volver a mercados', loading: 'Cargando…', retry: 'Reintentar',
+    admin: 'Administración', markets: 'Mercados de Worm', back: 'Volver a mercados', loading: 'Cargando…', retry: 'Reintentar',
     unavailable: 'No pudimos conectar con administración.', expired: 'Tu sesión terminó. Vuelve a ingresar.',
     signIn: 'Acceso del equipo', email: 'Correo del equipo', request: 'Enviar código', code: 'Código de acceso',
     password: 'Contraseña de administración', unlock: 'Continuar', invalidPassword: 'La contraseña es incorrecta.',
@@ -28,7 +29,7 @@ const COPY = {
     pinSaved: 'Se guardó el cambio.', pinError: 'No pudimos guardar el cambio. Revisa si el mercado sigue abierto.',
   },
   en: {
-    admin: 'Administration', back: 'Back to markets', loading: 'Loading…', retry: 'Retry',
+    admin: 'Administration', markets: 'Worm markets', back: 'Back to markets', loading: 'Loading…', retry: 'Retry',
     unavailable: 'We could not connect to administration.', expired: 'Your session expired. Sign in again.',
     signIn: 'Team sign-in', email: 'Team email', request: 'Send code', code: 'Sign-in code',
     password: 'Admin password', unlock: 'Continue', invalidPassword: 'The password is incorrect.',
@@ -44,6 +45,15 @@ const COPY = {
     searchError: 'We could not search Worm markets.', noResults: 'No open markets found.',
     results: 'Results', more: 'More results', pin: 'Feature', unpin: 'Remove', pinned: 'Featured',
     pinSaved: 'Changes saved.', pinError: 'We could not save the change. Check whether the market is still open.',
+  },
+};
+
+const STOREFRONT_MARKET_ADMIN = {
+  load(params, { signal }) {
+    return storefrontAdminRequest({ ...Object.fromEntries(new URLSearchParams(params)), view: 'markets', signal });
+  },
+  setFeatured(options) {
+    return storefrontAdminRequest({ action: 'feature', ...options });
   },
 };
 
@@ -279,15 +289,13 @@ function Pins({ copy, lang, pins, refreshing, onExpired, onSaved }) {
   );
 }
 
-function Workspace({ copy, lang, onExpired, onSignedOut }) {
+function WaitlistWorkspace({ copy, lang, onExpired }) {
   const [view, setView] = useState('waitlist');
   const [offset, setOffset] = useState(0);
   const [read, setRead] = useState(null);
   const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [readError, setReadError] = useState(false);
-  const [signingOut, setSigningOut] = useState(false);
-  const [logoutError, setLogoutError] = useState(false);
   const data = read?.view === view && read.offset === offset ? read.data : null;
 
   useEffect(() => {
@@ -314,28 +322,8 @@ function Workspace({ copy, lang, onExpired, onSignedOut }) {
     setAttempt(value => value + 1);
   }
 
-  async function signOut() {
-    setLogoutError(false);
-    setSigningOut(true);
-    try {
-      await storefrontAdminRequest({ action: 'logout' });
-      onSignedOut();
-    } catch (error) {
-      if (error.status === 401) onSignedOut();
-      else {
-        setLogoutError(true);
-        setSigningOut(false);
-      }
-    }
-  }
-
   return (
-    <main className="storefront-admin">
-      <header className="storefront-admin-header">
-        <h1>{copy.admin}</h1>
-        <Button onClick={signOut} disabled={signingOut}>{copy.signOut}</Button>
-      </header>
-      {logoutError && <p role="alert">{copy.signOutError}</p>}
+    <>
       <nav className="storefront-admin-tabs" aria-label={copy.sections}>
         {['waitlist', 'pins'].map(tab => <Button key={tab} variant={view === tab ? 'primary' : 'secondary'}
           aria-pressed={view === tab} onClick={() => { setView(tab); setOffset(0); }}>{copy[tab]}</Button>)}
@@ -360,11 +348,48 @@ function Workspace({ copy, lang, onExpired, onSignedOut }) {
         {view === 'pins' && data && <Pins copy={copy} lang={lang} pins={data.pins} refreshing={loading}
           onExpired={onExpired} onSaved={refresh} />}
       </section>
+    </>
+  );
+}
+
+function Workspace({ section, copy, lang, onExpired, onSignedOut }) {
+  const markets = section === 'markets';
+  const [signingOut, setSigningOut] = useState(false);
+  const [logoutError, setLogoutError] = useState(false);
+
+  async function signOut() {
+    setLogoutError(false);
+    setSigningOut(true);
+    try {
+      await storefrontAdminRequest({ action: 'logout' });
+      onSignedOut();
+    } catch (error) {
+      if (error.status === 401) onSignedOut();
+      else {
+        setLogoutError(true);
+        setSigningOut(false);
+      }
+    }
+  }
+
+  return (
+    <main className={markets ? 'storefront-admin storefront-admin--markets pb-admin' : 'storefront-admin'}>
+      <header className="storefront-admin-header">
+        <h1>{markets ? copy.markets : copy.admin}</h1>
+        <div className="storefront-admin-tabs">
+          <Button as={Link} to={markets ? '/waitlist' : '/admin'}>{markets ? copy.waitlist : copy.markets}</Button>
+          <Button onClick={signOut} disabled={signingOut}>{copy.signOut}</Button>
+        </div>
+      </header>
+      {logoutError && <p role="alert">{copy.signOutError}</p>}
+      {markets
+        ? <PointsAdminWormMarkets catalog={STOREFRONT_MARKET_ADMIN} onExpired={onExpired} />
+        : <WaitlistWorkspace copy={copy} lang={lang} onExpired={onExpired} />}
     </main>
   );
 }
 
-export default function StorefrontAdmin() {
+export default function StorefrontAdmin({ section }) {
   const lang = useLang();
   const copy = COPY[lang] || COPY.es;
   const [auth, setAuth] = useState('checking');
@@ -402,7 +427,8 @@ export default function StorefrontAdmin() {
     </main>
   );
   if (auth === 'password') return <StaffPassword copy={copy} onUnlocked={() => setAuth('guest')} />;
-  if (auth === 'staff') return <Workspace copy={copy} lang={lang} onExpired={expireSession} onSignedOut={checkSession} />;
+  if (auth === 'staff') return <Workspace section={section} copy={copy} lang={lang}
+    onExpired={expireSession} onSignedOut={checkSession} />;
   return <StaffSignIn copy={copy} expired={auth === 'expired'} onPasswordRequired={() => setAuth('password')}
     onSignedIn={() => setAuth('staff')} />;
 }

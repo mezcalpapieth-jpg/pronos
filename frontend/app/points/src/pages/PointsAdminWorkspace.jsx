@@ -273,7 +273,7 @@ export function useAdminQueueFilters(proposal = false, showPublishing = false) {
   return { statuses, status, values, search, update, reset, hasFilters };
 }
 
-export function useAdminQueueData(url, field, { keepPrevious = false, reloadKey = 0 } = {}) {
+export function useAdminQueueData(url, field, { keepPrevious = false, reloadKey = 0, load = getJson, onError } = {}) {
   const [state, setState] = useState(null);
   const [refresh, setRefresh] = useState(0);
   const revision = `${reloadKey}:${refresh}`;
@@ -281,18 +281,20 @@ export function useAdminQueueData(url, field, { keepPrevious = false, reloadKey 
   useEffect(() => {
     if (!url) return;
     const controller = new AbortController();
-    getJson(url, { signal: controller.signal }).then(
+    load(url, { signal: controller.signal }).then(
       data => {
         if (controller.signal.aborted) return;
         const rows = data?.[field];
         setState({ url, revision, data, rows: Array.isArray(rows) ? rows : null, error: !Array.isArray(rows) });
       },
-      () => {
-        if (!controller.signal.aborted) setState({ url, revision, rows: null, error: true });
+      error => {
+        if (controller.signal.aborted) return;
+        setState({ url, revision, rows: null, error: true });
+        onError?.(error);
       },
     );
     return () => controller.abort();
-  }, [url, field, revision]);
+  }, [url, field, revision, load, onError]);
 
   const current = state?.url === url && (keepPrevious || state?.revision === revision) ? state : null;
   return {

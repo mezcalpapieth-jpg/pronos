@@ -1,7 +1,7 @@
 /**
- * NewsPage — /c/noticias (shared between points-app and MVP)
+ * NewsPage — /c/noticias (shared across Pronos)
  *
- * Aggregated Mexican news feed, sourced from /api/points/news. Top of
+ * Aggregated Mexican news feed. The top of
  * the page surfaces a hero card (the freshest item across all
  * categories) and a sub-tab bar so users can drill into política /
  * economía / seguridad / internacional / cultura / deportes / farándula
@@ -31,7 +31,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import NewsMapView from '@app/components/NewsMapView.jsx';
 import { fetchNews, fetchPublicMapMarkets, adminLinkNews, adminUnlinkNews, adminListActiveMarkets, adminHideNews } from '@app/lib/newsApi.js';
 import { enrichNewsItemsWithGeo } from '@app/lib/newsGeo.js';
-import { useT } from '@app/lib/i18n.js';
+import { useLang, useT } from '@app/lib/i18n.js';
 
 const SUB_TABS = [
   { key: 'featured',      label: 'Destacadas' },
@@ -119,10 +119,16 @@ function saveDisabledSources(set) {
   } catch { /* private mode etc — silently ignore */ }
 }
 
-export default function NewsPage({ isAdmin = false, adminPath = '/admin' }) {
+export default function NewsPage({
+  isAdmin = false,
+  adminPath = '/admin',
+  loadNews = fetchNews,
+  loadMapMarkets = fetchPublicMapMarkets,
+}) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const t = useT();
+  const lang = useLang();
 
   const initialSub = (searchParams.get('sub') || 'featured').toLowerCase();
   const initialView = searchParams.get('view') === 'map' ? 'map' : 'feed';
@@ -133,7 +139,7 @@ export default function NewsPage({ isAdmin = false, adminPath = '/admin' }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [mapMarkets, setMapMarkets] = useState([]);
-  const [mapMarketsLoaded, setMapMarketsLoaded] = useState(false);
+  const [mapMarketsLang, setMapMarketsLang] = useState(null);
   // Picker state for admin "Vincular existente" — open when linkPickerFor
   // holds a news item, null when closed.
   const [linkPickerFor, setLinkPickerFor] = useState(null);
@@ -199,7 +205,7 @@ export default function NewsPage({ isAdmin = false, adminPath = '/admin' }) {
     let cancelled = false;
     setLoading(true);
     setError(null);
-    fetchNews({ category: 'featured', limit: 120 })
+    loadNews({ category: 'featured', limit: 120 })
       .then(res => {
         if (cancelled) return;
         const payload = res?.data || res;
@@ -221,19 +227,19 @@ export default function NewsPage({ isAdmin = false, adminPath = '/admin' }) {
       .catch(e => { if (!cancelled) setError(e?.message || 'news_failed'); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, []);
+  }, [loadNews]);
 
   useEffect(() => {
-    if (viewMode !== 'map' || mapMarketsLoaded) return;
+    if (viewMode !== 'map' || mapMarketsLang === lang) return;
     let cancelled = false;
-    fetchPublicMapMarkets({ limit: 160 })
+    loadMapMarkets({ limit: 160, lang })
       .then(markets => {
         if (!cancelled) setMapMarkets(Array.isArray(markets) ? markets : []);
       })
       .catch(() => { if (!cancelled) setMapMarkets([]); })
-      .finally(() => { if (!cancelled) setMapMarketsLoaded(true); });
+      .finally(() => { if (!cancelled) setMapMarketsLang(lang); });
     return () => { cancelled = true; };
-  }, [viewMode, mapMarketsLoaded]);
+  }, [viewMode, mapMarketsLang, lang, loadMapMarkets]);
 
   // Source filter is applied client-side BEFORE the hero/rest split
   // so disabled sources don't take hero slots. Counts in the sub-

@@ -1,17 +1,16 @@
 /**
- * Shared news API client used by both the points-app and the MVP.
+ * Shared news API client for Pronos.
  *
  * Self-contained fetch wrappers (so neither app has to bridge between
  * its own pointsApi/pointsAuth conventions): every function returns
  * the parsed JSON payload on success and throws an Error with a
  * .code property on failure.
  *
- * All endpoints live on /api/points/* — they're shared across both
- * apps, the news feature is just a frontend variant.
+ * The storefront has a public feed separate from the legacy Points API.
  */
 
-async function getJson(url) {
-  const res = await fetch(url, { method: 'GET', credentials: 'include' });
+async function getJson(url, credentials = 'include') {
+  const res = await fetch(url, { method: 'GET', credentials });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const err = new Error(data?.error || `HTTP ${res.status}`);
@@ -100,6 +99,10 @@ export async function fetchNews({ category = 'featured', limit = 60 } = {}) {
   if (category && category !== 'featured') q.set('category', category);
   if (limit) q.set('limit', String(limit));
   return normalizeNewsPayload(await getJson(`/api/points/news${q.toString() ? `?${q}` : ''}`));
+}
+
+export async function fetchStorefrontNews() {
+  return normalizeNewsPayload(await getJson('/api/worm-storefront-news', 'omit'));
 }
 
 // Public — map mode needs lightweight active markets from both surfaces.

@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Moon, Sun } from 'lucide-react';
 import Footer from '@app/components/Footer.jsx';
 import { setLang, useLang } from '@app/lib/i18n.js';
 import { WORM_CATALOG_PATH, WORM_EVENT_PATH, WORM_OSCARS_PATH, WORM_SPORTS_EVENT_PATH, WORM_WEATHER_CITY_PATH } from '@app/lib/wormRoutes.js';
@@ -27,8 +28,17 @@ const TeamProfilePage = lazy(() => import('@app/pages/TeamProfilePage.jsx'));
 const PrivacyPolicy = lazy(() => import('@app/pages/PrivacyPolicy.jsx'));
 const TermsOfService = lazy(() => import('@app/pages/TermsOfService.jsx'));
 const StorefrontAdmin = lazy(() => import('./StorefrontAdmin.jsx'));
+const StorefrontNews = lazy(() => import('./StorefrontNews.jsx'));
 
 const WAITLIST_URL = '/api/worm-storefront-waitlist';
+const THEME_STORAGE_KEY = 'pronos-theme';
+
+function savedTheme() {
+  try {
+    if (window.localStorage.getItem(THEME_STORAGE_KEY) === 'light') return 'light';
+  } catch { /* The preference may be unavailable in this browser. */ }
+  return 'dark';
+}
 
 function waitlistSource({ pathname, search }) {
   const params = new URLSearchParams(search);
@@ -49,7 +59,13 @@ function StorefrontNav({ browsing }) {
   const location = useLocation();
   const [params, setParams] = useSearchParams();
   const [copied, setCopied] = useState(false);
-  const category = /^\/c\/[^/]+\/?$/.test(location.pathname);
+  const [theme, setTheme] = useState(() => document.documentElement.dataset.theme);
+  const dark = theme === 'dark';
+  const themeLabel = dark
+    ? (en ? 'Switch to light mode' : 'Cambiar a modo claro')
+    : (en ? 'Switch to dark mode' : 'Cambiar a modo oscuro');
+  const marketCategory = /^\/c\/[^/]+\/?$/.test(location.pathname)
+    && !/^\/c\/noticias\/?$/.test(location.pathname);
 
   useEffect(() => {
     if (!copied) return undefined;
@@ -58,10 +74,11 @@ function StorefrontNav({ browsing }) {
   }, [copied]);
 
   function search(value) {
-    const next = new URLSearchParams(category || location.pathname === '/' ? params : undefined);
+    const staysOnPage = marketCategory || location.pathname === '/';
+    const next = new URLSearchParams(staysOnPage ? params : undefined);
     if (value) next.set('q', value);
     else next.delete('q');
-    if (category || location.pathname === '/') setParams(next, { replace: true });
+    if (staysOnPage) setParams(next, { replace: true });
     else navigate({ pathname: '/', search: next.toString() }, { replace: true });
   }
 
@@ -75,6 +92,13 @@ function StorefrontNav({ browsing }) {
         setCopied(true);
       }
     } catch { /* The visitor can still share the page from their browser. */ }
+  }
+
+  function toggleTheme() {
+    const next = dark ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    setTheme(next);
+    try { window.localStorage.setItem(THEME_STORAGE_KEY, next); } catch { /* The current page still uses the selected theme. */ }
   }
 
   return (
@@ -93,6 +117,9 @@ function StorefrontNav({ browsing }) {
         {browsing && <Button onClick={share} aria-live="polite">
           {copied ? (en ? 'Link copied' : 'Enlace copiado') : (en ? 'Invite a friend' : 'Invita a un amigo')}
         </Button>}
+        <Button className="storefront-theme-toggle" onClick={toggleTheme} aria-label={themeLabel} title={themeLabel}>
+          {dark ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
+        </Button>
         <Button onClick={() => setLang(en ? 'es' : 'en')} aria-label={en ? 'Español' : 'English'}>
           {en ? 'ES' : 'EN'}
         </Button>
@@ -185,6 +212,7 @@ function Catalog() {
       <Suspense fallback={<Loading />}>
         <Routes>
           <Route path="/" element={<PointsHome storefront />} />
+          <Route path="/c/noticias" element={<StorefrontNews />} />
           <Route path="/c/deportes/uefa-champions-league" element={<Navigate to="/c/deportes?sport=soccer&league=uefa-cl" replace />} />
           <Route path="/c/:slug" element={<PointsCategoryPage storefront />} />
           <Route path={`${WORM_WEATHER_CITY_PATH}/:city`} element={<PointsWormWeatherCity />} />
@@ -206,14 +234,16 @@ function Legal({ children }) {
   return <><StorefrontNav /><Suspense fallback={<Loading />}>{children}</Suspense><Footer /></>;
 }
 
+function StaffPage({ section }) {
+  return <><StorefrontNav /><Suspense fallback={<Loading />}><StorefrontAdmin section={section} /></Suspense></>;
+}
+
 function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/admin" element={<>
-          <StorefrontNav />
-          <Suspense fallback={<Loading />}><StorefrontAdmin /></Suspense>
-        </>} />
+        <Route path="/admin" element={<StaffPage section="markets" />} />
+        <Route path="/waitlist" element={<StaffPage section="waitlist" />} />
         <Route path="/privacy" element={<Legal><PrivacyPolicy /></Legal>} />
         <Route path="/terms" element={<Legal><TermsOfService /></Legal>} />
         <Route path="*" element={<WaitlistGate><Catalog /></WaitlistGate>} />
@@ -222,9 +252,5 @@ function App() {
   );
 }
 
-try {
-  document.documentElement.dataset.theme = window.localStorage.getItem('pronos-theme') === 'dark' ? 'dark' : 'light';
-} catch {
-  document.documentElement.dataset.theme = 'light';
-}
+document.documentElement.dataset.theme = savedTheme();
 ReactDOM.createRoot(document.getElementById('root')).render(<App />);

@@ -1012,6 +1012,7 @@ function wormStorefrontEntryHtml() {
     transformIndexHtml: {
       order: 'pre',
       handler: html => html
+        .replace('<html lang="es">', '<html lang="es" data-theme="dark">')
         .replace(/    <!-- Google tag \(gtag\.js\) -->[\s\S]*?(?=    <meta charset)/, '')
         .replace(/    <!-- Anti-flash:[^\n]*\n    <script>[^\n]*\n/, '')
         .replace(/(<meta name="description" content=")[^"]+/, '$1Explora mercados de predicción y estima pagos en Pronos.')

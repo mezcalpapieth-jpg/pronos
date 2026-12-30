@@ -1,11 +1,12 @@
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { readCookie, safeEqual } from './_lib/mvp-access-gate.js';
 import { clientIp, rateLimit } from './_lib/rate-limit.js';
+import { changeWormAdminFeature, createWormAdminCatalogRead, listWormAdminMarkets, sendWormAdminFailure } from './_lib/worm-admin.js';
 import { wormContractIsOpen } from './_lib/worm-contest.js';
 import { createWormNeonStore } from './_lib/worm-neon-store.js';
 import { getWormMarket } from './_lib/worm-public.js';
 import { createWormBudgetFetch } from './_lib/worm-shared-reads.js';
-import { wormStorefrontQuery } from './_lib/worm-storefront-admin-data.js';
+import { listWormStorefrontPins, setWormStorefrontPin, wormStorefrontQuery } from './_lib/worm-storefront-admin-data.js';
 import { getWormStorefrontMode } from './_lib/worm-storefront-mode.js';
 import { createWormStorefrontTurnkey } from './_lib/worm-storefront-turnkey.js';
 
@@ -61,6 +62,9 @@ export function createWormStorefrontAdmin({
 } = {}) {
   const mode = getWormStorefrontMode(env);
   const query = mode && wormStorefrontQuery(env, sqlFor);
+  const store = query && createWormNeonStore({ env, sqlFor });
+  const readCatalog = store && createWormAdminCatalogRead({ env, fetchImpl, now, store });
+  const budgetFetch = store && createWormBudgetFetch({ store, fetchImpl, now });
   const password = env.WORM_STOREFRONT_ADMIN_PASSWORD;
   const passwordHash = password && password.length >= 24 && password.length <= MAX_PASSWORD_LENGTH ? hash(password) : null;
   let auth = suppliedAuth;
@@ -204,8 +208,6 @@ export function createWormStorefrontAdmin({
     if (body.action === 'unpin') {
       await query('DELETE FROM public.worm_storefront_pins WHERE market_id = $1', [marketId]);
     } else {
-      const store = createWormNeonStore({ env, sqlFor });
-      const budgetFetch = createWormBudgetFetch({ store, fetchImpl, now });
       let selected;
       try {
         selected = await market({ marketId, fetchImpl: budgetFetch('pages'), includeEventSchedule: false });
@@ -221,6 +223,14 @@ export function createWormStorefrontAdmin({
       `, [marketId, selected.title || marketId]);
     }
     return res.status(200).json({ ok: true });
+  }
+
+  async function wormAdminResponse(res, load) {
+    try {
+      return res.status(200).json(await load());
+    } catch (error) {
+      return sendWormAdminFailure(res, error);
+    }
   }
 
   return async function handler(req, res) {
@@ -252,6 +262,14 @@ export function createWormStorefrontAdmin({
         }
         const staff = await readSession(req);
         if (!staff) return res.status(401).json({ error: 'admin_required' });
+        if (body.action === 'feature') {
+          const { action, ...feature } = body;
+          if (Object.hasOwn(feature, 'provider')) return res.status(400).json({ error: 'invalid_worm_feature' });
+          return await wormAdminResponse(res, () => changeWormAdminFeature({
+            body: feature, admin: { username: staff.email }, now, enabled: true, readCatalog,
+            setPin: value => setWormStorefrontPin(query, value),
+          }));
+        }
         if (body.action === 'pin' || body.action === 'unpin') return await updatePin(res, body);
         return res.status(400).json({ error: 'invalid_action' });
       }
@@ -261,11 +279,15 @@ export function createWormStorefrontAdmin({
       if (!unlocked) return res.status(401).json({ error: 'admin_password_required' });
       if (!staff) return res.status(401).json({ error: 'admin_required' });
       if (req.query.view === 'waitlist') return await listWaitlist(req, res);
+      if (req.query.view === 'markets') {
+        return await wormAdminResponse(res, () => listWormAdminMarkets({
+          query: req.query, now, enabled: true, readCatalog,
+          listPins: options => listWormStorefrontPins(query, options),
+        }));
+      }
       if (req.query.view === 'pins') {
-        const pins = await query(`
-          SELECT market_id AS "marketId", title, created_at AS "createdAt" FROM public.worm_storefront_pins
-          ORDER BY created_at DESC, market_id LIMIT 100
-        `);
+        const rows = await listWormStorefrontPins(query, { includeDetails: true, marketsOnly: true, limit: 100 });
+        const pins = rows.map(({ id, updatedAt, details }) => ({ marketId: id, title: details.question, createdAt: updatedAt }));
         return res.status(200).json({ pins });
       }
       return res.status(400).json({ error: 'invalid_view' });

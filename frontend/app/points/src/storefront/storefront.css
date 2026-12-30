@@ -1,3 +1,6 @@
+html[data-theme="dark"] { color-scheme: dark; }
+html[data-theme="light"] { color-scheme: light; }
+
 #nav.storefront-nav {
   gap: 18px;
   border-bottom-color: var(--border);
@@ -8,6 +11,11 @@
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
+}
+
+.storefront-nav-actions .storefront-theme-toggle {
+  width: 36px;
+  padding-inline: 0;
 }
 
 .storefront-search {

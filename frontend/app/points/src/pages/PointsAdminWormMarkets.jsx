@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { wormEventPath, wormMarketPath } from '@app/lib/wormRoutes.js';
 import WormDevnetMarkets from '../components/WormDevnetMarkets.jsx';
@@ -21,7 +21,7 @@ function displayDate(value) {
   return `${formatAdminMarketDate(value, { timeZone: 'America/Mexico_City' })} CDMX`;
 }
 
-export default function PointsAdminWormMarkets() {
+export default function PointsAdminWormMarkets({ catalog, onExpired }) {
   const [view, setView] = useState('event');
   const [draft, setDraft] = useState('');
   const [query, setQuery] = useState('');
@@ -30,12 +30,20 @@ export default function PointsAdminWormMarkets() {
   const [pendingPin, setPendingPin] = useState(null);
   const [pinError, setPinError] = useState('');
   const showDevnet = view === 'devnet';
-  const params = new URLSearchParams({ provider: 'worm' });
+  const params = new URLSearchParams(catalog ? undefined : { provider: 'worm' });
   params.set(view === 'featured' ? 'featured' : 'kind', view === 'featured' ? '1' : view);
   if (query) params.set('q', query);
   if (category) params.set('category', category);
   if (cursors.at(-1)) params.set('cursor', cursors.at(-1));
-  const { rows, data, loading, error, reload, setRows } = useAdminQueueData(showDevnet ? null : `/api/points/admin/markets?${params}`, 'markets');
+  const handleExpired = useCallback(error => {
+    if (error.status === 401) onExpired?.(error);
+  }, [onExpired]);
+  const resource = catalog ? params.toString() : `/api/points/admin/markets?${params}`;
+  const { rows, data, loading, error, reload, setRows } = useAdminQueueData(showDevnet ? null : resource, 'markets', {
+    load: catalog?.load,
+    onError: handleExpired,
+  });
+  const setFeatured = catalog?.setFeatured ?? adminToggleWormFeatured;
 
   function submitSearch(event) {
     event.preventDefault();
@@ -56,11 +64,12 @@ export default function PointsAdminWormMarkets() {
     setPendingPin(`${market.kind}:${market.id}`);
     setPinError('');
     try {
-      await adminToggleWormFeatured({ kind: market.kind, id: market.id, featured });
+      await setFeatured({ kind: market.kind, id: market.id, featured });
       setRows(visible => view === 'featured'
         ? visible.filter(row => row.kind !== market.kind || row.id !== market.id)
         : visible.map(row => row.id === market.id && row.kind === market.kind ? { ...row, featured } : row));
     } catch (error) {
+      handleExpired(error);
       setPinError(error.code === 'worm_market_not_open'
         ? 'Este mercado ya no está abierto en Worm.'
         : 'No se pudo actualizar Tendencia. Intenta de nuevo.');

@@ -1200,7 +1200,7 @@ export function shouldKeepPreviousNewsCache({
   return nextCount < minimumExpected && failedRatio >= DEGRADED_REFRESH_FAILED_RATIO;
 }
 
-async function refreshCache() {
+async function refreshCache({ persistFirstSeen }) {
   const debug = {
     fetchedAt: new Date().toISOString(),
     perOutlet: {},
@@ -1273,7 +1273,7 @@ async function refreshCache() {
       .map(it => it.url);
     debug.undatedCount = undatedUrls.length;
 
-    const sqlFs = getFirstSeenSql();
+    const sqlFs = persistFirstSeen ? getFirstSeenSql() : null;
     if (sqlFs && undatedUrls.length > 0) {
       try {
         // Hydrate: pull any persisted timestamps for this batch's URLs
@@ -1454,18 +1454,16 @@ async function refreshCache() {
  * Public: returns up to MAX_TOTAL_ITEMS news items, optionally filtered
  * by category. Featured = mixed across categories, sorted by date.
  */
-export async function getMexicanNews({ category = 'featured', limit = MAX_TOTAL_ITEMS } = {}) {
+export async function getMexicanNews({ category = 'featured', limit = MAX_TOTAL_ITEMS, persistFirstSeen = true } = {}) {
   const now = Date.now();
   const cacheAge = now - (cache.fetchedAt || 0);
   const stale = cacheAge >= CACHE_TTL_MS;
   const empty = !cache.items?.length;
 
-  if (empty) {
-    if (!inFlight) inFlight = refreshCache().finally(() => { inFlight = null; });
-    await inFlight;
-  } else if (stale) {
-    if (!inFlight) inFlight = refreshCache().finally(() => { inFlight = null; });
+  if ((empty || stale) && !inFlight) {
+    inFlight = refreshCache({ persistFirstSeen }).finally(() => { inFlight = null; });
   }
+  if (empty) await inFlight;
 
   // Multi-tag counts: an item that matches both 'politica' and
   // 'seguridad' increments both totals.
