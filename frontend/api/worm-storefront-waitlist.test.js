@@ -65,6 +65,23 @@ async function checkWaitlist(t, environment) {
 test('Preview waitlist deduplicates emails and keeps guest sessions private', t => checkWaitlist(t, env));
 test('Production waitlist applies the same email and session rules', t => checkWaitlist(t, production));
 
+test('a pinned database target rejects a different database before connecting', async () => {
+  let databaseOpened = false;
+  const handler = createWormStorefrontWaitlist({
+    env: { ...production, WORM_STOREFRONT_NEON_TARGET: 'ep-storefront.neon.tech/storefront' },
+    sqlFor: () => { databaseOpened = true; },
+  });
+  const response = await call(handler);
+  assert.equal(response.status, 503);
+  assert.equal(databaseOpened, false);
+});
+
+test('a pinned database target accepts the matching pooled Neon endpoint', t => checkWaitlist(t, {
+  ...production,
+  WORM_STOREFRONT_DATABASE_URL: 'postgresql://test:test@ep-storefront-pooler.neon.tech/preview',
+  WORM_STOREFRONT_NEON_TARGET: 'ep-storefront.neon.tech/preview',
+}));
+
 test('the additive schema preserves existing signups when repeated', async t => {
   const { db } = await openWaitlistDatabase(t, `
     CREATE TABLE public.worm_storefront_waitlist (email text PRIMARY KEY, created_at timestamptz NOT NULL);

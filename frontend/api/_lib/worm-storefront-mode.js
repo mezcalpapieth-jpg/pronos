@@ -27,5 +27,7 @@ export function getWormStorefrontDatabaseUrl(env = process.env) {
   const legacy = databaseTarget(env.DATABASE_URL?.trim());
   if (!target?.host.endsWith('.neon.tech')) return null;
   if (target.host === legacy?.host && target.database === legacy.database) return null;
+  const expectedTarget = env.WORM_STOREFRONT_NEON_TARGET?.trim();
+  if (expectedTarget && `${target.host}${target.database}` !== expectedTarget) return null;
   return connectionString;
 }
