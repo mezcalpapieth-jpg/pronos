@@ -37,8 +37,9 @@ async function openWaitlistDatabase(t, initialSql = '') {
 
 async function checkWaitlist(t, environment) {
   const { db, sqlFor } = await openWaitlistDatabase(t);
+  const sendWelcomeEmail = t.mock.fn(async () => true);
   const handler = createWormStorefrontWaitlist({ env: environment, sqlFor,
-    sendWelcomeEmail: () => assert.fail('mail requires explicit preview opt-in'),
+    sendWelcomeEmail,
   });
   assert.deepEqual((await call(handler)).body, { joined: false });
   const first = await call(handler, { method: 'POST', body: {
@@ -58,12 +59,15 @@ async function checkWaitlist(t, environment) {
   assert.equal((await call(handler, { method: 'POST', body: { email: 'invalid' } })).status, 400);
   assert.equal((await call(handler, { method: 'POST', body: { email: 'test@example.invalid' }, headers: { origin: 'https://other.example' } })).status, 403);
   assert.equal((await call(handler, { method: 'DELETE' })).status, 405);
+  assert.equal(sendWelcomeEmail.mock.callCount(), 0);
   const rows = await db.query('SELECT email, source, language, email_sent FROM public.worm_storefront_waitlist');
   assert.deepEqual(rows.rows, [{ email: 'test@example.invalid', source: 'refer-a-friend', language: 'en', email_sent: false }]);
 }
 
 test('Preview waitlist deduplicates emails and keeps guest sessions private', t => checkWaitlist(t, env));
-test('Production waitlist applies the same email and session rules', t => checkWaitlist(t, production));
+test('Production waitlist saves signups with email off by default', t => checkWaitlist(t, {
+  ...production, RESEND_API_KEY: 'shared-test-key',
+}));
 
 test('a pinned database target rejects a different database before connecting', async () => {
   let databaseOpened = false;
@@ -106,7 +110,9 @@ test('only the authorized preview address receives one welcome across concurrent
     deliveries.push({ email, language });
     return true;
   };
-  const preview = createWormStorefrontWaitlist({ env: { ...env, ...mailSettings }, sqlFor, sendWelcomeEmail });
+  const preview = createWormStorefrontWaitlist({ env: { ...env, ...mailSettings,
+    WORM_STOREFRONT_PRODUCTION_EMAIL_ENABLED: 'true',
+  }, sqlFor, sendWelcomeEmail });
   const live = createWormStorefrontWaitlist({ env: { ...production, ...mailSettings,
     WORM_STOREFRONT_PREVIEW_EMAIL_TO: 'production@example.invalid',
   }, sqlFor, sendWelcomeEmail });
@@ -149,6 +155,28 @@ test('the project Resend key is available only with explicit Preview opt-in', as
   assert.deepEqual(deliveries, [{ email: 'enabled@example.invalid', language: 'es', key: 'shared-test-key' }]);
   const { rows } = await db.query('SELECT email FROM public.worm_storefront_waitlist WHERE email_sent');
   assert.deepEqual(rows, [{ email: 'enabled@example.invalid' }]);
+});
+
+test('opted-in Production uses the project Resend key once per new signup', async t => {
+  const { db, sqlFor } = await openWaitlistDatabase(t);
+  await db.query(`INSERT INTO public.worm_storefront_waitlist (email) VALUES ('existing@example.invalid')`);
+  const deliveries = [];
+  const handler = createWormStorefrontWaitlist({ env: { ...production,
+    VERCEL_GIT_COMMIT_REF: 'worm-waitlist',
+    WORM_STOREFRONT_PRODUCTION_EMAIL_ENABLED: 'true',
+    RESEND_API_KEY: 'shared-test-key',
+  }, sqlFor, sendWelcomeEmail: async (email, language, { key }) => {
+    deliveries.push({ email, language, key });
+    return true;
+  } });
+  const join = email => call(handler, { method: 'POST', body: { email, language: 'es' } });
+  const responses = await Promise.all([
+    join('new@example.invalid'), join('New@example.invalid'), join('existing@example.invalid'),
+  ]);
+  assert.ok(responses.every(response => response.status === 200));
+  assert.deepEqual(deliveries, [{ email: 'new@example.invalid', language: 'es', key: 'shared-test-key' }]);
+  const { rows } = await db.query('SELECT email FROM public.worm_storefront_waitlist WHERE email_sent');
+  assert.deepEqual(rows, [{ email: 'new@example.invalid' }]);
 });
 
 test('welcome failure still creates a guest session and is not retried on duplicate signup', async t => {

@@ -58,9 +58,12 @@ export function createWormStorefrontWaitlist({
   });
   const previewMailEnabled = mode === 'preview' && env.VERCEL_ENV === 'preview'
     && env.WORM_STOREFRONT_PREVIEW_EMAIL_ENABLED === 'true';
+  const productionMailEnabled = mode === 'production' && env.WORM_STOREFRONT_PRODUCTION_EMAIL_ENABLED === 'true';
+  const useProjectResend = productionMailEnabled
+    || (previewMailEnabled && env.WORM_STOREFRONT_PREVIEW_USE_PROJECT_RESEND === 'true');
   const resendKey = env.WORM_STOREFRONT_RESEND_API_KEY?.trim()
-    || (env.WORM_STOREFRONT_PREVIEW_USE_PROJECT_RESEND === 'true' ? env.RESEND_API_KEY?.trim() : null);
-  const previewRecipient = previewMailEnabled && resendKey
+    || (useProjectResend ? env.RESEND_API_KEY?.trim() : null);
+  const previewRecipient = previewMailEnabled
     ? env.WORM_STOREFRONT_PREVIEW_EMAIL_TO?.trim().toLowerCase() : null;
 
   async function sendWelcome({ email, language }) {
@@ -123,7 +126,7 @@ export function createWormStorefrontWaitlist({
         RETURNING EXISTS(SELECT 1 FROM signup) AS is_new
       `, [signup.email, signup.source, signup.language, tokenHash(token), SESSION_SECONDS]);
       // Reusing the form creates a new guest session. Welcome mail belongs to the first signup only.
-      if (saved?.is_new && signup.email === previewRecipient) await sendWelcome(signup);
+      if (saved?.is_new && resendKey && (productionMailEnabled || signup.email === previewRecipient)) await sendWelcome(signup);
       const secure = env.VERCEL === '1' ? '; Secure' : '';
       res.setHeader('Set-Cookie', `${COOKIE}=${token}; Path=/; Max-Age=${SESSION_SECONDS}; HttpOnly; SameSite=Lax${secure}`);
       return res.status(200).json({ ok: true });
