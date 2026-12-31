@@ -13,6 +13,7 @@ import { createWormStorefrontTurnkey } from './_lib/worm-storefront-turnkey.js';
 const COOKIE = 'pronos_storefront_staff';
 const PASSWORD_COOKIE = 'pronos_storefront_staff_access';
 const SESSION_SECONDS = 8 * 60 * 60;
+const MIN_PASSWORD_LENGTH = 16;
 const MAX_PASSWORD_LENGTH = 256;
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
@@ -66,7 +67,8 @@ export function createWormStorefrontAdmin({
   const readCatalog = store && createWormAdminCatalogRead({ env, fetchImpl, now, store });
   const budgetFetch = store && createWormBudgetFetch({ store, fetchImpl, now });
   const password = env.WORM_STOREFRONT_ADMIN_PASSWORD;
-  const passwordHash = password && password.length >= 24 && password.length <= MAX_PASSWORD_LENGTH ? hash(password) : null;
+  const passwordHash = password && password.length >= MIN_PASSWORD_LENGTH && password.length <= MAX_PASSWORD_LENGTH
+    ? hash(password) : null;
   let auth = suppliedAuth;
   const cookie = (name, value, maxAge) => `${name}=${value}; Path=/api/worm-storefront-admin; Max-Age=${maxAge}; HttpOnly; SameSite=Lax${env.VERCEL === '1' ? '; Secure' : ''}`;
 

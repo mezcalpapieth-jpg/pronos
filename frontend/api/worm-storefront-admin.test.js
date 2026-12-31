@@ -13,7 +13,7 @@ const env = {
   VERCEL: '1', VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'codex/worm-storefront-preview',
   WORM_STOREFRONT_DATABASE_URL: 'postgresql://test:test@ep-storefront.neon.tech/preview',
   DATABASE_URL: 'postgresql://test:test@ep-legacy.neon.tech/points',
-  WORM_STOREFRONT_ADMIN_PASSWORD: 'fixture-only-admin-password',
+  WORM_STOREFRONT_ADMIN_PASSWORD: 'fixture-password',
 };
 const STAFF_EMAIL = 'staff@example.invalid';
 const STAFF_SUBORG = 'b7d76c59-b9fe-44cf-8f33-e804cd47eb79';
