@@ -105,9 +105,11 @@ export default function WormEventChart({ markets, volumes, lang, height = 240, i
       if (!data.length) data = [{ t: frame.startTime, p: current }];
       if (data.at(-1).t < frame.endTime) data = [...data, { t: frame.endTime, p: data.at(-1).p }];
     }
-    return { key: market.id, label: localizeWormMarket(market, lang).title, color: WORM_EVENT_LINE_COLORS[index], data, current };
+    return { key: market.id, label: localizeWormMarket(market, lang).title, color: WORM_EVENT_LINE_COLORS[index], data, current,
+      open: market.state === 'open' };
   });
   const lines = legend.filter(line => line.data.length > 1);
+  const openLines = lines.filter(line => line.open);
   // The carousel zooms the axis to the data so small moves are visible; pages keep 0–100.
   let domainMin = 0;
   let domainMax = 100;
@@ -135,7 +137,7 @@ export default function WormEventChart({ markets, volumes, lang, height = 240, i
       )}
       <div className="worm-event-chart-plot" style={{ minHeight: height }}>
         {lines.length > 0 ? <>
-          <WormTradeTicker series={lines} seed={seed || ids} />
+          {openLines.length > 0 && <WormTradeTicker series={openLines} seed={seed || ids} />}
           <MultiSparkline
             series={lines.map(({ key, label, color, data }) => ({ key, label, color, data }))}
             height={height} strokeWidth={1.5} domainMin={domainMin} domainMax={domainMax}

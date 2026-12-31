@@ -87,14 +87,14 @@ function MarketChart({ id, market, lang, initialOutcome }) {
       <div className="worm-chart-body">
         {latest ? (
           <div className="worm-chart-plot">
-          <WormTradeTicker series={[{ key: outcome, color }]} seed={id} />
-          <MultiSparkline
-            key={outcome} series={[{ key: outcome, label, color, data: points }]}
-            height={240} strokeWidth={1.5} domainMin={0} domainMax={100}
-            showActivity={false} showLegend={false} showEndValue formatValue={formatPrice}
-            inspectionLabel={en ? 'Price history. Use the arrow keys to inspect prices.' : 'Historial de precios. Usa las flechas para consultar los precios.'}
-            timeZone={CHART_TIME_ZONE} timeMin={history.startTime} timeMax={history.endTime}
-          />
+            {market?.state === 'open' && <WormTradeTicker series={[{ key: outcome, color }]} seed={id} />}
+            <MultiSparkline
+              key={outcome} series={[{ key: outcome, label, color, data: points }]}
+              height={240} strokeWidth={1.5} domainMin={0} domainMax={100}
+              showActivity={false} showLegend={false} showEndValue formatValue={formatPrice}
+              inspectionLabel={en ? 'Price history. Use the arrow keys to inspect prices.' : 'Historial de precios. Usa las flechas para consultar los precios.'}
+              timeZone={CHART_TIME_ZONE} timeMin={history.startTime} timeMax={history.endTime}
+            />
           </div>
         ) : (
           <p className="worm-chart-status" role={active?.error ? 'alert' : 'status'}>
