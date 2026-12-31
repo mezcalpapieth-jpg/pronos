@@ -2,7 +2,7 @@ export default function WormResolvedResult({ market, lang, className, showStatus
   const en = lang === 'en';
   const { resolvedOutcome } = market;
   const winner = market.outcomeOptions?.find(option => option.is_yes === (resolvedOutcome === 'yes'))?.text;
-  let result = en ? 'Winning outcome unverified' : 'Resultado ganador sin verificar';
+  let result = en ? 'Result unverified' : 'Resultado sin verificar';
   if ((resolvedOutcome === 'yes' || resolvedOutcome === 'no') && winner) {
     result = en ? `Winning outcome · ${winner}` : `Resultado ganador · ${winner}`;
   } else if (resolvedOutcome === 'half') {

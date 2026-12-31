@@ -814,6 +814,7 @@ const STRINGS = {
 
   // Category page (per-type header + sub-filters)
   'points.catpage.eyebrow':   { es: '{n} mercados',           en: '{n} markets' },
+  'points.catpage.allCategories': { es: 'Todas', en: 'All' },
   'points.league.continent':  { es: 'Continente',             en: 'Continent' },
   'points.league.region.all': { es: 'Todos',                  en: 'All continents' },
   'points.league.region.northCentralAmerica': { es: 'Norteamérica y Centroamérica', en: 'North and Central America' },
@@ -899,6 +900,7 @@ const STRINGS = {
   'points.sort.trending': { es: 'Tendencia', en: 'Trending' },
   'points.sort.volume':   { es: 'Más volumen', en: 'Highest volume' },
   'points.sort.new':      { es: 'Nuevos', en: 'Newest' },
+  'points.sort.recentlyEnded': { es: 'Cerrados recientemente', en: 'Recently ended' },
   'points.sort.closing':  { es: 'Cierran pronto', en: 'Closing soon' },
   'points.card.moreOptions':  { es: '+{n} resultados más',     en: '+{n} more outcomes' },
   'points.card.ifYouWin':     { es: 'si ganas',              en: 'if you win' },

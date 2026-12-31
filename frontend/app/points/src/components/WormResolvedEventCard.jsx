@@ -20,6 +20,7 @@ export default function WormResolvedEventCard({ market, leagueName }) {
   const footer = en ? 'View event' : 'Ver evento';
   const [sample, ...otherContracts] = market.contracts;
   const artwork = { ...market, contracts: [{ ...sample, lastTradePrice: null }, ...otherContracts] };
+  const resultUnverified = market.contracts.some(contract => !contract.resolvedOutcome);
 
   return (
     <article className="mock-card points-market-card points-ui-card" data-market-source="worm"
@@ -45,9 +46,10 @@ export default function WormResolvedEventCard({ market, leagueName }) {
               </li>
             ))}
           </ul>
-        ) : (
+        ) : !resultUnverified && (
           <p className="points-card-subtitle">{en ? 'No verified Yes outcome' : 'Sin resultado afirmativo verificado'}</p>
         )}
+        {resultUnverified && <p className="points-card-subtitle">{en ? 'Some results unverified' : 'Hay resultados sin verificar'}</p>}
       </div>
       <div className="mock-card-footer">
         <Link className="worm-event-card-link" to={path} state={state} aria-label={`${footer} · ${market.displayTitle}`}>

@@ -16,6 +16,7 @@ import { createWormStreamService } from './_lib/worm-stream.js';
 import { readSession } from './_lib/session.js';
 import { createWormSharedStore } from './_lib/worm-shared-store.js';
 import { createWormNeonStore } from './_lib/worm-neon-store.js';
+import { createWormResolvedArchive, WORM_ARCHIVE_FRESH_MS } from './_lib/worm-resolved-archive.js';
 import { createWormStorefrontFeaturedPins } from './_lib/worm-storefront-admin-data.js';
 import { getWormStorefrontMode } from './_lib/worm-storefront-mode.js';
 import { createWormBudgetFetch, createWormSharedReads, wormSharedStoreUnavailable } from './_lib/worm-shared-reads.js';
@@ -64,7 +65,7 @@ const FROZEN_LIST_VIEWS = ['markets', 'resolved_markets', 'weather_events', 'spo
 const CATALOG_CACHE_SECONDS = Object.fromEntries([
   ...[...MARKET_LIST_VIEWS, 'market'].map(view => [view, 30]),
   ['ranked_event', 180],
-  ['resolved_markets', 120],
+  ['resolved_markets', WORM_ARCHIVE_FRESH_MS / 1000],
   ['history', 600],
   ['sports_catalog', 300],
   ['soccer_card', 30],
@@ -267,6 +268,9 @@ export function createWormPreviewHandler({
   const pagesFetch = budgetFetch ? budgetFetch('pages') : fetchImpl;
   const cardsFetch = budgetFetch ? budgetFetch('cards') : fetchImpl;
   const readShared = store && createWormSharedReads({ store, now });
+  const resolvedArchive = storefront && readShared && createWormResolvedArchive({
+    readShared, loadMarkets: filters => resolvedMarkets({ fetchImpl: pagesFetch, now, ...filters }), now,
+  });
   const cardBooks = createWormCardBooks({ book, fetchImpl: cardsFetch, now, readShared });
   function filterEvent(data, catalog) {
     if (!catalog) return data;
@@ -406,9 +410,14 @@ export function createWormPreviewHandler({
       const policy = sharedReadPolicy(query, storefront);
       const cacheKey = cacheKeyFor(query);
       const scopedKey = demo && view === 'featured' ? `${cacheKey}:tournament-feature:${demo.eventId}` : cacheKey;
-      const result = readShared && policy
-        ? await readShared(scopedKey, () => readView(query, req, res, catalog), policy)
-        : { data: await readView(query, req, res, catalog) };
+      let result;
+      if (view === 'resolved_markets' && resolvedArchive && !catalog) {
+        result = await resolvedArchive(query);
+      } else if (readShared && policy) {
+        result = await readShared(scopedKey, () => readView(query, req, res, catalog), policy);
+      } else {
+        result = { data: await readView(query, req, res, catalog) };
+      }
       let { data } = result;
       if (storefront && policy && result.freshUntil && data && !data.observedAt) {
         data = { ...data, observedAt: new Date(result.freshUntil - policy.freshMs).toISOString() };

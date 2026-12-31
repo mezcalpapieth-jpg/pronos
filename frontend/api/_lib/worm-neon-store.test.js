@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import { createWormNeonStore } from './worm-neon-store.js';
 import { createWormPreviewHandler } from '../worm-preview.js';
+import { verifiedWormSettlement } from '../../shared/worm-settlement.js';
 
 const STORE_URL = 'postgresql://test:test@preview.example.neon.tech/neondb';
 const SCHEMA = new URL('../../ops/worm-storefront-cache.sql', import.meta.url);
@@ -104,4 +105,99 @@ test('separate Preview instances reuse category and chart snapshots without mixi
     assert.equal((await get(handler, `view=history&marketId=${id}&range=6h`)).range, '6h');
   }
   assert.deepEqual(calls, ['sports', 'politics', '1h', '6h']);
+});
+
+test('the storefront keeps observed resolutions across Worm refreshes, outages, and new instances', async t => {
+  const { options } = await storeFixture(t, { WORM_STOREFRONT_PREVIEW: 'true' });
+  const hour = 3_600_000;
+  const start = Date.UTC(2026, 11, 31, 12);
+  let current = start;
+  let upstream = 'before';
+  const calls = [];
+  const firstId = '7'.repeat(43);
+  const secondId = '8'.repeat(43);
+  const hit = (id, secondsBefore, outcome = null, state = 'resolved') => ({
+    result_type: 'market',
+    summary: { condition_id: id, title: `Market ${id[0]}`, category: 'sports', state,
+      resolution_date: start / 1000 - secondsBefore,
+      outcomes: [{ is_yes: true, text: 'Yes' }, { is_yes: false, text: 'No' }],
+      venues: [{ venue: 'polymarket', market_key: id, settlement: { state: 'settled', outcome, price: null } }] },
+  });
+
+  function makeHandler() {
+    return createWormPreviewHandler({
+      env: options.env, now: () => current, sharedStore: createWormNeonStore(options),
+      async fetchImpl(target) {
+        const { pathname, searchParams } = new URL(target);
+        assert.equal(pathname, '/search/');
+        if (searchParams.get('state') === 'open') {
+          return Response.json({ data: [hit(firstId, -7200, null,
+            upstream === 'before' ? 'open' : 'resolved')], meta: {} });
+        }
+        assert.equal(searchParams.get('state'), 'resolved');
+        assert.equal(searchParams.get('sort'), 'trending');
+        if (searchParams.get('category') === 'finance') return Response.json({ data: [], meta: {} });
+        const cursor = searchParams.get('cursor');
+        calls.push({ cursor, end: searchParams.get('resolution_time_lt') });
+        if (upstream === 'outage') return new Response(null, { status: 503 });
+        if (upstream === 'empty') return Response.json({ data: [], meta: {} });
+        if (!cursor) return Response.json({
+          data: upstream === 'sparse' ? [] : [hit(secondId, 120, 'yes')],
+          meta: upstream === 'sparse' ? { next_cursor: 'opaq+/ue' } : {},
+        });
+        assert.equal(cursor, 'opaq+/ue');
+        return Response.json({ data: [hit(firstId, 3600), hit('9'.repeat(43), 0, null, 'open'),
+          hit(firstId, 3600), { result_type: 'market', summary: null }], meta: {} });
+      },
+    });
+  }
+
+  async function get(handler, query = '', view = 'resolved_markets') {
+    const res = {
+      setHeader() {},
+      status(code) { this.code = code; return this; },
+      json(body) { this.body = body; },
+    };
+    await handler({ method: 'GET', headers: {},
+      url: `/api/worm-preview?view=${view}&limit=1&sort=created${query}` }, res);
+    assert.equal(res.code, 200, JSON.stringify(res.body));
+    assert.equal(res.body.policy.tradingEnabled, false);
+    return res.body.data;
+  }
+
+  assert.deepEqual((await get(makeHandler(), '', 'markets')).markets.map(row => row.id), [firstId]);
+  upstream = 'sparse';
+  current += 30_001;
+  assert.deepEqual((await get(makeHandler(), '', 'markets')).markets, []);
+  const original = await get(makeHandler());
+  assert.deepEqual(original.markets.map(row => row.id), [firstId]);
+  assert.equal(verifiedWormSettlement(original.markets[0]), null);
+  assert.deepEqual(calls, [
+    { cursor: null, end: String(Math.floor(current / 1000) + 1) },
+    { cursor: 'opaq+/ue', end: String(Math.floor(current / 1000) + 1) },
+  ]);
+  assert.deepEqual((await get(makeHandler(), '&lang=es')).markets.map(row => row.id), [firstId]);
+  assert.equal(calls.length, 2);
+
+  const resolvedObserved = current;
+  upstream = 'changed';
+  current += 3 * 60_000;
+  const newest = await get(makeHandler());
+  assert.deepEqual(newest.markets.map(row => row.id), [secondId]);
+  assert.equal(verifiedWormSettlement(newest.markets[0])?.outcome, 'yes');
+  assert.equal(newest.hasMore, true);
+  assert.deepEqual((await get(makeHandler(), `&cursor=${newest.nextCursor}`)).markets.map(row => row.id), [firstId]);
+  assert.deepEqual((await get(makeHandler(), '&category=finance')).markets, []);
+
+  upstream = 'outage';
+  current = resolvedObserved + 48 * hour - 1;
+  const duringOutage = await get(makeHandler(), `&cursor=${newest.nextCursor}`);
+  assert.equal(duringOutage.stale, true);
+  assert.deepEqual(duringOutage.markets.map(row => row.id), [firstId]);
+
+  upstream = 'empty';
+  current = resolvedObserved + 48 * hour + 1;
+  const expired = await get(makeHandler());
+  assert.deepEqual(expired.markets.map(row => row.id), [secondId]);
+  assert.equal(expired.nextCursor, null);
 });

@@ -173,7 +173,7 @@ const PENDING_SLUGS = new Set(['porresolver']);
 // down to one category and then drill further via the existing sport /
 // crypto-type filters.
 const RESUELTOS_CATEGORIES = [
-  { key: 'all',      tKey: 'points.cat.trending',  fallback: 'Todas' },
+  { key: 'all',      tKey: 'points.catpage.allCategories' },
   { key: 'deportes', tKey: 'points.cat.deportes'   },
   { key: 'musica',   tKey: 'points.cat.musica'     },
   { key: 'mexico',   tKey: 'points.cat.mexico'     },
@@ -271,6 +271,7 @@ export default function PointsCategoryPage({ storefront = false }) {
   const slug = canonicalCategorySlug(routeSlug);
   const categoryFilter = slug;
   const isResueltos = RESOLVED_SLUGS.has(slug);
+  const storefrontArchive = storefront && isResueltos;
   const resueltosCat = searchParams.get('cat') || 'all';
   const isNewMarketsShelf = NEW_MARKETS_SHELF_SLUGS.has(slug);
   // Drives layout collapses for the league sidebar + page padding on
@@ -549,9 +550,12 @@ export default function PointsCategoryPage({ storefront = false }) {
     const external = out.filter(m => m.source === 'worm');
     const native = out.filter(m => m.source !== 'worm');
     const mixed = interleaveWormMarkets(native, external);
+    // The storefront archive API orders recent results across its pages.
+    if (storefrontArchive && sort === 'new') return mixed;
     return orderPointsMarkets(prioritizeFeaturedMarkets(mixed, featuredTeamKeys), sort, now);
   }, [markets, loading, wormCards, slug, categoryFilter, isNewMarketsShelf, nowMs, sport, league, resueltosCat, cryptoType,
-    geo, topic, supportsGeoFilters, supportsTopicFilters, selectedWormTopic, searchQuery, wormSearch, featuredTeamKeys, sort]);
+    geo, topic, supportsGeoFilters, supportsTopicFilters, selectedWormTopic, searchQuery, wormSearch, featuredTeamKeys, sort,
+    storefrontArchive]);
 
   const browseCards = useMemo(() => {
     if (isResueltos) {
@@ -718,10 +722,12 @@ export default function PointsCategoryPage({ storefront = false }) {
             { key: 'weather', tKey: 'points.topic.weather' }] : RESUELTOS_CATEGORIES).map(c => (
             <button
               key={c.key}
+              type="button"
               className={`filter-btn${resueltosCat === c.key ? ' active' : ''}`}
+              aria-pressed={resueltosCat === c.key}
               onClick={() => setResueltosCat(c.key)}
             >
-              {c.tKey ? (t(c.tKey) || c.fallback) : c.fallback}
+              {t(c.tKey)}
             </button>
           ))}
         </div>
@@ -942,6 +948,7 @@ export default function PointsCategoryPage({ storefront = false }) {
             loading={gridLoading}
             error={gridError}
             defaultSort={defaultSort}
+            recentlyEnded={storefrontArchive}
             browseCards={browseCards}
             wormLeagueName={wormLeagueName}
             positionByMarket={positionByMarket}
@@ -956,6 +963,7 @@ export default function PointsCategoryPage({ storefront = false }) {
           loading={gridLoading}
           error={gridError}
           defaultSort={defaultSort}
+          recentlyEnded={storefrontArchive}
           browseCards={browseCards}
           wormLeagueName={wormLeagueName}
           positionByMarket={positionByMarket}
@@ -1048,10 +1056,10 @@ function AicmInfrastructureHubCard() {
   );
 }
 
-function MarketsGrid({ loading, error, browseCards, wormLeagueName, positionByMarket, defaultSort, emptyKey, searchQuery, t, before = null }) {
+function MarketsGrid({ loading, error, browseCards, wormLeagueName, positionByMarket, defaultSort, recentlyEnded, emptyKey, searchQuery, t, before = null }) {
   return (
     <div style={{ minWidth: 0 }}>
-      <PointsMarketSort defaultSort={defaultSort} />
+      <PointsMarketSort defaultSort={defaultSort} recentlyEnded={recentlyEnded} />
       <MarketGridResults {...{ loading, error, browseCards, wormLeagueName, positionByMarket, emptyKey, searchQuery, t, before }} />
     </div>
   );

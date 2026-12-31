@@ -4,7 +4,7 @@ import { useT } from '@app/lib/i18n.js';
 import { POINTS_MARKET_SORTS, resolvePointsMarketSort } from '@app/lib/pointsMarketOrdering.js';
 import './points-browse.css';
 
-export default function PointsMarketSort({ defaultSort = 'trending' }) {
+export default function PointsMarketSort({ defaultSort = 'trending', recentlyEnded = false }) {
   const [params, setParams] = useSearchParams();
   const t = useT();
   const current = resolvePointsMarketSort(params.get('sort'), defaultSort);
@@ -29,7 +29,7 @@ export default function PointsMarketSort({ defaultSort = 'trending' }) {
             aria-pressed={sort === current}
             onClick={() => update(sort)}
           >
-            {t(`points.sort.${sort}`)}
+            {t(recentlyEnded && sort === 'new' ? 'points.sort.recentlyEnded' : `points.sort.${sort}`)}
           </button>
         ))}
       </fieldset>

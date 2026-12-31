@@ -3,13 +3,14 @@ import { neon } from '@neondatabase/serverless';
 import { getWormStorefrontDatabaseUrl } from './worm-storefront-mode.js';
 
 const MAX_TTL_MS = 86_400_000;
+const MAX_CACHE_TTL_MS = 4 * MAX_TTL_MS;
 const WINDOW_MS = 60_000;
 const LIMITS = { cards: 60, pages: 20 };
 const BUDGET_KEY = 'public-api';
 const NOW_MS = 'floor(extract(epoch from statement_timestamp()) * 1000)::bigint';
 
-function ttl(value) {
-  if (!Number.isSafeInteger(value) || value < 1 || value > MAX_TTL_MS) {
+function ttl(value, max = MAX_TTL_MS) {
+  if (!Number.isSafeInteger(value) || value < 1 || value > max) {
     throw new TypeError('invalid_worm_store_ttl');
   }
   return value;
@@ -114,7 +115,7 @@ export function createWormNeonStore({ env = process.env, sqlFor = neon } = {}) {
         SELECT cache_key, $3::jsonb, statement_timestamp() + $4::integer * interval '1 millisecond' FROM owned_lease
         ON CONFLICT (cache_key) DO UPDATE SET payload = EXCLUDED.payload, expires_at = EXCLUDED.expires_at
         RETURNING true AS published
-      `, [key, owner, JSON.stringify(value), ttl(ttlMs)]);
+      `, [key, owner, JSON.stringify(value), ttl(ttlMs, MAX_CACHE_TTL_MS)]);
       return Boolean(record);
     },
 

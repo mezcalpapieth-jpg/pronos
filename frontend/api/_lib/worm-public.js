@@ -272,7 +272,8 @@ export async function getWormMarkets({ fetchImpl = globalThis.fetch, now = Date.
     filters: { category, q, ...sportsFilters, ...(tag ? { tag } : {}), ...(group ? { group } : {}), ...(geo ? { geo } : {}) }, sort, detailRequired: true };
 }
 
-export async function getWormResolvedMarkets({ fetchImpl = globalThis.fetch, now = Date.now, ...input } = {}) {
+export async function getWormResolvedMarkets({ fetchImpl = globalThis.fetch, now = Date.now, recentEnd = null,
+  tolerant = false, ...input } = {}) {
   const { limit, cursor, category, q, sort, sport, league, geo } = wormCatalogParameters(input);
   const latamSoccer = sport === 'soccer' && geo === 'latam';
   const upstreamLeague = latamSoccer ? WORM_LATAM_SOCCER_LEAGUES.join(',') : league;
@@ -282,22 +283,30 @@ export async function getWormResolvedMarkets({ fetchImpl = globalThis.fetch, now
     ...(cursor ? { cursor } : {}), ...(category ? { category } : {}), ...(q ? { q } : {}),
     ...(sort && sort !== 'ending_soon' ? { sort } : {}),
     ...(sport ? { sport } : {}), ...(upstreamLeague ? { league: upstreamLeague } : {}), ...(tag ? { tag } : {}),
+    ...(recentEnd == null ? {} : { resolution_time_gt: recentEnd - 3 * 86_400, resolution_time_lt: recentEnd }),
   }, fetchImpl, { maxBytes: EVENT_RESPONSE_BYTES });
   if (!Array.isArray(data) || data.length > limit) fail('worm_invalid_data');
-  const markets = data.map(hit => searchSummary(hit, 'market'))
-    .filter(row => row.state === 'resolved' && (!category || row.category === category))
-    .map(row => {
+  const markets = new Map();
+  for (const hit of data) {
+    try {
+      const row = searchSummary(hit, 'market');
+      if (row.state !== 'resolved' || (category && row.category !== category)) continue;
       const market = normalizedMarket(row);
+      if (tolerant && (!market.title || market.outcomes.some(outcome => !outcome.text))) fail('worm_invalid_data');
       if (market.category === 'sports') {
         market.sport ??= sport;
         market.league ??= league;
         if (latamSoccer) market.catalogGeo = geo;
       }
-      return market;
-    });
-  assertUniqueMarketIds(markets);
+      if (!tolerant && markets.has(market.id)) fail('worm_invalid_data');
+      markets.set(market.id, market);
+    } catch (error) {
+      // A malformed search hit should not take down the storefront archive.
+      if (!tolerant || error.code !== 'worm_invalid_data') throw error;
+    }
+  }
   const nextCursor = cursorToken(meta.next_cursor, 'worm_invalid_data');
-  return { source: 'worm', readOnly: true, observedAt: new Date(now()).toISOString(), markets,
+  return { source: 'worm', readOnly: true, observedAt: new Date(now()).toISOString(), markets: [...markets.values()],
     nextCursor, hasMore: nextCursor != null, pageSize: limit };
 }
 
