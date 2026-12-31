@@ -1,7 +1,7 @@
 // Public Worm data only. No wallet, key, draft, order or execution endpoints.
 import { validWormGeoFilter, wormGeoSearchTags, WORM_LATAM_SOCCER_LEAGUES } from '../../shared/worm-geography.js';
 import { WORM_HISTORY_RANGES } from '../../shared/worm-history.js';
-import { wormSoccerArtworkScope, wormSoccerFixtureNames, wormSoccerFixtureRole } from '../../shared/worm-soccer-artwork.js';
+import { wormSoccerArtworkScope, wormSoccerFixtureIsFullTime, wormSoccerFixtureNames, wormSoccerFixtureRole } from '../../shared/worm-soccer-artwork.js';
 import { validWormTopicCutoff, wormTopicFilter } from '../../shared/worm-topic-filters.js';
 import { publicJson } from './mxn-checkout-data.js';
 import { readWormOddsHistory } from './worm-odds-history.js';
@@ -302,10 +302,11 @@ export async function getWormResolvedMarkets({ fetchImpl = globalThis.fetch, now
 }
 
 export async function searchWormAdminEvents({ fetchImpl = globalThis.fetch, now = Date.now, ...input } = {}) {
-  const { limit, cursor, category, q } = wormCatalogParameters(input);
+  const { limit, cursor, category, q, sport, league, tag } = wormCatalogParameters(input);
   const { data, meta } = await get('/search/', {
     state: 'open', limit, mode: 'keyword', result_type: 'event',
     ...(q ? { q } : { sort: 'trending' }), ...(cursor ? { cursor } : {}), ...(category ? { category } : {}),
+    ...(sport ? { sport } : {}), ...(league ? { league } : {}), ...(tag ? { tag: tag === 'mexico-election' ? 'mexico' : tag } : {}),
     resolution_time_gt: catalogResolutionCutoff(null, now()),
   }, fetchImpl, { maxBytes: EVENT_RESPONSE_BYTES });
   if (!Array.isArray(data) || data.length > limit) fail('worm_invalid_data');
@@ -315,6 +316,7 @@ export async function searchWormAdminEvents({ fetchImpl = globalThis.fetch, now 
     const markets = raw.markets.filter(row => row?.state === 'open');
     if (!parent.title || !markets.length) return [];
     return [{ eventId: parent.condition_id, title: parent.title, category: text(raw.category, 128),
+      league: catalogMetadata(raw).league ?? league,
       ...wormSportsSchedule({ category: raw.category, event: parent }),
       markets: markets.map(row => ({ id: id(row.condition_id), title: text(row.title, 1000),
         state: row.state, resolutionAt: secondsDate(row.resolution_date) })) }];
@@ -443,8 +445,7 @@ function fixtureOutcomes(event, parent) {
     // A repeated exact title before all three roles appear makes the result ambiguous.
     if (result.has(role) || (row.event?.condition_id != null && row.event.condition_id !== parent.condition_id)) return [];
     const firstRules = Array.isArray(row.venues) ? row.venues.map(venue => venue?.settlement_rules?.[0]) : [];
-    if (firstRules.some(rule => typeof rule === 'string'
-      && /\b(?:first half|second half|first 45 minutes|second 45 minutes|double chance)\b/i.test(rule))) return [];
+    if (!wormSoccerFixtureIsFullTime(firstRules)) return [];
     const logo = text(row.logo, 2000);
     result.set(role, { role, marketId: id(row.condition_id), title: row.title,
       logo: logo === parent.logo ? null : logo, state: text(row.state, 64),

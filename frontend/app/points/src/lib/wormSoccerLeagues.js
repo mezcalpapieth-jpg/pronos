@@ -1,5 +1,5 @@
-// Native tabs keep their existing URLs. Provider-only tabs use a verified
-// catalog slug, with a namespace if it happens to collide with a native key.
+// Native tabs keep their existing URLs and mappings when the index is incomplete.
+// Provider-only tabs use a verified slug, namespaced if it collides with a native key.
 export function mergeWormSoccerLeagues(nativeTabs, nativeToWorm, providerLeagues) {
   const provider = new Map();
   for (const { slug, name } of providerLeagues || []) {
@@ -12,7 +12,7 @@ export function mergeWormSoccerLeagues(nativeTabs, nativeToWorm, providerLeagues
   const matchedSlugs = new Set();
   const tabs = nativeTabs.map(tab => {
     const wormLeague = nativeToWorm.get(tab.key);
-    if (!wormLeague || (Array.isArray(providerLeagues) && !provider.has(wormLeague))) return tab;
+    if (!wormLeague) return tab;
     matchedSlugs.add(wormLeague);
     return { ...tab, wormLeague };
   });

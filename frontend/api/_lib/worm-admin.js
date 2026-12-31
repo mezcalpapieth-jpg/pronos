@@ -3,7 +3,7 @@ import { listWormFeaturedPins, setWormFeaturedPin, wormFeaturedKey } from './wor
 import { createWormSharedStore } from './worm-shared-store.js';
 import { createWormBudgetFetch, createWormSharedReads, wormSharedStoreUnavailable } from './worm-shared-reads.js';
 
-const PAGE_SIZE = 30;
+const DEFAULT_PAGE_SIZE = 30;
 
 function adminError(code, status = 400) {
   return Object.assign(new Error(code), { code, status });
@@ -60,14 +60,18 @@ export async function listWormAdminMarkets({
   listPins = options => listWormFeaturedPins(sql, options),
 }) {
   if (!enabled) throw adminError('worm_preview_disabled', 404);
-  const { kind = 'event', featured, cursor } = query;
+  const { kind = 'event', featured, cursor, limit: limitParam, sport: sportParam, league: leagueParam, tag: tagParam } = query;
   if (!['event', 'market'].includes(kind) || (featured != null && featured !== '1')
-    || (featured && cursor != null) || (query.q != null && typeof query.q !== 'string')) {
+    || (featured && [cursor, limitParam, sportParam, leagueParam, tagParam].some(value => value != null))
+    || (kind !== 'event' && tagParam != null)
+    || (limitParam != null && (typeof limitParam !== 'string' || !/^[1-9]\d{0,2}$/.test(limitParam)))
+    || (query.q != null && typeof query.q !== 'string')) {
     throw adminError('invalid_query');
   }
   const q = (query.q ?? '').trim().replace(/\s+/gu, ' ');
   if ((q.length && q.length < 2) || q.length > 120 || /[\x00-\x1f\x7f]/.test(q)) throw adminError('invalid_query');
-  const { category } = wormCatalogParameters({ category: query.category });
+  const { category, limit, sport, league, tag } = wormCatalogParameters({ category: query.category,
+    limit: limitParam == null ? DEFAULT_PAGE_SIZE : Number(limitParam), sport: sportParam, league: leagueParam, tag: tagParam });
   const matchesCategory = row => row && (category == null || row.category === category);
 
   const pins = await listPins({ includeDetails: Boolean(featured) });
@@ -92,9 +96,10 @@ export async function listWormAdminMarkets({
     return { markets: markRows([row]), nextCursor: null };
   }
 
-  const data = await read(['catalog', kind, q, category, cursor ?? null], fetch => kind === 'event'
-    ? searchWormAdminEvents({ fetchImpl: fetch, now, q, category, limit: PAGE_SIZE, cursor })
-    : getWormMarkets({ fetchImpl: fetch, now, q, category, limit: PAGE_SIZE, cursor, sort: q ? null : 'trending' }),
+  const filters = { q, category, limit, cursor: cursor ?? null, sport, league, ...(tag && { tag }) };
+  const data = await read(['catalog', kind, filters], fetch => kind === 'event'
+    ? searchWormAdminEvents({ fetchImpl: fetch, now, ...filters })
+    : getWormMarkets({ fetchImpl: fetch, now, ...filters, sort: q ? null : 'trending' }),
   );
   const rows = (data.events ?? data.markets).map(item => adminMarketRow(item, kind, now, { indexedEvent: kind === 'event' }));
   return { markets: markRows(rows.filter(row => row?.status === 'active')), nextCursor: data.nextCursor };

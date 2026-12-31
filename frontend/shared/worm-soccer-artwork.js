@@ -52,3 +52,8 @@ export function wormSoccerFixtureRole(names, title, labels) {
   if (name === away) return 'away';
   return name === 'draw' || name === 'tie' ? 'draw' : null;
 }
+
+export function wormSoccerFixtureIsFullTime(rules) {
+  return !rules.some(rule => typeof rule === 'string'
+    && /\b(?:first half|second half|first 45 minutes|second 45 minutes|double chance)\b/i.test(rule));
+}

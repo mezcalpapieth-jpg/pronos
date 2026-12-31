@@ -66,6 +66,7 @@ async function setup(t, { verifyProof = async () => {}, ip, clock = now } = {}) 
     if (url.pathname === '/search/') {
       assert.equal(url.searchParams.get('q'), 'council');
       assert.equal(url.searchParams.get('category'), 'politics');
+      assert.equal(url.searchParams.get('tag'), url.searchParams.get('limit') === '50' ? 'congress' : null);
       const kind = url.searchParams.get('result_type');
       const summary = kind === 'event' ? { ...event, markets: [market(MARKET_ID)] } : market(MARKET_ID);
       return Response.json({ data: [{ result_type: kind, summary }], meta: { next_cursor: 'next-page' } });
@@ -273,6 +274,11 @@ test('storefront staff can browse and feature events and contracts using the ded
   assert.equal(first.body.nextCursor, 'next-page');
   assert.deepEqual((await list({ kind: 'event', ...filters })).body, first.body);
   assert.equal(providerReads().length, 1);
+
+  const topic = { kind: 'event', ...filters, tag: 'congress', limit: '50' };
+  assert.deepEqual((await list(topic)).body, first.body);
+  assert.deepEqual((await list(topic)).body, first.body);
+  assert.equal(providerReads().length, 2);
 
   const marketList = await list({ kind: 'market', cursor: 'next-page', ...filters });
   assert.deepEqual(marketList.body.markets.map(row => [row.kind, row.id]), [['market', MARKET_ID]]);

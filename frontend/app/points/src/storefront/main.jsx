@@ -7,6 +7,7 @@ import { setLang, useLang } from '@app/lib/i18n.js';
 import { WORM_CATALOG_PATH, WORM_EVENT_PATH, WORM_OSCARS_PATH, WORM_SPORTS_EVENT_PATH, WORM_WEATHER_CITY_PATH } from '@app/lib/wormRoutes.js';
 import PointsCategoryBar from '../components/PointsCategoryBar.jsx';
 import { Button, Input } from '../ui/index.jsx';
+import StorefrontInvite from './StorefrontInvite.jsx';
 import '@app/styles/mvp.css';
 import '../points.css';
 import '../design/tokens.css';
@@ -58,7 +59,6 @@ function StorefrontNav({ browsing }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [params, setParams] = useSearchParams();
-  const [copied, setCopied] = useState(false);
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme);
   const dark = theme === 'dark';
   const themeLabel = dark
@@ -67,12 +67,6 @@ function StorefrontNav({ browsing }) {
   const marketCategory = /^\/c\/[^/]+\/?$/.test(location.pathname)
     && !/^\/c\/noticias\/?$/.test(location.pathname);
 
-  useEffect(() => {
-    if (!copied) return undefined;
-    const timer = window.setTimeout(() => setCopied(false), 3500);
-    return () => window.clearTimeout(timer);
-  }, [copied]);
-
   function search(value) {
     const staysOnPage = marketCategory || location.pathname === '/';
     const next = new URLSearchParams(staysOnPage ? params : undefined);
@@ -80,18 +74,6 @@ function StorefrontNav({ browsing }) {
     else next.delete('q');
     if (staysOnPage) setParams(next, { replace: true });
     else navigate({ pathname: '/', search: next.toString() }, { replace: true });
-  }
-
-  async function share() {
-    try {
-      const url = `${window.location.origin}/?utm_source=invitacion`;
-      const message = en ? 'Explore prediction markets on Pronos.' : 'Explora los mercados de predicción en Pronos.';
-      if (navigator.share) await navigator.share({ title: 'Pronos', text: message, url });
-      else {
-        await navigator.clipboard.writeText(url);
-        setCopied(true);
-      }
-    } catch { /* The visitor can still share the page from their browser. */ }
   }
 
   function toggleTheme() {
@@ -114,9 +96,7 @@ function StorefrontNav({ browsing }) {
         maxLength={120}
       />}
       <div className="storefront-nav-actions">
-        {browsing && <Button onClick={share} aria-live="polite">
-          {copied ? (en ? 'Link copied' : 'Enlace copiado') : (en ? 'Invite a friend' : 'Invita a un amigo')}
-        </Button>}
+        {browsing && <StorefrontInvite en={en} />}
         <Button className="storefront-theme-toggle" onClick={toggleTheme} aria-label={themeLabel} title={themeLabel}>
           {dark ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
         </Button>

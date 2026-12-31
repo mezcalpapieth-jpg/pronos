@@ -26,6 +26,7 @@
 
 .worm-soccer-match-row .points-card-odds {
   min-width: 0;
+  min-height: 36px;
   padding-inline: clamp(4px, 1vw, 8px);
   gap: clamp(3px, 0.6vw, 7px);
   font-size: var(--text-xs, 12px);
@@ -40,6 +41,10 @@
 }
 
 .worm-soccer-row-crest img {
+  box-sizing: border-box;
+  padding: 2px;
+  border-radius: 6px;
+  background: #f0f1f3;
   object-fit: contain;
 }
 
@@ -138,8 +143,8 @@
   outline-offset: -2px;
 }
 
-.worm-soccer-match-row a.points-card-odds {
-  min-height: 36px;
+.worm-soccer-match-row [aria-disabled="true"] {
+  opacity: .65;
 }
 
 .worm-soccer-row-market {
@@ -147,4 +152,9 @@
   flex: 1;
   min-width: 0;
   gap: 2px;
+}
+
+.worm-soccer-last-trade {
+  color: var(--text-secondary);
+  font-size: var(--text-xs, 12px);
 }

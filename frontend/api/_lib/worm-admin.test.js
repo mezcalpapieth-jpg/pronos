@@ -69,10 +69,25 @@ test('authenticated Worm admin finds exact events and conditions, pins idempoten
     assert.equal(catalog.body.markets[0].id, EVENT_ID);
     assert.equal(catalog.body.markets[0].featured, false);
     assert.equal(requested.at(-1).searchParams.get('category'), 'sports');
+    assert.equal(requested.at(-1).searchParams.get('limit'), '30');
 
-    const conditions = await get({ kind: 'market', q: 'Sevilla', cursor: 'opaque-token' });
+    const soccer = { q: 'Sevilla', category: 'sports', sport: 'soccer', league: 'esp.1', limit: '100' };
+    const scoped = await get(soccer);
+    assert.equal(scoped.body.markets[0].league, 'esp.1');
+    assert.equal(requested.at(-1).searchParams.get('sport'), 'soccer');
+    assert.equal(requested.at(-1).searchParams.get('league'), 'esp.1');
+    assert.equal(requested.at(-1).searchParams.get('limit'), '100');
+
+    const conditions = await get({ ...soccer, limit: '50', kind: 'market', cursor: 'opaque-token' });
     assert.equal(conditions.body.markets[0].id, MARKET_ID);
+    assert.equal(conditions.body.markets[0].league, 'esp.1');
     assert.equal(requested.at(-1).searchParams.get('cursor'), 'opaque-token');
+    assert.equal(requested.at(-1).searchParams.get('limit'), '50');
+    const readsBeforeInvalid = requested.length;
+    assert.equal((await get({ ...soccer, limit: '101' })).code, 400);
+    assert.equal((await get({ category: 'sports', league: 'esp.1' })).code, 400);
+    assert.equal((await get({ category: 'finance', kind: 'market', tag: 'indices' })).code, 400);
+    assert.equal(requested.length, readsBeforeInvalid);
     const exact = await get({ q: `#${EVENT_ID}` });
     assert.equal(exact.body.markets[0].question, event.title);
     assert.equal(requested.at(-1).pathname, `/events/${EVENT_ID}/`);

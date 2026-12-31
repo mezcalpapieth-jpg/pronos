@@ -1,6 +1,7 @@
 import { extractNewsLocations, normalizeGeoLocationToCountry } from '../../../src/lib/newsGeo.js';
 import { wormEsportsArtworkLeague } from '../../../../shared/worm-esports-artwork.js';
 import { wormRegionalSubject } from '../../../../shared/worm-geography.js';
+import { wormSoccerFixtureIsFullTime, wormSoccerFixtureNames, wormSoccerFixtureRole } from '../../../../shared/worm-soccer-artwork.js';
 import { verifiedWormSettlement } from '../../../../shared/worm-settlement.js';
 import { isWormOscarsMarket } from './wormOscars.js';
 
@@ -316,6 +317,9 @@ export function toWormPronosCard(market = {}, { lang = 'es' } = {}) {
   const probabilityYes = probability(market.probabilityYes);
   const probabilityNo = probability(market.probabilityNo);
   const classification = classifyWormMarket(market, { lang });
+  const soccerFixtureRole = classification.category === 'deportes'
+    && wormSoccerFixtureIsFullTime(market.venues?.map(venue => venue?.rules?.[0]) ?? [])
+    ? wormSoccerFixtureRole(wormSoccerFixtureNames(eventTitle), title, market.outcomes) : null;
   const endAt = text(market.endAt, 64) || null;
   // Political or economic jurisdiction does not establish a map location.
   const region = location?.region ?? (geography.reason === 'location_not_provided' ? wormRegionalSubject(market) : null);
@@ -327,6 +331,7 @@ export function toWormPronosCard(market = {}, { lang = 'es' } = {}) {
   return {
     id, source: 'worm', surface: 'worm', readOnly: true, executionReady: false,
     title, question: displayTitle, eventId, eventTitle, eventLabel, displayTitle,
+    ...(soccerFixtureRole ? { soccerFixtureRole } : {}),
     catalogTag: text(market.catalogTag, 64) || null,
     contractTitle: localized.title,
     ...classification,

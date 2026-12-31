@@ -10,7 +10,7 @@ import { isOpenWormChild, orderWormChildMarkets } from '../lib/wormChildMarketOr
 import { toWormPronosCard } from '../lib/wormDiscovery.js';
 import { formatWormEventDate, wormEventSchedule } from '../lib/wormEvents.js';
 import { wormOutcomeOptions, wormPrimaryTeamMarket, wormTeamMatch, wormTeamScope } from '../lib/wormOutcomePreview.js';
-import { wormSoccerMatchRows } from '../lib/wormSoccerMatch.js';
+import { wormSoccerCatalogRows, wormSoccerMatchRows } from '../lib/wormSoccerMatch.js';
 import { wormOscarsTitle } from '../lib/wormOscars.js';
 import WormCardBook from './WormCardBook.jsx';
 import WormMarketArtwork from './WormMarketArtwork.jsx';
@@ -56,10 +56,18 @@ export default function WormEventCard({ market, leagueName }) {
   const sports = market.category === 'deportes' || market.category === 'esports';
   // The unfiltered Sports and Trending feeds can omit sport and league.
   const soccerContract = market.category === 'deportes' && market.contracts.find(contract =>
-    wormTeamScope(contract).sport === 'soccer' && wormSoccerFixtureNames(contract.eventTitle).length === 2);
+    wormSoccerFixtureNames(contract.eventTitle).length === 2
+      && (wormTeamScope(contract).sport ?? wormTeamMatch(contract)[0]?.sport) === 'soccer');
   const soccer = Boolean(soccerContract);
-  const detail = useSoccerCard(market.wormEventId, cardRef, soccer);
-  const primaryRows = wormSoccerMatchRows(detail?.card?.outcomes);
+  const catalogRows = soccer ? wormSoccerCatalogRows(market.contracts, wormSoccerFixtureNames(soccerContract.eventTitle)) : [];
+  const matchWinner = sports && wormPrimaryTeamMarket(market.contracts, bookSample?.eventTitle);
+  const namedWinner = matchWinner && wormOutcomeOptions(matchWinner, lang).every(row => row.named);
+  const namedSoccer = soccer && namedWinner && catalogRows.every(row => !row.marketId);
+  const showSoccerRows = soccer && !namedSoccer;
+  const detail = useSoccerCard(market.wormEventId, cardRef,
+    showSoccerRows && !wormSoccerMatchRows(catalogRows).length)?.card;
+  const confirmedRows = wormSoccerMatchRows(detail?.outcomes);
+  const primaryRows = confirmedRows.length ? confirmedRows : catalogRows;
   const rankedMarkets = useRankedWormEvent(market.wormEventId, lang, cardRef, !soccer && !market.oscarsYear);
   const listedMarkets = useMemo(() => rankedMarkets !== null
     ? rankedMarkets.map(contract => toWormPronosCard(contract, { lang })).filter(Boolean)
@@ -93,9 +101,8 @@ export default function WormEventCard({ market, leagueName }) {
       </div>
     </div>
   );
-  const matchWinner = sports && wormPrimaryTeamMarket(market.contracts, bookSample?.eventTitle);
   const eligible = listedMarkets.filter(contract => isOpenWormChild(contract, now));
-  const previews = soccer && matchWinner && isOpenWormChild(matchWinner, now) ? [matchWinner]
+  const previews = namedSoccer && isOpenWormChild(matchWinner, now) ? [matchWinner]
     : orderWormChildMarkets(eligible, 'contested', { quotes, now }).slice(0, 2);
   const directContract = !market.linkToEvent && !soccer && !market.oscarsYear && listedMarkets.length === 1 ? eligible[0] : null;
   const cardPath = directContract ? wormMarketPath(directContract.id) : eventPath;
@@ -121,11 +128,11 @@ export default function WormEventCard({ market, leagueName }) {
         {sports && !soccer && !winnerNamesAppearInRows && (
           <WormMarketTeams market={bookSample} lang={lang} />
         )}
-        {primaryRows.length > 0 && (
-          <WormSoccerRows rows={primaryRows} lang={lang} league={detail.card.league || soccerContract.league}
-            eventLogo={detail.card.logo || soccerContract.eventLogo} returnState={childState} />
+        {showSoccerRows && (
+          <WormSoccerRows rows={primaryRows} lang={lang} league={detail?.league || soccerContract.league}
+            eventLogo={detail?.logo || soccerContract.eventLogo} returnState={childState} />
         )}
-        {primaryRows.length === 0 && (!soccer || detail) && previews.map(contract => (
+        {!showSoccerRows && previews.map(contract => (
           <WormCardBook key={contract.id} marketId={contract.id} cardRef={cardRef} lang={lang} market={contract}
             live={contract.state === 'open'}
             label={market.oscarsYear ? contract.displayTitle

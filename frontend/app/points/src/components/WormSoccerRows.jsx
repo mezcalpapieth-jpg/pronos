@@ -7,6 +7,7 @@ import { useWormCardBook } from '../lib/useWormCardBook.js';
 import { wormClient } from '../lib/useWormCatalog.js';
 import { wormSoccerCrest, wormSoccerMatchRows, wormSoccerTeamProfile } from '../lib/wormSoccerMatch.js';
 import { wormOutcomePath, wormTeamMatch, wormTeamScope } from '../lib/wormOutcomePreview.js';
+import { wormDisplayedQuote } from '../lib/wormQuoteCache.js';
 import WormCardQuote from './WormCardQuote.jsx';
 import WormMarketVolume from './WormMarketVolume.jsx';
 import './WormSoccerRows.css';
@@ -112,22 +113,28 @@ function WormSoccerMatchRow({ row, team, logo, lang, formatPrice, returnState, c
   const book = useWormCardBook(row.state === 'open' ? row.marketId : null, cardRef);
   const en = lang === 'en';
   const title = row.role === 'draw' ? (en ? 'Draw' : 'Empate') : team?.name || row.title;
+  const lastTrade = Number.isFinite(row.yesPrice) && !['yes', 'no'].some(side => wormDisplayedQuote(book, side, 'bestAsk'));
   return (
     <li className="worm-soccer-row-layout" data-worm-event-market={row.marketId} data-match-outcome={row.role}>
-      {team ? <WormTeamCrestLink team={team} logo={logo} lang={lang} /> : <SoccerCrest key={logo} logo={logo} />}
+      {team ? <WormTeamCrestLink team={team} logo={logo} lang={lang} />
+        : <SoccerCrest key={logo} logo={logo} label={row.role !== 'draw' ? title : undefined} />}
       <div className="points-card-outcome worm-soccer-match-row">
         <div className="worm-soccer-row-market">
-          <Link className="points-card-outcome-label" to={wormMarketPath(row.marketId)} state={returnState}>{title}</Link>
-          <WormMarketVolume marketId={row.marketId} cardRef={cardRef} row={volume} lang={lang} />
+          {row.marketId ? <Link className="points-card-outcome-label" to={wormMarketPath(row.marketId)} state={returnState}>{title}</Link>
+            : <span className="points-card-outcome-label">{title}</span>}
+          {lastTrade && <small className="worm-soccer-last-trade">
+            {en ? 'Last YES trade' : 'Última operación Sí'} · {formatPrice(row.yesPrice)}
+          </small>}
+          {row.marketId && <WormMarketVolume marketId={row.marketId} cardRef={cardRef} row={volume} lang={lang} />}
         </div>
-        <Link className="points-card-odds points-ui-number is-yes" data-outcome="yes"
-          to={wormOutcomePath(row.marketId, 'yes')} state={returnState}>
-          <span>{en ? 'Yes' : 'Sí'}</span><WormCardQuote book={book} outcome="yes" lang={lang} format={formatPrice} />
-        </Link>
-        <Link className="points-card-odds points-ui-number is-no" data-outcome="no"
-          to={wormOutcomePath(row.marketId, 'no')} state={returnState}>
-          <span>No</span><WormCardQuote book={book} outcome="no" lang={lang} format={formatPrice} />
-        </Link>
+        {['yes', 'no'].map(side => {
+          const label = side === 'yes' ? (en ? 'Yes' : 'Sí') : 'No';
+          const className = `points-card-odds points-ui-number is-${side}`;
+          const content = <><span>{label}</span><WormCardQuote book={book} outcome={side} lang={lang} format={formatPrice} /></>;
+          return row.marketId ? <Link key={side} className={className} data-outcome={side}
+            to={wormOutcomePath(row.marketId, side)} state={returnState}>{content}</Link>
+            : <span key={side} className={className} data-outcome={side} aria-disabled="true">{content}</span>;
+        })}
       </div>
     </li>
   );
@@ -143,7 +150,7 @@ export default function WormSoccerRows({ rows, lang, league, eventLogo, returnSt
     <div ref={cardRef} className="worm-soccer-match-outcomes">
       <ul className="points-card-outcomes worm-soccer-match-rows" aria-label={en ? 'Match result markets' : 'Mercados de resultado del partido'}>
         {outcomes.map(({ row, team, logo }) => (
-          <WormSoccerMatchRow key={row.marketId} row={row} team={team} logo={logo} lang={lang}
+          <WormSoccerMatchRow key={row.role} row={row} team={team} logo={logo} lang={lang}
             formatPrice={formatPrice} returnState={returnState} cardRef={cardRef}
             volume={volumes === undefined ? undefined : volumes?.get(row.marketId) ?? null} />
         ))}

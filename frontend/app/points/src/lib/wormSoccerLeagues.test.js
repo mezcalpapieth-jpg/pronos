@@ -21,7 +21,7 @@ test('soccer combines native filters with the Worm league index and deduplicates
   assert.deepEqual(mergeWormSoccerLeagues(nativeTabs, nativeToWorm, providerLeagues), [
     nativeTabs[0],
     { ...nativeTabs[1], wormLeague: 'eng.1' },
-    nativeTabs[2],
+    { ...nativeTabs[2], wormLeague: 'mex.1' },
     nativeTabs[3],
     { key: 'bra.1', label: 'Brazilian Serie A', wormLeague: 'bra.1' },
     { key: 'esp.copa_del_rey', label: 'Spanish Copa del Rey', wormLeague: 'esp.copa_del_rey' },

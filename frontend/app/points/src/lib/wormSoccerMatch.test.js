@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { teamProfilePath } from '../../../src/lib/teamProfiles.js';
-import { wormSoccerCrest, wormSoccerMatchRows, wormSoccerTeamProfile } from './wormSoccerMatch.js';
+import { toWormPronosCard } from './wormDiscovery.js';
+import { wormSoccerCatalogRows, wormSoccerCrest, wormSoccerMatchRows, wormSoccerTeamProfile } from './wormSoccerMatch.js';
 
 const leagueLogo = 'https://cdn.worm.wtf/events/logos/sports/epl.png';
 const arsenal = { role: 'away', marketId: 'away-id', title: 'Arsenal FC', logo: leagueLogo, yesPrice: 0.6, noPrice: 0.4 };
@@ -13,6 +14,29 @@ test('soccer rows require three distinct contracts and preserve each verified si
   assert.deepEqual(wormSoccerMatchRows([arsenal, draw]), []);
   assert.deepEqual(wormSoccerMatchRows([arsenal, tottenham, { ...draw, marketId: 'away-id' }]), []);
   assert.deepEqual(wormSoccerMatchRows([arsenal, { ...tottenham, role: 'draw' }, draw]), []);
+});
+
+test('soccer uses verified catalog rows even when the detail request is absent', () => {
+  const teams = ['Arsenal', 'Brentford'];
+  const outcomes = [{ is_yes: true, text: 'Yes' }, { is_yes: false, text: 'No' }];
+  const card = (id, title, firstRule) => toWormPronosCard({ id, title, eventTitle: teams.join(' vs '),
+    category: 'sports', sport: 'soccer', state: 'open', outcomes, lastTradePrice: '0.64', venues: [{ rules: [firstRule] }],
+    translations: { es: { outcomes: [{ is_yes: true, text: 'Sí' }] } },
+  });
+  const home = card('home-id', 'Arsenal');
+  const away = card('away-id', 'Brentford');
+  const drawCard = card('draw-id', 'Tie');
+  const firstHalf = card('half-id', 'Arsenal', 'Arsenal wins the first half.');
+  const handicap = card('handicap-id', 'Arsenal (-1.5)');
+  const rows = wormSoccerCatalogRows([away, drawCard, firstHalf, handicap, home], teams);
+  assert.deepEqual(wormSoccerMatchRows(rows).map(row => row.marketId), ['home-id', 'draw-id', 'away-id']);
+  assert.equal(rows[0].yesPrice, 0.64);
+  const incomplete = wormSoccerCatalogRows([home, firstHalf], teams);
+  assert.deepEqual(incomplete.map(row => [row.title, row.marketId]), [
+    ['Arsenal', 'home-id'], ['Draw', undefined], ['Brentford', undefined],
+  ]);
+  const ambiguous = wormSoccerCatalogRows([home, { ...home, id: 'alternate' }, drawCard, away], teams);
+  assert.equal(ambiguous[0].marketId, undefined);
 });
 
 test('an exact Pronos team profile and directory return their native crests', () => {

@@ -98,6 +98,17 @@ export function wormSoccerMatchRows(outcomes) {
   return rows.every(row => row?.marketId && row.title) && new Set(rows.map(row => row.marketId)).size === roles.length ? rows : [];
 }
 
+export function wormSoccerCatalogRows(contracts, [home, away]) {
+  const titles = { home, draw: 'Draw', away };
+  return roles.map(role => {
+    const candidates = contracts.filter(contract => contract.soccerFixtureRole === role);
+    const market = candidates.length === 1 ? candidates[0] : null;
+    return { role, title: market?.title ?? titles[role], marketId: market?.id,
+      logo: market?.logo, state: market?.state,
+      yesPrice: market?.lastTradePrice == null ? null : Number(market.lastTradePrice) };
+  });
+}
+
 export function wormSoccerTeamProfile(row, league) {
   return row.role === 'draw' ? null : findWormTeamProfile('soccer', row.title, league);
 }
